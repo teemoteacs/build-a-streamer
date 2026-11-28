@@ -1,0 +1,32 @@
+{
+  "name": "build-a-streamer",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "Shared": {
+        "$path": "src/ReplicatedStorage/Shared"
+      },
+      "StreamerRigs": {
+        "$className": "Folder"
+      }
+    },
+    "ServerStorage": {
+      "$className": "ServerStorage",
+      "Private": {
+        "$path": "src/ServerStorage/Private"
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "$path": "src/ServerScriptService"
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "$path": "src/StarterPlayer/StarterPlayerScripts"
+      }
+    }
+  }
+}

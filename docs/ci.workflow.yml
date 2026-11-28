@@ -1,0 +1,25 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  build-and-lint:
+    name: Rojo Build & Selene Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Aftman Toolchain
+        uses: ok-nick/setup-aftman@v0.4.2
+
+      - name: Generate Roblox Standard Library & Lint
+        run: |
+          selene generate-roblox-std
+          selene src/
+
+      - name: Build Rojo Place Artifact
+        run: rojo build default.project.json -o build-a-streamer.rbxlx

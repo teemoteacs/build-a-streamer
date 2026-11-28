@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>BUILD A STREAMER v2.0 — Playable HUD Prototype</title>
+<style>
+  :root {
+    --bg: #0c101b;
+    --panel: rgba(18, 24, 38, 0.94);
+    --border: #3a4a6e;
+    --cyan: #40e0ff;
+    --gold: #ffd02d;
+    --green: #26cc5c;
+    --red: #ff3e55;
+    --purple: #9c5cff;
+  }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  body {
+    margin: 0; min-height: 100vh; background: radial-gradient(circle at 50% 20%, #1e2948, #090c14 75%);
+    color: #fff; display: flex; flex-direction: column; align-items: center; padding: 14px;
+  }
+  .topbar {
+    width: 100%; max-width: 920px; display: flex; flex-wrap: wrap; gap: 8px;
+    justify-content: space-between; align-items: center; margin-bottom: 10px;
+  }
+  .pill {
+    background: var(--panel); border: 1.5px solid var(--border); border-radius: 10px;
+    padding: 8px 14px; font-weight: 700; font-size: 13px;
+  }
+  .top-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  button {
+    cursor: pointer; border: none; border-radius: 10px; font-weight: 800; color: #fff;
+    padding: 9px 14px; transition: transform 0.08s ease, opacity 0.15s;
+  }
+  button:active { transform: scale(0.97); }
+  .btn-purple { background: var(--purple); }
+  .btn-blue { background: #3b82f6; }
+  .btn-dark { background: #28344f; border: 1px solid #4d618f; }
+
+  .hud {
+    width: 100%; max-width: 920px; background: var(--panel); border: 2px solid var(--border);
+    border-radius: 18px; padding: 16px; position: relative; box-shadow: 0 20px 50px rgba(0,0,0,0.55);
+  }
+  .header { text-align: center; margin-bottom: 12px; }
+  .title { font-size: 22px; font-weight: 900; letter-spacing: 0.6px; }
+  .trending {
+    display: inline-block; margin-top: 6px; background: var(--red); padding: 4px 14px;
+    border-radius: 999px; font-size: 13px; font-weight: 900;
+  }
+  .timer { font-size: 26px; font-weight: 900; margin-top: 4px; }
+
+  .arena {
+    display: grid; grid-template-columns: 1fr 230px 1fr; gap: 14px; align-items: center;
+  }
+  @media (max-width: 760px) {
+    .arena { grid-template-columns: 1fr; }
+  }
+  .col-title { font-size: 12px; text-transform: uppercase; color: #9fb0d6; font-weight: 800; margin-bottom: 6px; }
+  .slots { display: flex; flex-direction: column; gap: 7px; }
+  .slot {
+    background: #171f33; border: 2px solid #2f3d5e; border-radius: 10px; padding: 9px 11px;
+    display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700;
+    text-align: left; width: 100%;
+  }
+  .slot.tell { border-color: var(--cyan); box-shadow: 0 0 12px rgba(64, 224, 255, 0.35); }
+  .slot.best { border-color: var(--gold); box-shadow: 0 0 14px rgba(255, 208, 45, 0.55); }
+  .slot.locked { border-color: #36b868; background: #132824; cursor: default; }
+  .slot.opp { background: #23192d; border-color: #5b3550; }
+  .steal-tag {
+    background: var(--red); font-size: 11px; padding: 3px 7px; border-radius: 6px; font-weight: 900;
+  }
+  .shield-tag {
+    background: #d99b1e; font-size: 11px; padding: 3px 7px; border-radius: 6px; font-weight: 900;
+  }
+
+  .card {
+    background: linear-gradient(165deg, #222b45, #141929); border: 3px solid #cfd8e8;
+    border-radius: 16px; padding: 16px 12px; text-align: center; min-height: 235px;
+    display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .card.Rare { border-color: #40d2ff; box-shadow: 0 0 18px rgba(64,210,255,0.35); }
+  .card.Epic { border-color: #b25cff; box-shadow: 0 0 20px rgba(178,92,255,0.45); }
+  .card.Legendary { border-color: #ffae24; box-shadow: 0 0 24px rgba(255,174,36,0.55); }
+  .card.Mythic { border-color: #ff3ad4; box-shadow: 0 0 26px rgba(255,58,212,0.65); }
+  .card.Secret { border-color: #ffff78; box-shadow: 0 0 28px rgba(255,255,120,0.75); }
+  .avatar-emoji { font-size: 46px; margin: 6px 0; }
+  .c-name { font-size: 19px; font-weight: 900; }
+  .c-meta { font-size: 12px; color: #b8c7ea; font-weight: 800; margin-top: 3px; }
+  .c-tag { font-size: 12px; color: #dce5fa; margin-top: 8px; line-height: 1.35; }
+
+  .prompt { text-align: center; color: var(--gold); font-weight: 800; font-size: 13px; margin: 12px 0 10px; min-height: 18px; }
+
+  .action-bar {
+    display: flex; justify-content: center; gap: 10px; position: relative; flex-wrap: wrap;
+  }
+  .act-hints { background: #e59a1a; min-width: 150px; }
+  .act-reroll { background: var(--green); min-width: 190px; font-size: 15px; padding: 11px 18px; }
+  .act-steal { background: var(--red); min-width: 150px; }
+  .popover {
+    position: absolute; bottom: 52px; left: calc(50% - 255px); background: #161c2e;
+    border: 1.5px solid #e59a1a; border-radius: 10px; padding: 8px; display: none; flex-direction: column; gap: 6px; z-index: 5;
+  }
+  .popover.open { display: flex; }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: none;
+    align-items: center; justify-content: center; z-index: 20; padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: #121828; border: 2px solid var(--purple); border-radius: 16px;
+    padding: 18px; max-width: 420px; width: 100%;
+  }
+  .odds-row { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid #222d47; font-size: 14px; }
+  .log-box {
+    margin-top: 10px; background: #111726; border: 1px solid #2d3b5c; border-radius: 10px;
+    padding: 10px; font-size: 13px; line-height: 1.5; display: none;
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="pill" id="statsPill">💵 100 | 🏆 0 | 🔥 Streak: 0 | 📖 Index: 1/75</div>
+  <div class="top-actions">
+    <button class="btn-dark" id="toggle2xBtn">Toggle 2x Luck Pass: OFF</button>
+    <button class="btn-dark" id="toggleRestrictBtn">Policy Restricted: OFF</button>
+    <button class="btn-purple" id="openOddsBtn">🍀 LUCK 1x [?]</button>
+    <button class="btn-blue" id="newMatchBtn">🔄 New Match</button>
+  </div>
+</div>
+
+<div class="hud">
+  <div class="header">
+    <div class="title" id="headerTitle">ROUND 1 / 6 • BUILD A STREAMER</div>
+    <div class="trending" id="trendingBadge">🔥 TRENDING: DRAMA (2x PTS!)</div>
+    <div class="timer" id="timerDisplay">15</div>
+  </div>
+
+  <div class="arena">
+    <div>
+      <div class="col-title">Your Streamer Build (Click Open Slot)</div>
+      <div class="slots" id="mySlots"></div>
+    </div>
+
+    <div class="card Common" id="centerCard">
+      <div class="c-meta" id="cardPlatform">TWICH • MYTHIC</div>
+      <div class="avatar-emoji" id="cardEmoji">🎬</div>
+      <div>
+        <div class="c-name" id="cardName">Rolling...</div>
+        <div class="c-tag" id="cardTagline">Sit at a table to start drafting!</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="col-title" id="oppHeader">Opponent: ClipBot_99</div>
+      <div class="slots" id="oppSlots"></div>
+    </div>
+  </div>
+
+  <div class="prompt" id="promptText">✨ Cyan glowing borders = this streamer's Top 2 stats (unranked)!</div>
+
+  <div class="action-bar">
+    <div class="popover" id="hintsPopover">
+      <button class="act-hints" id="seeBestBtn">👑 SEE #1 BEST (15 R$)</button>
+      <button class="btn-purple" id="revealAllBtn">👁️ REVEAL ALL (39 R$)</button>
+    </div>
+    <button class="act-hints" id="btnLeft">🔍 HINTS ▾</button>
+    <button class="act-reroll" id="btnCenter">🎲 REROLL (FREE x1)</button>
+    <button class="act-steal" id="btnRight">🧲 STEAL (49 R$)</button>
+  </div>
+
+  <div class="log-box" id="showdownLog"></div>
+</div>
+
+<div class="modal-backdrop" id="oddsModal">
+  <div class="modal">
+    <h3 style="margin:0 0 8px">🍀 Official Pre-Purchase Roll Odds</h3>
+    <div id="oddsSubtitle" style="font-size:12px;color:#b4c3e8;margin-bottom:10px"></div>
+    <div id="oddsList"></div>
+    <p id="pityNote" style="font-size:12px;color:#ffd02d;margin:10px 0"></p>
+    <button class="btn-blue" style="width:100%" onclick="document.getElementById('oddsModal').classList.remove('open')">Close</button>
+  </div>
+</div>
+
+<script>
+const STATS = ["Popularity", "Wealth", "Comedy", "Influence", "Drama", "Grind"];
+const ICONS = { Popularity:"👑", Wealth:"💵", Comedy:"🎤", Influence:"💬", Drama:"🚨", Grind:"🎧" };
+
+const SAMPLE_ROSTER = [
+  { id:"STR_001", name:"IShowBark", platform:"BloxTube", rarity:"Mythic", emoji:"🐶", tag:"Barks at the mic & backflips off desks", s:{Popularity:98,Wealth:86,Comedy:95,Influence:94,Drama:91,Grind:84} },
+  { id:"STR_002", name:"Kai Cenut", platform:"Twich", rarity:"Mythic", emoji:"🔥", tag:"30-day nonstop subathon chaos room", s:{Popularity:97,Wealth:90,Comedy:93,Influence:99,Drama:76,Grind:96} },
+  { id:"STR_015", name:"QuesoOh", platform:"Twich", rarity:"Mythic", emoji:"🧀", tag:"1x1 Lego piece earthquake slam", s:{Popularity:95,Wealth:84,Comedy:99,Influence:92,Drama:72,Grind:94} },
+  { id:"STR_028", name:"Mr. Feast", platform:"BloxTube", rarity:"Mythic", emoji:"🦁", tag:"Last to leave circle wins 1,000,000", s:{Popularity:99,Wealth:99,Comedy:78,Influence:96,Drama:74,Grind:92} },
+  { id:"STR_016", name:"Jynxzy", platform:"Twich", rarity:"Legendary", emoji:"🎯", tag:"Kicks webcam across room on Good Aim", s:{Popularity:86,Wealth:78,Comedy:92,Influence:88,Drama:74,Grind:94} },
+  { id:"STR_017", name:"xQcow", platform:"Kickoff", rarity:"Legendary", emoji:"🐮", tag:"22-hour gibberish speedrun & flex", s:{Popularity:88,Wealth:91,Comedy:78,Influence:84,Drama:93,Grind:96} },
+  { id:"STR_008", name:"Adin Loss", platform:"Kickoff", rarity:"Legendary", emoji:"💸", tag:"High-roller giveaway disaster magnet", s:{Popularity:85,Wealth:92,Comedy:68,Influence:82,Drama:95,Grind:62} },
+  { id:"STR_040", name:"Flamingoo", platform:"BloxTube", rarity:"Legendary", emoji:"🦩", tag:"Admin-command chaos screamer", s:{Popularity:88,Wealth:82,Comedy:95,Influence:90,Drama:68,Grind:78} },
+  { id:"STR_041", name:"KreekKraft", platform:"BloxTube", rarity:"Epic", emoji:"🌲", tag:"Flannel shirt 24/7 live event tracker", s:{Popularity:76,Wealth:68,Comedy:64,Influence:82,Drama:62,Grind:90} },
+  { id:"STR_033", name:"MarkRobber", platform:"BloxTube", rarity:"Epic", emoji:"🐿️", tag:"Glitter-bomb NASA squirrel engineer", s:{Popularity:82,Wealth:85,Comedy:72,Influence:88,Drama:30,Grind:76} },
+  { id:"STR_007", name:"SketchyBoy", platform:"Shorts", rarity:"Epic", emoji:"☝️", tag:"What's up brother?! Special teams!", s:{Popularity:74,Wealth:60,Comedy:89,Influence:82,Drama:52,Grind:64} },
+  { id:"STR_020", name:"Dr. Disconnected", platform:"Kickoff", rarity:"Epic", emoji:"🕶️", tag:"2-time sunglasses scandal storm", s:{Popularity:70,Wealth:74,Comedy:68,Influence:64,Drama:90,Grind:62} },
+  { id:"STR_022", name:"HasanAbiParody", platform:"Twich", rarity:"Rare", emoji:"🎙️", tag:"8-hour pause button political debate", s:{Popularity:58,Wealth:66,Comedy:48,Influence:64,Drama:81,Grind:70} },
+  { id:"STR_050", name:"SteakEgg", platform:"Shorts", rarity:"Rare", emoji:"🥚", tag:"Screaming egg head meme shorts", s:{Popularity:54,Wealth:44,Comedy:78,Influence:60,Drama:52,Grind:62} },
+  { id:"STR_009", name:"NeonGlasses", platform:"Kickoff", rarity:"Common", emoji:"🤓", tag:"Chased through every mall on Earth", s:{Popularity:42,Wealth:38,Comedy:36,Influence:44,Drama:71,Grind:45} },
+  { id:"STR_071", name:"KhabyHands", platform:"Shorts", rarity:"Common", emoji:"🤲", tag:"Silent two-hand shrug billionaire", s:{Popularity:68,Wealth:62,Comedy:64,Influence:50,Drama:24,Grind:42} },
+  { id:"STR_075", name:"Galactic QuesoOh", platform:"Twich", rarity:"Secret", emoji:"🌌", tag:"Gravitational pull bends all 6 stat bars", s:{Popularity:96,Wealth:90,Comedy:100,Influence:95,Drama:92,Grind:98} }
+];
+
+const ODDS = {
+  "1x": { Common:48.0, Rare:28.0, Epic:15.0, Legendary:6.5, Mythic:2.2, Secret:0.3 },
+  "2x": { Common:33.0, Rare:28.0, Epic:21.0, Legendary:12.5, Mythic:4.8, Secret:0.7 }
+};
+
+let profile = { cash:100, trophies:0, streak:0, losses:0, freeReroll:1, freeSteal:0, has2x:false, restricted:false, index:new Set() };
+let state = {};
+
+function rollCard(roundNum) {
+  const comeBack = profile.losses >= 2 && roundNum === 3;
+  const table = profile.has2x ? ODDS["2x"] : ODDS["1x"];
+  let rarities = Object.entries(table).filter(([r]) => !comeBack || !["Common","Rare"].includes(r));
+  let total = rarities.reduce((a, [,v]) => a + v, 0);
+  let pick = Math.random() * total, acc = 0, chosenRarity = "Common";
+  for (const [r, w] of rarities) { acc += w; if (pick <= acc) { chosenRarity = r; break; } }
+  const pool = SAMPLE_ROSTER.filter(c => c.rarity === chosenRarity);
+  return pool[Math.floor(Math.random() * pool.length)] || SAMPLE_ROSTER[0];
+}
+
+function getTopTwo(card) {
+  return [...STATS].sort((a,b) => card.s[b] - card.s[a]).slice(0, 2);
+}
+
+function startMatch() {
+  document.getElementById("showdownLog").style.display = "none";
+  state = {
+    phase: "Drafting", round: 1, trending: STATS[Math.floor(Math.random()*6)],
+    mySlots: {}, oppSlots: {}, oppShielded: false,
+    current: null, topTwo: [], seeBest: null, revealAll: false, shuffleSwapFirst: null, bonusCard: null
+  };
+  nextRoundRoll();
+}
+
+function nextRoundRoll() {
+  state.current = rollCard(state.round);
+  profile.index.add(state.current.id);
+  state.topTwo = getTopTwo(state.current);
+  state.seeBest = null;
+  // Opponent AI picks smart open slot
+  const oppCard = rollCard(state.round);
+  const oppOpen = STATS.filter(k => !state.oppSlots[k]);
+  oppOpen.sort((a,b) => oppCard.s[b] - oppCard.s[a]);
+  state.oppSlots[oppOpen[0]] = oppCard;
+  render();
+}
+
+function selectMySlot(statKey) {
+  if (state.phase === "LastChance") {
+    if (state.bonusCard) {
+      state.mySlots[statKey] = state.bonusCard;
+      state.bonusCard = null;
+      document.getElementById("promptText").textContent = "✅ Overwrote " + statKey + " with bonus card!";
+      render();
+      return;
+    }
+    if (!state.shuffleMode) return;
+    if (!state.shuffleSwapFirst) {
+      state.shuffleSwapFirst = statKey;
+      document.getElementById("promptText").textContent = "🔀 Select second slot to swap with " + statKey;
+    } else {
+      const a = state.shuffleSwapFirst;
+      [state.mySlots[a], state.mySlots[statKey]] = [state.mySlots[statKey], state.mySlots[a]];
+      state.shuffleSwapFirst = null;
+      document.getElementById("promptText").textContent = "✅ Swapped " + a + " & " + statKey + "!";
+    }
+    render();
+    return;
+  }
+  if (state.phase !== "Drafting" || state.mySlots[statKey]) return;
+  state.mySlots[statKey] = state.current;
+  if (state.round < 6) {
+    state.round++;
+    nextRoundRoll();
+  } else {
+    state.phase = "LastChance";
+    state.current = null;
+    document.getElementById("promptText").textContent = "⚡ 6s LAST CHANCE! Shuffle slots, roll +1 Extra Spin, or hit READY ▶!";
+    render();
+  }
+}
+
+function stealSlot(statKey) {
+  if (state.oppShielded || !state.oppSlots[statKey]) return;
+  if (profile.freeSteal > 0) profile.freeSteal--;
+  const target = state.oppSlots[statKey];
+  if (state.mySlots[statKey]) {
+    const mine = state.mySlots[statKey];
+    state.mySlots[statKey] = target;
+    state.oppSlots[statKey] = mine;
+  } else if (state.current) {
+    state.oppSlots[statKey] = state.current;
+    state.mySlots[statKey] = target;
+    if (state.round < 6) { state.round++; nextRoundRoll(); } else { state.phase = "LastChance"; state.current = null; }
+  }
+  state.oppShielded = true;
+  document.getElementById("promptText").textContent = "🧲 STOLE " + target.name + "! Opponent now has Steal Shield (+1 Free Reroll consolation).";
+  render();
+}
+
+function runShowdown() {
+  state.phase = "Showdown";
+  let myPts = 0, oppPts = 0, mySum = 0, oppSum = 0;
+  const myPlat = {}, oppPlat = {};
+  STATS.forEach(k => {
+    myPlat[state.mySlots[k].platform] = (myPlat[state.mySlots[k].platform]||0)+1;
+    oppPlat[state.oppSlots[k].platform] = (oppPlat[state.oppSlots[k].platform]||0)+1;
+  });
+  const lines = [];
+  STATS.forEach(k => {
+    const mc = state.mySlots[k], oc = state.oppSlots[k];
+    const mSyn = myPlat[mc.platform] >= 3 ? 5 : 0;
+    const oSyn = oppPlat[oc.platform] >= 3 ? 5 : 0;
+    const mv = mc.s[k] + mSyn, ov = oc.s[k] + oSyn;
+    mySum += mv; oppSum += ov;
+    const mult = (k === state.trending) ? 2 : 1;
+    let outcome = "TIE";
+    if (mv > ov) { myPts += mult; outcome = `✅ YOU WIN (+${mult} pt)`; }
+    else if (ov > mv) { oppPts += mult; outcome = `❌ BOT WINS (+${mult} pt)`; }
+    else { myPts += 0.5*mult; oppPts += 0.5*mult; }
+    lines.push(`<b>${ICONS[k]} ${k}${mult===2?" (🔥2x)":""}:</b> Your ${mc.name} (<b>${mv}</b>${mSyn?" +5 Set":""}) vs ${oc.name} (<b>${ov}</b>) → ${outcome}`);
+  });
+  const myAvg = (mySum/6).toFixed(1), oppAvg = (oppSum/6).toFixed(1);
+  const won = (myPts > oppPts) || (myPts === oppPts && parseFloat(myAvg) >= parseFloat(oppAvg));
+  if (won) {
+    profile.cash += 150; profile.trophies += 15; profile.streak++; profile.losses = 0;
+    if (profile.streak % 3 === 0) profile.freeSteal = 1;
+  } else {
+    profile.cash += 40; profile.streak = 0; profile.losses++;
+  }
+  const box = document.getElementById("showdownLog");
+  box.style.display = "block";
+  box.innerHTML = `<div style="font-size:16px;font-weight:900;margin-bottom:6px">${won ? "🏆 VICTORY!" : "💀 DEFEAT!"} — Points: ${myPts} to ${oppPts} (Tiebreaker AVG: ${myAvg} vs ${oppAvg})</div>` + lines.join("<br>");
+  render();
+}
+
+function render() {
+  document.getElementById("statsPill").textContent = `💵 ${profile.cash} | 🏆 ${profile.trophies} | 🔥 Streak: ${profile.streak} | 📖 Index: ${profile.index.size}/75`;
+  document.getElementById("openOddsBtn").textContent = `🍀 LUCK ${profile.has2x ? "2x" : "1x"} [?]`;
+  document.getElementById("trendingBadge").textContent = `🔥 TRENDING: ${state.trending.toUpperCase()} (2x PTS!)`;
+  document.getElementById("headerTitle").textContent = state.phase === "Drafting" ? `ROUND ${state.round} / 6 • BUILD A STREAMER` : `⚡ ${state.phase.toUpperCase()}`;
+
+  const activeCard = state.bonusCard || state.current;
+  const cardEl = document.getElementById("centerCard");
+  if (activeCard) {
+    cardEl.className = "card " + activeCard.rarity;
+    document.getElementById("cardPlatform").textContent = `${activeCard.platform.toUpperCase()} • ${activeCard.rarity.toUpperCase()}`;
+    document.getElementById("cardEmoji").textContent = activeCard.emoji;
+    document.getElementById("cardName").textContent = activeCard.name;
+    document.getElementById("cardTagline").textContent = activeCard.tag;
+  } else {
+    cardEl.className = "card Common";
+    document.getElementById("cardPlatform").textContent = state.phase.toUpperCase();
+    document.getElementById("cardEmoji").textContent = state.phase === "Showdown" ? "🏆" : "⚡";
+    document.getElementById("cardName").textContent = state.phase === "Showdown" ? "Match Complete" : "All 6 Locked!";
+    document.getElementById("cardTagline").textContent = state.phase === "LastChance" ? "Use Shuffle / +1 Spin or press READY ▶" : "Click New Match above to play again!";
+  }
+
+  const myBox = document.getElementById("mySlots");
+  myBox.innerHTML = "";
+  STATS.forEach(k => {
+    const locked = state.mySlots[k];
+    const btn = document.createElement("button");
+    const isBest = state.seeBest === k;
+    const isTell = !locked && state.topTwo.includes(k);
+    btn.className = "slot" + (locked ? " locked" : isBest ? " best" : isTell ? " tell" : "");
+    const trend = k === state.trending ? " 🔥2x" : "";
+    let right = "Select";
+    if (locked) right = `${locked.emoji} ${locked.name}`;
+    else if (state.revealAll && activeCard) right = `Stat: ${activeCard.s[k]}`;
+    else if (isBest) right = "👑 #1 BEST";
+    else if (isTell) right = "✨ TOP 2";
+    btn.innerHTML = `<span>${ICONS[k]} ${k}${trend}</span><span>${right}</span>`;
+    btn.onclick = () => selectMySlot(k);
+    myBox.appendChild(btn);
+  });
+
+  const oppBox = document.getElementById("oppSlots");
+  oppBox.innerHTML = "";
+  let hasStealTarget = false;
+  STATS.forEach(k => {
+    const locked = state.oppSlots[k];
+    const btn = document.createElement("button");
+    btn.className = "slot opp";
+    if (locked) {
+      if (state.oppShielded) {
+        btn.innerHTML = `<span>${ICONS[k]} ${k}: ${locked.name}</span><span class="shield-tag">🛡️ SHIELDED</span>`;
+      } else {
+        hasStealTarget = true;
+        btn.innerHTML = `<span>${ICONS[k]} ${k}: ${locked.name}</span><span class="steal-tag">🧲 STEAL</span>`;
+        btn.onclick = () => stealSlot(k);
+      }
+    } else {
+      btn.innerHTML = `<span>${ICONS[k]} ${k}</span><span style="opacity:.5">...</span>`;
+    }
+    oppBox.appendChild(btn);
+  });
+
+  // Contextual 3-button mobile bar
+  const bL = document.getElementById("btnLeft"), bC = document.getElementById("btnCenter"), bR = document.getElementById("btnRight");
+  if (state.phase === "Drafting") {
+    bL.style.display = "inline-block"; bL.textContent = "🔍 HINTS ▾";
+    if (profile.freeReroll > 0) { bC.style.display = "inline-block"; bC.textContent = `🎲 REROLL (FREE x${profile.freeReroll})`; }
+    else if (!profile.restricted) { bC.style.display = "inline-block"; bC.textContent = "🎲 REROLL (29 R$)"; }
+    else { bC.style.display = "none"; }
+    bR.style.display = hasStealTarget ? "inline-block" : "none";
+    bR.textContent = profile.freeSteal > 0 ? `🧲 STEAL (FREE x${profile.freeSteal})` : "🧲 STEAL (49 R$)";
+  } else if (state.phase === "LastChance") {
+    document.getElementById("hintsPopover").classList.remove("open");
+    bL.style.display = "inline-block"; bL.textContent = "🔀 SHUFFLE (29 R$)";
+    bC.style.display = profile.restricted ? "none" : "inline-block"; bC.textContent = "➕ +1 SPIN (49 R$)";
+    bR.style.display = "inline-block"; bR.textContent = "▶ READY!";
+  } else {
+    bL.style.display = "none"; bC.style.display = "inline-block"; bC.textContent = "🔄 PLAY AGAIN"; bR.style.display = "none";
+  }
+}
+
+document.getElementById("btnLeft").onclick = () => {
+  if (state.phase === "Drafting") document.getElementById("hintsPopover").classList.toggle("open");
+  else if (state.phase === "LastChance") { state.shuffleMode = true; document.getElementById("promptText").textContent = "🔀 SHUFFLE UNLOCKED! Click any two slots on your board to swap them."; }
+};
+document.getElementById("btnCenter").onclick = () => {
+  if (state.phase === "Drafting") {
+    if (profile.freeReroll > 0) profile.freeReroll--;
+    state.current = rollCard(state.round); state.topTwo = getTopTwo(state.current); state.seeBest = null; render();
+  } else if (state.phase === "LastChance") {
+    state.bonusCard = rollCard(7); document.getElementById("promptText").textContent = "➕ BONUS SPIN! Click any of your 6 slots to overwrite it with " + state.bonusCard.name + "!"; render();
+  } else startMatch();
+};
+document.getElementById("btnRight").onclick = () => {
+  if (state.phase === "LastChance") runShowdown();
+  else document.getElementById("promptText").textContent = "👉 Click any red 🧲 STEAL badge on the opponent's right-hand board!";
+};
+document.getElementById("seeBestBtn").onclick = () => {
+  document.getElementById("hintsPopover").classList.remove("open");
+  if (!state.current) return;
+  state.seeBest = [...STATS].sort((a,b) => state.current.s[b] - state.current.s[a])[0];
+  render();
+};
+document.getElementById("revealAllBtn").onclick = () => {
+  document.getElementById("hintsPopover").classList.remove("open");
+  state.revealAll = true; render();
+};
+document.getElementById("toggle2xBtn").onclick = (e) => {
+  profile.has2x = !profile.has2x; e.target.textContent = `Toggle 2x Luck Pass: ${profile.has2x ? "ON" : "OFF"}`; render();
+};
+document.getElementById("toggleRestrictBtn").onclick = (e) => {
+  profile.restricted = !profile.restricted; e.target.textContent = `Policy Restricted: ${profile.restricted ? "ON" : "OFF"}`; render();
+};
+document.getElementById("openOddsBtn").onclick = () => {
+  const tbl = profile.has2x ? ODDS["2x"] : ODDS["1x"];
+  document.getElementById("oddsSubtitle").textContent = `Active Multiplier: ${profile.has2x ? "2.0x (Mythic Pass)" : "1.0x (Base)"} ${profile.restricted ? "• Paid Random Spins Restricted" : ""}`;
+  document.getElementById("oddsList").innerHTML = Object.entries(tbl).map(([r,v]) => `<div class="odds-row"><span>${r}</span><b>${v.toFixed(1)}%</b></div>`).join("");
+  document.getElementById("pityNote").textContent = profile.losses >= 2 ? "🔥 COMEBACK PITY ACTIVE: Round 3 is 100% Epic or higher!" : "Comeback Pity: 2 consecutive losses guarantees Epic+ on Round 3.";
+  document.getElementById("oddsModal").classList.add("open");
+};
+document.getElementById("newMatchBtn").onclick = startMatch;
+
+startMatch();
+</script>
+</body>
+</html>

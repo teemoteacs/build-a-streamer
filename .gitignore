@@ -1,0 +1,25 @@
+# Roblox place/model build outputs
+*.rbxlx
+*.rbxl
+*.rbxm
+*.rbxmx
+
+# Uncomment if committing a base studio map:
+# !base.rbxlx
+
+# Wally packages & generated LSP/linter artifacts
+/Packages/
+/ServerPackages/
+sourcemap.json
+roblox.yml
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# Build artifacts
+/build/
+/dist/
