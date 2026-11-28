@@ -591,13 +591,14 @@ GameConfig.STAT_META = {
 local RARITY_ORDER: { RarityKey } = { "Common", "Rare", "Epic", "Legendary", "Mythic", "Secret" }
 GameConfig.RARITY_ORDER = RARITY_ORDER
 
+-- Rarity colours from the 3D-block UI kit cards (Secret = the kit's Prismatic).
 GameConfig.RARITY_COLORS = {
-	Common = Color3.fromRGB(195, 203, 214),
-	Rare = Color3.fromRGB(64, 210, 255),
-	Epic = Color3.fromRGB(178, 92, 255),
-	Legendary = Color3.fromRGB(255, 174, 36),
-	Mythic = Color3.fromRGB(255, 58, 212),
-	Secret = Color3.fromRGB(255, 255, 120),
+	Common = Color3.fromRGB(110, 205, 0),
+	Rare = Color3.fromRGB(0, 120, 235),
+	Epic = Color3.fromRGB(128, 20, 215),
+	Legendary = Color3.fromRGB(245, 160, 0),
+	Mythic = Color3.fromRGB(225, 30, 80),
+	Secret = Color3.fromRGB(110, 90, 255),
 }
 
 -- Per-roll stat variance (server RNG). Base ± Variance, clamped to Min..Max.
@@ -864,31 +865,31 @@ GameConfig.UI_ICONS = {
 	Quests = "rbxassetid://88242436876365",
 }
 
--- Sound library. Id = uploaded original SFX (assets/audio/sfx). Empty Id plays the built-in Fallback, pitched.
+-- Sound library. Id = public Roblox library audio (verified to load in Studio 2026-11-28; picked from the SFX reference pack, which names each file by its asset ID). Empty Id plays the built-in Fallback, pitched.
 -- Category drives the Settings volume sliders: "SFX" or "Music".
 GameConfig.AUDIO = {
-	Click = { Id = "", Fallback = "rbxasset://sounds/button.wav", Volume = 0.35, Pitch = 0.85, Category = "SFX" },
-	Hover = { Id = "", Fallback = "", Volume = 0.12, Pitch = 1, Category = "SFX" },
-	Open = { Id = "", Fallback = "rbxasset://sounds/swoosh.wav", Volume = 0.25, Pitch = 1.1, Category = "SFX" },
-	Close = { Id = "", Fallback = "rbxasset://sounds/swoosh.wav", Volume = 0.18, Pitch = 0.8, Category = "SFX" },
-	Deny = { Id = "", Fallback = "rbxasset://sounds/button.wav", Volume = 0.3, Pitch = 0.6, Category = "SFX" },
-	RollStart = { Id = "", Fallback = "rbxasset://sounds/swoosh.wav", Volume = 0.35, Pitch = 1.4, Category = "SFX" },
-	ReelTick = { Id = "", Fallback = "rbxasset://sounds/clickfast.wav", Volume = 0.2, Pitch = 1.3, Category = "SFX" },
-	Reveal = { Id = "", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.4, Pitch = 1, Category = "SFX" },
-	RevealRare = { Id = "", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.5, Pitch = 1.25, Category = "SFX" },
-	RevealLegendary = { Id = "", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.55, Pitch = 1.2, Category = "SFX" },
-	RevealMythic = { Id = "", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.65, Pitch = 1.4, Category = "SFX" },
-	Lock = { Id = "", Fallback = "rbxasset://sounds/button.wav", Volume = 0.45, Pitch = 0.7, Category = "SFX" },
-	Countdown = { Id = "", Fallback = "rbxasset://sounds/clickfast.wav", Volume = 0.4, Pitch = 0.9, Category = "SFX" },
-	StatWin = { Id = "", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.5, Pitch = 1.5, Category = "SFX" },
-	StatLose = { Id = "", Fallback = "rbxasset://sounds/button.wav", Volume = 0.4, Pitch = 0.5, Category = "SFX" },
-	Victory = { Id = "", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.6, Pitch = 1, Category = "SFX" },
-	Defeat = { Id = "", Fallback = "rbxasset://sounds/swoosh.wav", Volume = 0.45, Pitch = 0.55, Category = "SFX" },
-	Cash = { Id = "", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.35, Pitch = 1.8, Category = "SFX" },
-	Trophy = { Id = "", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.4, Pitch = 1.1, Category = "SFX" },
-	Daily = { Id = "", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.5, Pitch = 1.3, Category = "SFX" },
-	LevelUp = { Id = "", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.55, Pitch = 1.1, Category = "SFX" },
-	Quest = { Id = "", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.45, Pitch = 1.6, Category = "SFX" },
+	Click = { Id = "rbxassetid://10128760939", Fallback = "rbxasset://sounds/button.wav", Volume = 0.35, Pitch = 0.85, Category = "SFX" },
+	Hover = { Id = "rbxassetid://10066936758", Fallback = "", Volume = 0.12, Pitch = 1, Category = "SFX" },
+	Open = { Id = "rbxassetid://10128766965", Fallback = "rbxasset://sounds/swoosh.wav", Volume = 0.25, Pitch = 1.1, Category = "SFX" },
+	Close = { Id = "rbxassetid://6698737249", Fallback = "rbxasset://sounds/swoosh.wav", Volume = 0.18, Pitch = 0.8, Category = "SFX" },
+	Deny = { Id = "rbxassetid://550209561", Fallback = "rbxasset://sounds/button.wav", Volume = 0.3, Pitch = 0.6, Category = "SFX" },
+	RollStart = { Id = "rbxassetid://9120742716", Fallback = "rbxasset://sounds/swoosh.wav", Volume = 0.35, Pitch = 1.4, Category = "SFX" },
+	ReelTick = { Id = "rbxassetid://4621722813", Fallback = "rbxasset://sounds/clickfast.wav", Volume = 0.2, Pitch = 1.3, Category = "SFX" },
+	Reveal = { Id = "rbxassetid://9119668788", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.4, Pitch = 1, Category = "SFX" },
+	RevealRare = { Id = "rbxassetid://9119834423", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.5, Pitch = 1.25, Category = "SFX" },
+	RevealLegendary = { Id = "rbxassetid://182765513", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.55, Pitch = 1.2, Category = "SFX" },
+	RevealMythic = { Id = "rbxassetid://9116395085", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.65, Pitch = 1.4, Category = "SFX" },
+	Lock = { Id = "rbxassetid://6042053626", Fallback = "rbxasset://sounds/button.wav", Volume = 0.45, Pitch = 0.7, Category = "SFX" },
+	Countdown = { Id = "rbxassetid://9119144736", Fallback = "rbxasset://sounds/clickfast.wav", Volume = 0.4, Pitch = 0.9, Category = "SFX" },
+	StatWin = { Id = "rbxassetid://3785105076", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.5, Pitch = 1.5, Category = "SFX" },
+	StatLose = { Id = "rbxassetid://2865228231", Fallback = "rbxasset://sounds/button.wav", Volume = 0.4, Pitch = 0.5, Category = "SFX" },
+	Victory = { Id = "rbxassetid://74216560469867", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.6, Pitch = 1, Category = "SFX" },
+	Defeat = { Id = "rbxassetid://9116406375", Fallback = "rbxasset://sounds/swoosh.wav", Volume = 0.45, Pitch = 0.55, Category = "SFX" },
+	Cash = { Id = "rbxassetid://7437419566", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.35, Pitch = 1.8, Category = "SFX" },
+	Trophy = { Id = "rbxassetid://6044781309", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.4, Pitch = 1.1, Category = "SFX" },
+	Daily = { Id = "rbxassetid://4612375802", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.5, Pitch = 1.3, Category = "SFX" },
+	LevelUp = { Id = "rbxassetid://9065783664", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.55, Pitch = 1.1, Category = "SFX" },
+	Quest = { Id = "rbxassetid://644569388", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.45, Pitch = 1.6, Category = "SFX" },
 	Music = { Id = "", Fallback = "", Volume = 0.25, Pitch = 1, Category = "Music" },
 }
 
@@ -8746,14 +8747,14 @@ end)
 function CharacterArt.new(parent: Instance, z: number): Portrait
 	local root = Instance.new("Frame")
 	root.Name = "Portrait"
-	root.BackgroundColor3 = Color3.fromRGB(44, 47, 56)
+	root.BackgroundColor3 = Color3.new(1, 1, 1) -- white base so the UIGradient shows the true card colours
 	root.BorderSizePixel = 0
 	root.Size = UDim2.fromScale(1, 1)
 	root.ClipsDescendants = true
 	root.ZIndex = z
 	root.Parent = parent
 	local rc = Instance.new("UICorner")
-	rc.CornerRadius = UDim.new(0.08, 0)
+	rc.CornerRadius = UDim.new(0, 2) -- square, like the kit cards
 	rc.Parent = root
 	local bgGrad = Instance.new("UIGradient")
 	bgGrad.Rotation = 90
@@ -8863,7 +8864,7 @@ function CharacterArt.new(parent: Instance, z: number): Portrait
 			return
 		end
 		local rc2 = (GameConfig.RARITY_COLORS :: any)[info.Rarity] or Color3.new(1, 1, 1)
-		bgGrad.Color = ColorSequence.new(rc2:Lerp(Color3.new(1, 1, 1), 0.3), rc2:Lerp(Color3.new(0, 0, 0), 0.5))
+		bgGrad.Color = ColorSequence.new(rc2:Lerp(Color3.new(1, 1, 1), 0.45), rc2) -- UI kit card: light to saturated
 		local template = templateFor(id)
 		if template then
 			local m = template:Clone()
@@ -11159,6 +11160,7 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 		Index = { Color3.fromRGB(110, 200, 255), Color3.fromRGB(35, 120, 230), ICONS.Index },
 		Crates = { Color3.fromRGB(190, 120, 255), Color3.fromRGB(110, 45, 210), ICONS.Crates },
 		Profile = { Color3.fromRGB(255, 120, 190), Color3.fromRGB(205, 50, 140), ICONS.Profile },
+		Offer = { Color3.fromRGB(230, 120, 255), Color3.fromRGB(150, 40, 230), ICONS.StarterPack },
 		Leaderboards = { Color3.fromRGB(110, 225, 130), Color3.fromRGB(30, 150, 80), ICONS.WinRoad },
 		Settings = { Color3.fromRGB(150, 165, 190), Color3.fromRGB(80, 92, 118), nil },
 	}
@@ -11756,12 +11758,18 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 				b.Text = ""
 				b.AutoButtonColor = false
 				b.LayoutOrder = i
-				b.BackgroundColor3 = Color3.fromRGB(60, 64, 76)
+				-- UI-kit rarity card: light-to-saturated face, black 3px outline, dark name strip at the bottom.
+				local rar = StreamerPublicConfig.ROSTER[id].Rarity
+				local ramp = (Theme :: any).RarityGradient[rar]
+				b.BackgroundColor3 = Color3.new(1, 1, 1)
 				b.ZIndex = Z + 3
 				b.Parent = grid
-				UIKit.Corner(b, 12)
+				local tg = Instance.new("UIGradient")
+				tg.Rotation = 90
+				tg.Color = ColorSequence.new(ramp[1], ramp[2])
+				tg.Parent = b
 				local st = Instance.new("UIStroke")
-				st.Color = (Theme.Rarity :: any)[StreamerPublicConfig.ROSTER[id].Rarity]
+				st.Color = Color3.new(0, 0, 0)
 				st.Thickness = 3
 				st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 				st.Parent = b
@@ -11771,6 +11779,15 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 				art.ZIndex = Z + 3
 				art.Parent = b
 				local p = CharacterArt.new(art, Z + 4)
+				local strip = Instance.new("Frame")
+				strip.Name = "StatStrip"
+				strip.BackgroundColor3 = Color3.new(0, 0, 0)
+				strip.BackgroundTransparency = 0.45
+				strip.BorderSizePixel = 0
+				strip.Position = UDim2.fromOffset(0, 96)
+				strip.Size = UDim2.new(1, 0, 0, 28)
+				strip.ZIndex = Z + 4
+				strip.Parent = b
 				local nm = txt(b, "", 12, nil, 2, nil, Z + 5)
 				place(nm, 2, 96, 96, 24)
 				nm.TextScaled = true
@@ -11791,7 +11808,10 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 				t.Portrait:Set(id)
 				t.Portrait:SetSilhouette(not owned)
 				t.Name.Text = if owned then StreamerPublicConfig.ROSTER[id].DisplayName else "???"
-				t.Root.BackgroundColor3 = if profile.EquippedMain == id then Color3.fromRGB(120, 90, 30) else Color3.fromRGB(60, 64, 76)
+				local tileStroke = t.Root:FindFirstChildOfClass("UIStroke")
+				if tileStroke then
+					tileStroke.Color = if profile.EquippedMain == id then Color3.fromRGB(255, 225, 60) else Color3.new(0, 0, 0)
+				end
 			end
 			for i, mstone in ipairs(GameConfig.INDEX_MILESTONES) do
 				local claimedM = profile.ClaimedMilestones and profile.ClaimedMilestones[tostring(mstone.Count)]
@@ -12153,13 +12173,131 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 		end
 	end
 
+	------------------------------------------------------------------------------------------ OFFER (Creator Bundle)
+	-- Layout from the offer-popup reference: featured item on a spinning sunburst (left), "+" extra items (right),
+	-- green Robux button. Cosmetic only. Drawn with frames + our own icons (no reference assets).
+	do
+		local prod = GameConfig.DEV_PRODUCTS.CreatorBundle
+		local m = modal("Offer", "CREATOR BUNDLE", 780, 470)
+		local body = m.Body
+		local stage = Instance.new("Frame")
+		stage.Name = "Stage"
+		stage.BackgroundColor3 = Color3.fromRGB(40, 70, 82)
+		stage.ClipsDescendants = true
+		place(stage, 0, 0, 320, 330)
+		stage.ZIndex = Z + 2
+		stage.Parent = body
+		local sst = Instance.new("UIStroke")
+		sst.Color = Color3.new(0, 0, 0)
+		sst.Thickness = 3
+		sst.Parent = stage
+		local burst = Instance.new("Frame")
+		burst.BackgroundTransparency = 1
+		burst.AnchorPoint = Vector2.new(0.5, 0.5)
+		burst.Position = UDim2.fromScale(0.5, 0.45)
+		burst.Size = UDim2.fromOffset(520, 520)
+		burst.ZIndex = Z + 2
+		burst.Parent = stage
+		for i = 0, 11 do
+			local ray = Instance.new("Frame")
+			ray.BorderSizePixel = 0
+			ray.BackgroundColor3 = Color3.new(1, 1, 1)
+			ray.BackgroundTransparency = 0.82
+			ray.AnchorPoint = Vector2.new(0.5, 0.5)
+			ray.Position = UDim2.fromScale(0.5, 0.5)
+			ray.Size = UDim2.new(0, 34, 1, 0)
+			ray.Rotation = i * 15
+			ray.ZIndex = Z + 2
+			ray.Parent = burst
+		end
+		local glow = Instance.new("Frame")
+		glow.BackgroundColor3 = Color3.new(1, 1, 1)
+		glow.BackgroundTransparency = 0.55
+		glow.AnchorPoint = Vector2.new(0.5, 0.5)
+		glow.Position = UDim2.fromScale(0.5, 0.45)
+		glow.Size = UDim2.fromOffset(150, 150)
+		glow.ZIndex = Z + 2
+		glow.Parent = stage
+		local gc = Instance.new("UICorner")
+		gc.CornerRadius = UDim.new(0.5, 0)
+		gc.Parent = glow
+		local hero = Instance.new("ImageLabel")
+		hero.BackgroundTransparency = 1
+		hero.Image = GameConfig.UI_ICONS.Skins
+		hero.ScaleType = Enum.ScaleType.Fit
+		hero.AnchorPoint = Vector2.new(0.5, 0.5)
+		hero.Position = UDim2.fromScale(0.5, 0.43)
+		hero.Size = UDim2.fromOffset(190, 190)
+		hero.ZIndex = Z + 3
+		hero.Parent = stage
+		local heroName = txt(stage, "Neon Studio Chair", 30, nil, 3, nil, Z + 4)
+		place(heroName, 0, 268, 320, 44)
+
+		local plus = txt(body, "+", 64, nil, 4)
+		place(plus, 330, 110, 60, 80)
+
+		local function extra(y: number, icon: string, label: string)
+			local tile = Instance.new("Frame")
+			tile.BackgroundTransparency = 1
+			place(tile, 400, y, 340, 140)
+			tile.ZIndex = Z + 2
+			tile.Parent = body
+			local img = Instance.new("ImageLabel")
+			img.BackgroundTransparency = 1
+			img.Image = icon
+			img.ScaleType = Enum.ScaleType.Fit
+			place(img, 0, 6, 110, 110)
+			img.ZIndex = Z + 3
+			img.Parent = tile
+			local l = txt(tile, label, 24, nil, 3, Enum.TextXAlignment.Left, Z + 3)
+			place(l, 118, 30, 220, 60)
+			l.TextWrapped = true
+		end
+		extra(0, GameConfig.UI_ICONS.Titles, "Title: Verified Vibes")
+		extra(120, GameConfig.UI_ICONS.Free, "Gold Confetti finisher")
+
+		local note = txt(body, "Cosmetic only · no stat boost", 15, Theme.Color.TextMuted, 2, Enum.TextXAlignment.Left)
+		place(note, 404, 266, 330, 22)
+		local buy: UIKit.Button
+		buy = UIKit.Button({
+			Color = "Green",
+			Label = "R$ " .. tostring(prod.PriceRobux),
+			Width = 330,
+			Height = 64,
+			Parent = body,
+			ZIndex = Z + 4,
+			OnActivated = function()
+				Remotes.GetEvent("PromptPurchase"):FireServer({ Kind = "Product", Key = "CreatorBundle" })
+			end,
+		})
+		buy.Root.Position = UDim2.fromOffset(404, 300)
+
+		local spinning = false
+		refreshers.Offer = function()
+			local owned = profile.OwnedCosmetics and profile.OwnedCosmetics.Chair_NeonStudio
+			buy:SetLabel(if owned then "OWNED" else ("R$ " .. tostring(prod.PriceRobux)))
+			buy:SetEnabled(not owned)
+			if not spinning then
+				spinning = true
+				task.spawn(function()
+					while gui.Parent do
+						if openName == "Offer" then
+							burst.Rotation = (burst.Rotation + 0.4) % 360
+						end
+						task.wait(1 / 30)
+					end
+				end)
+			end
+		end
+	end
+
 	------------------------------------------------------------------------------------------ API
 	local ALIASES: { [string]: string } = {
 		Daily = "Free",
 		Skins = "Shop",
 		Titles = "Shop",
 		Premium = "Shop",
-		StarterPack = "Shop",
+		StarterPack = "Offer",
 		Luck = "Index",
 		Odds = "Index",
 	}
@@ -12473,24 +12611,36 @@ Theme.Color = {
 	HpShield = hex("#8FD8FF"),
 }
 
-export type ButtonColor = "Purple" | "Gold" | "Green" | "Red" | "Blue"
+export type ButtonColor = "Purple" | "Gold" | "Green" | "Red" | "Blue" | "Grey"
 
--- Glossy button palettes: Top (gloss/hover), Base (fill), Shade (pressed/lower edge)
+-- Button ramps from the 3D-block UI kit: Top = light end of the face gradient, Base = saturated end,
+-- Shade = depth block colour (darker copy 5px lower).
 Theme.Button = {
-	Purple = { Top = hex("#C4A6FF"), Base = hex("#8B5CF6"), Shade = hex("#5B21B6") },
-	Gold = { Top = hex("#FFE27A"), Base = hex("#FFC21A"), Shade = hex("#D97706") },
-	Green = { Top = hex("#8CF5B5"), Base = hex("#2FD672"), Shade = hex("#118A43") },
-	Red = { Top = hex("#FF9AAE"), Base = hex("#FF3D63"), Shade = hex("#B3123A") },
-	Blue = { Top = hex("#8FD8FF"), Base = hex("#2FA8FF"), Shade = hex("#1E5FD6") },
+	Green = { Top = Color3.fromRGB(196, 255, 70), Base = Color3.fromRGB(52, 200, 40), Shade = Color3.fromRGB(29, 110, 22) },
+	Gold = { Top = Color3.fromRGB(255, 240, 110), Base = Color3.fromRGB(250, 170, 10), Shade = Color3.fromRGB(137, 94, 6) },
+	Red = { Top = Color3.fromRGB(255, 130, 110), Base = Color3.fromRGB(214, 30, 40), Shade = Color3.fromRGB(118, 17, 22) },
+	Blue = { Top = Color3.fromRGB(120, 214, 255), Base = Color3.fromRGB(30, 120, 240), Shade = Color3.fromRGB(17, 66, 132) },
+	Purple = { Top = Color3.fromRGB(240, 130, 255), Base = Color3.fromRGB(160, 40, 220), Shade = Color3.fromRGB(88, 22, 121) },
+	Grey = { Top = Color3.fromRGB(150, 154, 170), Base = Color3.fromRGB(84, 88, 104), Shade = Color3.fromRGB(46, 48, 57) },
 }
 
+-- Rarity colours from the UI kit's cards (Secret uses the kit's Prismatic ramp).
 Theme.Rarity = {
-	Common = hex("#C3CBD6"),
-	Rare = hex("#40D2FF"),
-	Epic = hex("#B25CFF"),
-	Legendary = hex("#FFAE24"),
-	Mythic = hex("#FF3AD4"),
-	Secret = hex("#FFF36B"),
+	Common = Color3.fromRGB(110, 205, 0),
+	Rare = Color3.fromRGB(0, 120, 235),
+	Epic = Color3.fromRGB(128, 20, 215),
+	Legendary = Color3.fromRGB(245, 160, 0),
+	Mythic = Color3.fromRGB(225, 30, 80),
+	Secret = Color3.fromRGB(110, 90, 255),
+}
+-- Card face gradients (light to saturated) per rarity.
+Theme.RarityGradient = {
+	Common = { Color3.fromRGB(200, 255, 70), Color3.fromRGB(110, 205, 0) },
+	Rare = { Color3.fromRGB(90, 205, 255), Color3.fromRGB(0, 120, 235) },
+	Epic = { Color3.fromRGB(214, 110, 255), Color3.fromRGB(128, 20, 215) },
+	Legendary = { Color3.fromRGB(255, 236, 80), Color3.fromRGB(245, 160, 0) },
+	Mythic = { Color3.fromRGB(255, 130, 160), Color3.fromRGB(225, 30, 80) },
+	Secret = { Color3.fromRGB(255, 140, 225), Color3.fromRGB(110, 90, 255) },
 }
 
 -- Colorblind-safe rarity shapes (Figma: RarityFrame / RarityShape). Shape + color, never color alone.
@@ -12516,7 +12666,7 @@ Theme.Stat = {
 -- Dimension (Figma: Dimension collection)
 Theme.Space = { XS = 4, SM = 8, MD = 12, LG = 16, XL = 24, XXL = 32 }
 Theme.Radius = { SM = 8, MD = 14, LG = 20, XL = 28, Full = 999, Button = 6, Tile = 10 }
-Theme.Stroke = { Outline = 4, Thick = 6, Text = 3 }
+Theme.Stroke = { Outline = 3, Thick = 5, Text = 2.5 } -- UI kit: black outline of 3
 Theme.TouchMin = 44
 
 -- Typography (Figma text styles). Both families ship with Roblox.
@@ -12526,6 +12676,9 @@ Theme.Font = {
 	Label = Enum.Font.FredokaOne, -- Label/L 22, M 18, S 14
 	Body = Enum.Font.FredokaOne, -- Body/M 16, S 13
 }
+-- UI kit typography: Montserrat Heavy (white, black stroke, drop-shadow copy). UIKit.Text applies this FontFace.
+Theme.FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Heavy)
+Theme.FontFaceBold = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Bold)
 Theme.TextSize = {
 	DisplayXL = 72,
 	DisplayL = 48,
@@ -12779,7 +12932,7 @@ local POP = TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 
 function UIKit.Corner(parent: GuiObject, radius: number): UICorner
 	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, radius)
+	c.CornerRadius = UDim.new(0, math.min(radius, 3)) -- UI kit: square blocks
 	c.Parent = parent
 	return c
 end
@@ -13163,6 +13316,9 @@ function UIKit.Text(parent: Instance, props: TextProps): TextLabel
 	t.Name = props.Name or "Text"
 	t.BackgroundTransparency = 1
 	t.Font = props.Font or Theme.Font.Display
+	if t.Font == Theme.Font.Display then
+		t.FontFace = (Theme :: any).FontFace -- UI kit typography
+	end
 	local base = props.Size or Theme.TextSize.LabelM
 	t:SetAttribute("BaseTextSize", base)
 	t.TextSize = scaledSize(base)
@@ -13191,6 +13347,7 @@ function UIKit.Text(parent: Instance, props: TextProps): TextLabel
 		main.Name = "Main"
 		main.BackgroundTransparency = 1
 		main.Font = t.Font
+		main.FontFace = t.FontFace
 		main.TextSize = t.TextSize
 		main.Text = t.Text
 		main.TextColor3 = t.TextColor3
@@ -13227,6 +13384,7 @@ function UIKit.Text(parent: Instance, props: TextProps): TextLabel
 		mirror("Text")
 		mirror("TextSize")
 		mirror("Font")
+		mirror("FontFace")
 		mirror("TextXAlignment")
 		mirror("TextYAlignment")
 		mirror("TextWrapped")
@@ -13279,10 +13437,11 @@ UIKit.Outline = outline
 -- Bevel: the shared "not flat" surface. Layers: soft shadow → tinted 9-slice bevel → stripes → gloss.
 --------------------------------------------------------------------------------
 export type Bevel = {
-	Base: ImageLabel,
+	Base: GuiObject,
 	Gradient: UIGradient,
 	SetColors: (self: Bevel, top: Color3, bottom: Color3) -> (),
 }
+
 
 function UIKit.Bevel(
 	parent: GuiObject,
@@ -13297,96 +13456,95 @@ function UIKit.Bevel(
 		Corner: number?,
 	}?
 ): Bevel
+	-- 3D BLOCK (UI-kit spec): every block = face + inner light line + a darker copy 5px lower,
+	-- each with a black 3px outline. Square corners. Buttons/tiles also get two slanted shine bars.
+	-- Built from plain frames (no images), so it tints and scales cleanly.
 	local o = opts or {}
-	local corner = o.Corner or (if kind == "Panel" then 10 else 12)
+	local outlineW = Theme.Stroke.Outline
+	local depthPx = if kind == "Panel" then 6 else 5
+
+	local function blackStroke(g: GuiObject)
+		local s = Instance.new("UIStroke")
+		s.Color = Color3.new(0, 0, 0)
+		s.Thickness = outlineW
+		s.LineJoinMode = Enum.LineJoinMode.Miter
+		s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		s.Parent = g
+	end
+
+	local depth: Frame? = nil
 	if o.Shadow ~= false then
-		local sh = Instance.new("ImageLabel")
-		sh.Name = "SoftShadow"
-		sh.BackgroundTransparency = 1
-		sh.Image = Theme.Texture.Shadow
-		sh.ScaleType = Enum.ScaleType.Slice
-		sh.SliceCenter = Theme.SliceCenter
-		sh.ImageTransparency = 0.15
-		sh.Size = UDim2.new(1, 18, 1, 18)
-		sh.Position = UDim2.fromOffset(-9, -4)
-		sh.ZIndex = z - 1
-		sh.Parent = parent
+		local d = Instance.new("Frame")
+		d.Name = "Depth"
+		d.BorderSizePixel = 0
+		d.BackgroundColor3 = bottom:Lerp(Color3.new(0, 0, 0), 0.45)
+		d.Size = UDim2.fromScale(1, 1)
+		d.Position = UDim2.fromOffset(0, depthPx)
+		d.ZIndex = z
+		d.Parent = parent
+		blackStroke(d)
+		depth = d
 	end
-	-- 3D slab: a darker copy of the face sits 4px lower, so buttons and tiles read as raised plastic.
-	local lip: ImageLabel? = nil
-	if kind ~= "Panel" and o.Shadow ~= false then
-		local l = Instance.new("ImageLabel")
-		l.Name = "Lip"
-		l.BackgroundTransparency = 1
-		l.Image = (Theme.Texture :: any)[kind]
-		l.ScaleType = Enum.ScaleType.Slice
-		l.SliceCenter = Theme.SliceCenter
-		l.ImageColor3 = bottom:Lerp(Color3.new(0, 0, 0), 0.5)
-		l.Size = UDim2.fromScale(1, 1)
-		l.Position = UDim2.fromOffset(0, 4)
-		l.ZIndex = z
-		l.Parent = parent
-		lip = l
-	end
-	local base = Instance.new("ImageLabel")
-	base.Name = "Bevel"
-	base.BackgroundTransparency = 1
-	base.Image = (Theme.Texture :: any)[kind]
-	base.ScaleType = Enum.ScaleType.Slice
-	base.SliceCenter = Theme.SliceCenter
+
+	local base = Instance.new("Frame")
+	base.Name = "Face"
+	base.BorderSizePixel = 0
+	base.BackgroundColor3 = Color3.new(1, 1, 1)
 	base.Size = UDim2.fromScale(1, 1)
 	base.ZIndex = z
 	base.Parent = parent
+	blackStroke(base)
 	local grad = Instance.new("UIGradient")
 	grad.Color = ColorSequence.new(top, bottom)
 	grad.Rotation = 90
 	grad.Parent = base
-	if o.Stripes ~= false then
-		local st = Instance.new("ImageLabel")
-		st.Name = "Stripes"
-		st.BackgroundTransparency = 1
-		st.Image = Theme.Texture.Stripes
-		st.ScaleType = Enum.ScaleType.Tile
-		st.TileSize = UDim2.fromOffset(64, 64)
-		st.ImageTransparency = 0.2
-		st.Size = UDim2.new(1, -6, 1, -6)
-		st.Position = UDim2.fromOffset(3, 3)
-		st.ZIndex = z
-		st.Parent = parent
-		UIKit.Corner(st, corner - 2)
+
+	if kind ~= "Panel" and o.Gloss ~= false then
+		-- Two slanted shine bars, clipped to the face (CanvasGroup clips rotated children).
+		local clip = Instance.new("CanvasGroup")
+		clip.Name = "Shine"
+		clip.BackgroundTransparency = 1
+		clip.Size = UDim2.fromScale(1, 1)
+		clip.ZIndex = z
+		clip.Parent = parent
+		for i, spec in ipairs({ { 0.65, 0.07 }, { 0.755, 0.038 } }) do
+			local bar = Instance.new("Frame")
+			bar.Name = "Bar" .. i
+			bar.BorderSizePixel = 0
+			bar.BackgroundColor3 = Color3.new(1, 1, 1)
+			bar.BackgroundTransparency = 0.78
+			bar.AnchorPoint = Vector2.new(0.5, 0.5)
+			bar.Position = UDim2.fromScale(spec[1], 0.42)
+			bar.Size = UDim2.new(spec[2], 0, 3, 0)
+			bar.Rotation = 22
+			bar.ZIndex = z
+			bar.Parent = clip
+		end
 	end
-	if o.Gloss ~= false then
-		local gl = Instance.new("ImageLabel")
-		gl.Name = "Gloss"
-		gl.BackgroundTransparency = 1
-		gl.Image = Theme.Texture.Gloss
-		gl.ScaleType = Enum.ScaleType.Slice
-		gl.SliceCenter = Theme.SliceCenter
-		gl.Size = UDim2.fromScale(1, 1)
-		gl.ZIndex = z
-		gl.Parent = parent
-		-- Strong top shine band (upper ~45%)
-		local shine = Instance.new("Frame")
-		shine.Name = "TopShine"
-		shine.BackgroundColor3 = Color3.new(1, 1, 1)
-		shine.BorderSizePixel = 0
-		shine.Size = UDim2.new(1, -10, 0.42, -4)
-		shine.Position = UDim2.fromOffset(5, 4)
-		shine.ZIndex = z
-		shine.Parent = parent
-		UIKit.Corner(shine, math.max(4, corner - 4))
-		local sgr = Instance.new("UIGradient")
-		sgr.Rotation = 90
-		sgr.Transparency = NumberSequence.new(0.55, 0.95)
-		sgr.Parent = shine
-	end
+
+	-- Inner light line just inside the outline ("makes the colour pop")
+	local inner = Instance.new("Frame")
+	inner.Name = "InnerLine"
+	inner.BackgroundTransparency = 1
+	inner.Size = UDim2.new(1, -4, 1, -4)
+	inner.Position = UDim2.fromOffset(2, 2)
+	inner.ZIndex = z
+	inner.Parent = parent
+	local ils = Instance.new("UIStroke")
+	ils.Color = Color3.new(1, 1, 1)
+	ils.Thickness = 1.5
+	ils.Transparency = if kind == "Panel" then 0.8 else 0.55
+	ils.LineJoinMode = Enum.LineJoinMode.Miter
+	ils.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	ils.Parent = inner
+
 	local b = {} :: Bevel
-	b.Base = base
+	b.Base = base :: any
 	b.Gradient = grad
 	function b.SetColors(_self: Bevel, t: Color3, bt: Color3)
 		grad.Color = ColorSequence.new(t, bt)
-		if lip then
-			lip.ImageColor3 = bt:Lerp(Color3.new(0, 0, 0), 0.5)
+		if depth then
+			depth.BackgroundColor3 = bt:Lerp(Color3.new(0, 0, 0), 0.45)
 		end
 	end
 	return b
@@ -13478,12 +13636,12 @@ function UIKit.Button(props: ButtonProps): Button
 	local z = props.ZIndex or 1
 
 	local function measure(label: string, count: string?): number
-		local w = TextService:GetTextSize(label, scaledSize(textSize), Theme.Font.Display, Vector2.new(1000, 100)).X
+		local w = TextService:GetTextSize(label, scaledSize(textSize), Enum.Font.GothamBlack, Vector2.new(1000, 100)).X
 		if props.Icon then
 			w += scaledSize(textSize) + 10
 		end
 		if count and count ~= "" then
-			w += TextService:GetTextSize(count, scaledSize(countSize), Theme.Font.Display, Vector2.new(400, 100)).X + 8
+			w += TextService:GetTextSize(count, scaledSize(countSize), Enum.Font.GothamBlack, Vector2.new(400, 100)).X + 8
 		end
 		return math.ceil(w + 40)
 	end
@@ -13561,13 +13719,13 @@ function UIKit.Button(props: ButtonProps): Button
 
 	local function restTop(): Color3
 		if not enabled then
-			return Color3.fromRGB(150, 146, 170)
+			return Theme.Button.Grey.Top
 		end
 		return palette.Top
 	end
 	local function restBase(): Color3
 		if not enabled then
-			return Color3.fromRGB(96, 100, 112)
+			return Theme.Button.Grey.Base
 		end
 		return palette.Base
 	end
@@ -13846,13 +14004,13 @@ function UIKit.Tabs(parent: Instance, names: { string }, onSelect: (name: string
 	local buttons: { [string]: Button } = {}
 	local function selectTab(name: string)
 		for n, b in pairs(buttons) do
-			b:SetColor(if n == name then "Green" else "Purple")
+			b:SetColor(if n == name then "Gold" else "Grey")
 		end
 		onSelect(name)
 	end
 	for i, n in ipairs(names) do
 		buttons[n] = UIKit.Button({
-			Color = "Purple",
+			Color = "Grey",
 			Label = n,
 			Height = 48,
 			TextSize = 22,

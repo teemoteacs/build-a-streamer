@@ -70,13 +70,14 @@ GameConfig.STAT_META = {
 local RARITY_ORDER: { RarityKey } = { "Common", "Rare", "Epic", "Legendary", "Mythic", "Secret" }
 GameConfig.RARITY_ORDER = RARITY_ORDER
 
+-- Rarity colours from the 3D-block UI kit cards (Secret = the kit's Prismatic).
 GameConfig.RARITY_COLORS = {
-	Common = Color3.fromRGB(195, 203, 214),
-	Rare = Color3.fromRGB(64, 210, 255),
-	Epic = Color3.fromRGB(178, 92, 255),
-	Legendary = Color3.fromRGB(255, 174, 36),
-	Mythic = Color3.fromRGB(255, 58, 212),
-	Secret = Color3.fromRGB(255, 255, 120),
+	Common = Color3.fromRGB(110, 205, 0),
+	Rare = Color3.fromRGB(0, 120, 235),
+	Epic = Color3.fromRGB(128, 20, 215),
+	Legendary = Color3.fromRGB(245, 160, 0),
+	Mythic = Color3.fromRGB(225, 30, 80),
+	Secret = Color3.fromRGB(110, 90, 255),
 }
 
 -- Per-roll stat variance (server RNG). Base ± Variance, clamped to Min..Max.
@@ -343,31 +344,31 @@ GameConfig.UI_ICONS = {
 	Quests = "rbxassetid://88242436876365",
 }
 
--- Sound library. Id = uploaded original SFX (assets/audio/sfx). Empty Id plays the built-in Fallback, pitched.
+-- Sound library. Id = public Roblox library audio (verified to load in Studio 2026-11-28; picked from the SFX reference pack, which names each file by its asset ID). Empty Id plays the built-in Fallback, pitched.
 -- Category drives the Settings volume sliders: "SFX" or "Music".
 GameConfig.AUDIO = {
-	Click = { Id = "", Fallback = "rbxasset://sounds/button.wav", Volume = 0.35, Pitch = 0.85, Category = "SFX" },
-	Hover = { Id = "", Fallback = "", Volume = 0.12, Pitch = 1, Category = "SFX" },
-	Open = { Id = "", Fallback = "rbxasset://sounds/swoosh.wav", Volume = 0.25, Pitch = 1.1, Category = "SFX" },
-	Close = { Id = "", Fallback = "rbxasset://sounds/swoosh.wav", Volume = 0.18, Pitch = 0.8, Category = "SFX" },
-	Deny = { Id = "", Fallback = "rbxasset://sounds/button.wav", Volume = 0.3, Pitch = 0.6, Category = "SFX" },
-	RollStart = { Id = "", Fallback = "rbxasset://sounds/swoosh.wav", Volume = 0.35, Pitch = 1.4, Category = "SFX" },
-	ReelTick = { Id = "", Fallback = "rbxasset://sounds/clickfast.wav", Volume = 0.2, Pitch = 1.3, Category = "SFX" },
-	Reveal = { Id = "", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.4, Pitch = 1, Category = "SFX" },
-	RevealRare = { Id = "", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.5, Pitch = 1.25, Category = "SFX" },
-	RevealLegendary = { Id = "", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.55, Pitch = 1.2, Category = "SFX" },
-	RevealMythic = { Id = "", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.65, Pitch = 1.4, Category = "SFX" },
-	Lock = { Id = "", Fallback = "rbxasset://sounds/button.wav", Volume = 0.45, Pitch = 0.7, Category = "SFX" },
-	Countdown = { Id = "", Fallback = "rbxasset://sounds/clickfast.wav", Volume = 0.4, Pitch = 0.9, Category = "SFX" },
-	StatWin = { Id = "", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.5, Pitch = 1.5, Category = "SFX" },
-	StatLose = { Id = "", Fallback = "rbxasset://sounds/button.wav", Volume = 0.4, Pitch = 0.5, Category = "SFX" },
-	Victory = { Id = "", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.6, Pitch = 1, Category = "SFX" },
-	Defeat = { Id = "", Fallback = "rbxasset://sounds/swoosh.wav", Volume = 0.45, Pitch = 0.55, Category = "SFX" },
-	Cash = { Id = "", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.35, Pitch = 1.8, Category = "SFX" },
-	Trophy = { Id = "", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.4, Pitch = 1.1, Category = "SFX" },
-	Daily = { Id = "", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.5, Pitch = 1.3, Category = "SFX" },
-	LevelUp = { Id = "", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.55, Pitch = 1.1, Category = "SFX" },
-	Quest = { Id = "", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.45, Pitch = 1.6, Category = "SFX" },
+	Click = { Id = "rbxassetid://10128760939", Fallback = "rbxasset://sounds/button.wav", Volume = 0.35, Pitch = 0.85, Category = "SFX" },
+	Hover = { Id = "rbxassetid://10066936758", Fallback = "", Volume = 0.12, Pitch = 1, Category = "SFX" },
+	Open = { Id = "rbxassetid://10128766965", Fallback = "rbxasset://sounds/swoosh.wav", Volume = 0.25, Pitch = 1.1, Category = "SFX" },
+	Close = { Id = "rbxassetid://6698737249", Fallback = "rbxasset://sounds/swoosh.wav", Volume = 0.18, Pitch = 0.8, Category = "SFX" },
+	Deny = { Id = "rbxassetid://550209561", Fallback = "rbxasset://sounds/button.wav", Volume = 0.3, Pitch = 0.6, Category = "SFX" },
+	RollStart = { Id = "rbxassetid://9120742716", Fallback = "rbxasset://sounds/swoosh.wav", Volume = 0.35, Pitch = 1.4, Category = "SFX" },
+	ReelTick = { Id = "rbxassetid://4621722813", Fallback = "rbxasset://sounds/clickfast.wav", Volume = 0.2, Pitch = 1.3, Category = "SFX" },
+	Reveal = { Id = "rbxassetid://9119668788", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.4, Pitch = 1, Category = "SFX" },
+	RevealRare = { Id = "rbxassetid://9119834423", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.5, Pitch = 1.25, Category = "SFX" },
+	RevealLegendary = { Id = "rbxassetid://182765513", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.55, Pitch = 1.2, Category = "SFX" },
+	RevealMythic = { Id = "rbxassetid://9116395085", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.65, Pitch = 1.4, Category = "SFX" },
+	Lock = { Id = "rbxassetid://6042053626", Fallback = "rbxasset://sounds/button.wav", Volume = 0.45, Pitch = 0.7, Category = "SFX" },
+	Countdown = { Id = "rbxassetid://9119144736", Fallback = "rbxasset://sounds/clickfast.wav", Volume = 0.4, Pitch = 0.9, Category = "SFX" },
+	StatWin = { Id = "rbxassetid://3785105076", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.5, Pitch = 1.5, Category = "SFX" },
+	StatLose = { Id = "rbxassetid://2865228231", Fallback = "rbxasset://sounds/button.wav", Volume = 0.4, Pitch = 0.5, Category = "SFX" },
+	Victory = { Id = "rbxassetid://74216560469867", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.6, Pitch = 1, Category = "SFX" },
+	Defeat = { Id = "rbxassetid://9116406375", Fallback = "rbxasset://sounds/swoosh.wav", Volume = 0.45, Pitch = 0.55, Category = "SFX" },
+	Cash = { Id = "rbxassetid://7437419566", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.35, Pitch = 1.8, Category = "SFX" },
+	Trophy = { Id = "rbxassetid://6044781309", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.4, Pitch = 1.1, Category = "SFX" },
+	Daily = { Id = "rbxassetid://4612375802", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.5, Pitch = 1.3, Category = "SFX" },
+	LevelUp = { Id = "rbxassetid://9065783664", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.55, Pitch = 1.1, Category = "SFX" },
+	Quest = { Id = "rbxassetid://644569388", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.45, Pitch = 1.6, Category = "SFX" },
 	Music = { Id = "", Fallback = "", Volume = 0.25, Pitch = 1, Category = "Music" },
 }
 

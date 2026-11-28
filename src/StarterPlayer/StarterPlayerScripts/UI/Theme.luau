@@ -38,24 +38,36 @@ Theme.Color = {
 	HpShield = hex("#8FD8FF"),
 }
 
-export type ButtonColor = "Purple" | "Gold" | "Green" | "Red" | "Blue"
+export type ButtonColor = "Purple" | "Gold" | "Green" | "Red" | "Blue" | "Grey"
 
--- Glossy button palettes: Top (gloss/hover), Base (fill), Shade (pressed/lower edge)
+-- Button ramps from the 3D-block UI kit: Top = light end of the face gradient, Base = saturated end,
+-- Shade = depth block colour (darker copy 5px lower).
 Theme.Button = {
-	Purple = { Top = hex("#C4A6FF"), Base = hex("#8B5CF6"), Shade = hex("#5B21B6") },
-	Gold = { Top = hex("#FFE27A"), Base = hex("#FFC21A"), Shade = hex("#D97706") },
-	Green = { Top = hex("#8CF5B5"), Base = hex("#2FD672"), Shade = hex("#118A43") },
-	Red = { Top = hex("#FF9AAE"), Base = hex("#FF3D63"), Shade = hex("#B3123A") },
-	Blue = { Top = hex("#8FD8FF"), Base = hex("#2FA8FF"), Shade = hex("#1E5FD6") },
+	Green = { Top = Color3.fromRGB(196, 255, 70), Base = Color3.fromRGB(52, 200, 40), Shade = Color3.fromRGB(29, 110, 22) },
+	Gold = { Top = Color3.fromRGB(255, 240, 110), Base = Color3.fromRGB(250, 170, 10), Shade = Color3.fromRGB(137, 94, 6) },
+	Red = { Top = Color3.fromRGB(255, 130, 110), Base = Color3.fromRGB(214, 30, 40), Shade = Color3.fromRGB(118, 17, 22) },
+	Blue = { Top = Color3.fromRGB(120, 214, 255), Base = Color3.fromRGB(30, 120, 240), Shade = Color3.fromRGB(17, 66, 132) },
+	Purple = { Top = Color3.fromRGB(240, 130, 255), Base = Color3.fromRGB(160, 40, 220), Shade = Color3.fromRGB(88, 22, 121) },
+	Grey = { Top = Color3.fromRGB(150, 154, 170), Base = Color3.fromRGB(84, 88, 104), Shade = Color3.fromRGB(46, 48, 57) },
 }
 
+-- Rarity colours from the UI kit's cards (Secret uses the kit's Prismatic ramp).
 Theme.Rarity = {
-	Common = hex("#C3CBD6"),
-	Rare = hex("#40D2FF"),
-	Epic = hex("#B25CFF"),
-	Legendary = hex("#FFAE24"),
-	Mythic = hex("#FF3AD4"),
-	Secret = hex("#FFF36B"),
+	Common = Color3.fromRGB(110, 205, 0),
+	Rare = Color3.fromRGB(0, 120, 235),
+	Epic = Color3.fromRGB(128, 20, 215),
+	Legendary = Color3.fromRGB(245, 160, 0),
+	Mythic = Color3.fromRGB(225, 30, 80),
+	Secret = Color3.fromRGB(110, 90, 255),
+}
+-- Card face gradients (light to saturated) per rarity.
+Theme.RarityGradient = {
+	Common = { Color3.fromRGB(200, 255, 70), Color3.fromRGB(110, 205, 0) },
+	Rare = { Color3.fromRGB(90, 205, 255), Color3.fromRGB(0, 120, 235) },
+	Epic = { Color3.fromRGB(214, 110, 255), Color3.fromRGB(128, 20, 215) },
+	Legendary = { Color3.fromRGB(255, 236, 80), Color3.fromRGB(245, 160, 0) },
+	Mythic = { Color3.fromRGB(255, 130, 160), Color3.fromRGB(225, 30, 80) },
+	Secret = { Color3.fromRGB(255, 140, 225), Color3.fromRGB(110, 90, 255) },
 }
 
 -- Colorblind-safe rarity shapes (Figma: RarityFrame / RarityShape). Shape + color, never color alone.
@@ -81,7 +93,7 @@ Theme.Stat = {
 -- Dimension (Figma: Dimension collection)
 Theme.Space = { XS = 4, SM = 8, MD = 12, LG = 16, XL = 24, XXL = 32 }
 Theme.Radius = { SM = 8, MD = 14, LG = 20, XL = 28, Full = 999, Button = 6, Tile = 10 }
-Theme.Stroke = { Outline = 4, Thick = 6, Text = 3 }
+Theme.Stroke = { Outline = 3, Thick = 5, Text = 2.5 } -- UI kit: black outline of 3
 Theme.TouchMin = 44
 
 -- Typography (Figma text styles). Both families ship with Roblox.
@@ -91,6 +103,9 @@ Theme.Font = {
 	Label = Enum.Font.FredokaOne, -- Label/L 22, M 18, S 14
 	Body = Enum.Font.FredokaOne, -- Body/M 16, S 13
 }
+-- UI kit typography: Montserrat Heavy (white, black stroke, drop-shadow copy). UIKit.Text applies this FontFace.
+Theme.FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Heavy)
+Theme.FontFaceBold = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Bold)
 Theme.TextSize = {
 	DisplayXL = 72,
 	DisplayL = 48,

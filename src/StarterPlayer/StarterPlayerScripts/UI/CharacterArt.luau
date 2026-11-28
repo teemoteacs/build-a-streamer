@@ -64,14 +64,14 @@ end)
 function CharacterArt.new(parent: Instance, z: number): Portrait
 	local root = Instance.new("Frame")
 	root.Name = "Portrait"
-	root.BackgroundColor3 = Color3.fromRGB(44, 47, 56)
+	root.BackgroundColor3 = Color3.new(1, 1, 1) -- white base so the UIGradient shows the true card colours
 	root.BorderSizePixel = 0
 	root.Size = UDim2.fromScale(1, 1)
 	root.ClipsDescendants = true
 	root.ZIndex = z
 	root.Parent = parent
 	local rc = Instance.new("UICorner")
-	rc.CornerRadius = UDim.new(0.08, 0)
+	rc.CornerRadius = UDim.new(0, 2) -- square, like the kit cards
 	rc.Parent = root
 	local bgGrad = Instance.new("UIGradient")
 	bgGrad.Rotation = 90
@@ -181,7 +181,7 @@ function CharacterArt.new(parent: Instance, z: number): Portrait
 			return
 		end
 		local rc2 = (GameConfig.RARITY_COLORS :: any)[info.Rarity] or Color3.new(1, 1, 1)
-		bgGrad.Color = ColorSequence.new(rc2:Lerp(Color3.new(1, 1, 1), 0.3), rc2:Lerp(Color3.new(0, 0, 0), 0.5))
+		bgGrad.Color = ColorSequence.new(rc2:Lerp(Color3.new(1, 1, 1), 0.45), rc2) -- UI kit card: light to saturated
 		local template = templateFor(id)
 		if template then
 			local m = template:Clone()

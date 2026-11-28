@@ -193,6 +193,7 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 		Index = { Color3.fromRGB(110, 200, 255), Color3.fromRGB(35, 120, 230), ICONS.Index },
 		Crates = { Color3.fromRGB(190, 120, 255), Color3.fromRGB(110, 45, 210), ICONS.Crates },
 		Profile = { Color3.fromRGB(255, 120, 190), Color3.fromRGB(205, 50, 140), ICONS.Profile },
+		Offer = { Color3.fromRGB(230, 120, 255), Color3.fromRGB(150, 40, 230), ICONS.StarterPack },
 		Leaderboards = { Color3.fromRGB(110, 225, 130), Color3.fromRGB(30, 150, 80), ICONS.WinRoad },
 		Settings = { Color3.fromRGB(150, 165, 190), Color3.fromRGB(80, 92, 118), nil },
 	}
@@ -790,12 +791,18 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 				b.Text = ""
 				b.AutoButtonColor = false
 				b.LayoutOrder = i
-				b.BackgroundColor3 = Color3.fromRGB(60, 64, 76)
+				-- UI-kit rarity card: light-to-saturated face, black 3px outline, dark name strip at the bottom.
+				local rar = StreamerPublicConfig.ROSTER[id].Rarity
+				local ramp = (Theme :: any).RarityGradient[rar]
+				b.BackgroundColor3 = Color3.new(1, 1, 1)
 				b.ZIndex = Z + 3
 				b.Parent = grid
-				UIKit.Corner(b, 12)
+				local tg = Instance.new("UIGradient")
+				tg.Rotation = 90
+				tg.Color = ColorSequence.new(ramp[1], ramp[2])
+				tg.Parent = b
 				local st = Instance.new("UIStroke")
-				st.Color = (Theme.Rarity :: any)[StreamerPublicConfig.ROSTER[id].Rarity]
+				st.Color = Color3.new(0, 0, 0)
 				st.Thickness = 3
 				st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 				st.Parent = b
@@ -805,6 +812,15 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 				art.ZIndex = Z + 3
 				art.Parent = b
 				local p = CharacterArt.new(art, Z + 4)
+				local strip = Instance.new("Frame")
+				strip.Name = "StatStrip"
+				strip.BackgroundColor3 = Color3.new(0, 0, 0)
+				strip.BackgroundTransparency = 0.45
+				strip.BorderSizePixel = 0
+				strip.Position = UDim2.fromOffset(0, 96)
+				strip.Size = UDim2.new(1, 0, 0, 28)
+				strip.ZIndex = Z + 4
+				strip.Parent = b
 				local nm = txt(b, "", 12, nil, 2, nil, Z + 5)
 				place(nm, 2, 96, 96, 24)
 				nm.TextScaled = true
@@ -825,7 +841,10 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 				t.Portrait:Set(id)
 				t.Portrait:SetSilhouette(not owned)
 				t.Name.Text = if owned then StreamerPublicConfig.ROSTER[id].DisplayName else "???"
-				t.Root.BackgroundColor3 = if profile.EquippedMain == id then Color3.fromRGB(120, 90, 30) else Color3.fromRGB(60, 64, 76)
+				local tileStroke = t.Root:FindFirstChildOfClass("UIStroke")
+				if tileStroke then
+					tileStroke.Color = if profile.EquippedMain == id then Color3.fromRGB(255, 225, 60) else Color3.new(0, 0, 0)
+				end
 			end
 			for i, mstone in ipairs(GameConfig.INDEX_MILESTONES) do
 				local claimedM = profile.ClaimedMilestones and profile.ClaimedMilestones[tostring(mstone.Count)]
@@ -1187,13 +1206,131 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 		end
 	end
 
+	------------------------------------------------------------------------------------------ OFFER (Creator Bundle)
+	-- Layout from the offer-popup reference: featured item on a spinning sunburst (left), "+" extra items (right),
+	-- green Robux button. Cosmetic only. Drawn with frames + our own icons (no reference assets).
+	do
+		local prod = GameConfig.DEV_PRODUCTS.CreatorBundle
+		local m = modal("Offer", "CREATOR BUNDLE", 780, 470)
+		local body = m.Body
+		local stage = Instance.new("Frame")
+		stage.Name = "Stage"
+		stage.BackgroundColor3 = Color3.fromRGB(40, 70, 82)
+		stage.ClipsDescendants = true
+		place(stage, 0, 0, 320, 330)
+		stage.ZIndex = Z + 2
+		stage.Parent = body
+		local sst = Instance.new("UIStroke")
+		sst.Color = Color3.new(0, 0, 0)
+		sst.Thickness = 3
+		sst.Parent = stage
+		local burst = Instance.new("Frame")
+		burst.BackgroundTransparency = 1
+		burst.AnchorPoint = Vector2.new(0.5, 0.5)
+		burst.Position = UDim2.fromScale(0.5, 0.45)
+		burst.Size = UDim2.fromOffset(520, 520)
+		burst.ZIndex = Z + 2
+		burst.Parent = stage
+		for i = 0, 11 do
+			local ray = Instance.new("Frame")
+			ray.BorderSizePixel = 0
+			ray.BackgroundColor3 = Color3.new(1, 1, 1)
+			ray.BackgroundTransparency = 0.82
+			ray.AnchorPoint = Vector2.new(0.5, 0.5)
+			ray.Position = UDim2.fromScale(0.5, 0.5)
+			ray.Size = UDim2.new(0, 34, 1, 0)
+			ray.Rotation = i * 15
+			ray.ZIndex = Z + 2
+			ray.Parent = burst
+		end
+		local glow = Instance.new("Frame")
+		glow.BackgroundColor3 = Color3.new(1, 1, 1)
+		glow.BackgroundTransparency = 0.55
+		glow.AnchorPoint = Vector2.new(0.5, 0.5)
+		glow.Position = UDim2.fromScale(0.5, 0.45)
+		glow.Size = UDim2.fromOffset(150, 150)
+		glow.ZIndex = Z + 2
+		glow.Parent = stage
+		local gc = Instance.new("UICorner")
+		gc.CornerRadius = UDim.new(0.5, 0)
+		gc.Parent = glow
+		local hero = Instance.new("ImageLabel")
+		hero.BackgroundTransparency = 1
+		hero.Image = GameConfig.UI_ICONS.Skins
+		hero.ScaleType = Enum.ScaleType.Fit
+		hero.AnchorPoint = Vector2.new(0.5, 0.5)
+		hero.Position = UDim2.fromScale(0.5, 0.43)
+		hero.Size = UDim2.fromOffset(190, 190)
+		hero.ZIndex = Z + 3
+		hero.Parent = stage
+		local heroName = txt(stage, "Neon Studio Chair", 30, nil, 3, nil, Z + 4)
+		place(heroName, 0, 268, 320, 44)
+
+		local plus = txt(body, "+", 64, nil, 4)
+		place(plus, 330, 110, 60, 80)
+
+		local function extra(y: number, icon: string, label: string)
+			local tile = Instance.new("Frame")
+			tile.BackgroundTransparency = 1
+			place(tile, 400, y, 340, 140)
+			tile.ZIndex = Z + 2
+			tile.Parent = body
+			local img = Instance.new("ImageLabel")
+			img.BackgroundTransparency = 1
+			img.Image = icon
+			img.ScaleType = Enum.ScaleType.Fit
+			place(img, 0, 6, 110, 110)
+			img.ZIndex = Z + 3
+			img.Parent = tile
+			local l = txt(tile, label, 24, nil, 3, Enum.TextXAlignment.Left, Z + 3)
+			place(l, 118, 30, 220, 60)
+			l.TextWrapped = true
+		end
+		extra(0, GameConfig.UI_ICONS.Titles, "Title: Verified Vibes")
+		extra(120, GameConfig.UI_ICONS.Free, "Gold Confetti finisher")
+
+		local note = txt(body, "Cosmetic only · no stat boost", 15, Theme.Color.TextMuted, 2, Enum.TextXAlignment.Left)
+		place(note, 404, 266, 330, 22)
+		local buy: UIKit.Button
+		buy = UIKit.Button({
+			Color = "Green",
+			Label = "R$ " .. tostring(prod.PriceRobux),
+			Width = 330,
+			Height = 64,
+			Parent = body,
+			ZIndex = Z + 4,
+			OnActivated = function()
+				Remotes.GetEvent("PromptPurchase"):FireServer({ Kind = "Product", Key = "CreatorBundle" })
+			end,
+		})
+		buy.Root.Position = UDim2.fromOffset(404, 300)
+
+		local spinning = false
+		refreshers.Offer = function()
+			local owned = profile.OwnedCosmetics and profile.OwnedCosmetics.Chair_NeonStudio
+			buy:SetLabel(if owned then "OWNED" else ("R$ " .. tostring(prod.PriceRobux)))
+			buy:SetEnabled(not owned)
+			if not spinning then
+				spinning = true
+				task.spawn(function()
+					while gui.Parent do
+						if openName == "Offer" then
+							burst.Rotation = (burst.Rotation + 0.4) % 360
+						end
+						task.wait(1 / 30)
+					end
+				end)
+			end
+		end
+	end
+
 	------------------------------------------------------------------------------------------ API
 	local ALIASES: { [string]: string } = {
 		Daily = "Free",
 		Skins = "Shop",
 		Titles = "Shop",
 		Premium = "Shop",
-		StarterPack = "Shop",
+		StarterPack = "Offer",
 		Luck = "Index",
 		Odds = "Index",
 	}

@@ -24,7 +24,7 @@ local POP = TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 
 function UIKit.Corner(parent: GuiObject, radius: number): UICorner
 	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, radius)
+	c.CornerRadius = UDim.new(0, math.min(radius, 3)) -- UI kit: square blocks
 	c.Parent = parent
 	return c
 end
@@ -408,6 +408,9 @@ function UIKit.Text(parent: Instance, props: TextProps): TextLabel
 	t.Name = props.Name or "Text"
 	t.BackgroundTransparency = 1
 	t.Font = props.Font or Theme.Font.Display
+	if t.Font == Theme.Font.Display then
+		t.FontFace = (Theme :: any).FontFace -- UI kit typography
+	end
 	local base = props.Size or Theme.TextSize.LabelM
 	t:SetAttribute("BaseTextSize", base)
 	t.TextSize = scaledSize(base)
@@ -436,6 +439,7 @@ function UIKit.Text(parent: Instance, props: TextProps): TextLabel
 		main.Name = "Main"
 		main.BackgroundTransparency = 1
 		main.Font = t.Font
+		main.FontFace = t.FontFace
 		main.TextSize = t.TextSize
 		main.Text = t.Text
 		main.TextColor3 = t.TextColor3
@@ -472,6 +476,7 @@ function UIKit.Text(parent: Instance, props: TextProps): TextLabel
 		mirror("Text")
 		mirror("TextSize")
 		mirror("Font")
+		mirror("FontFace")
 		mirror("TextXAlignment")
 		mirror("TextYAlignment")
 		mirror("TextWrapped")
@@ -524,10 +529,11 @@ UIKit.Outline = outline
 -- Bevel: the shared "not flat" surface. Layers: soft shadow → tinted 9-slice bevel → stripes → gloss.
 --------------------------------------------------------------------------------
 export type Bevel = {
-	Base: ImageLabel,
+	Base: GuiObject,
 	Gradient: UIGradient,
 	SetColors: (self: Bevel, top: Color3, bottom: Color3) -> (),
 }
+
 
 function UIKit.Bevel(
 	parent: GuiObject,
@@ -542,96 +548,95 @@ function UIKit.Bevel(
 		Corner: number?,
 	}?
 ): Bevel
+	-- 3D BLOCK (UI-kit spec): every block = face + inner light line + a darker copy 5px lower,
+	-- each with a black 3px outline. Square corners. Buttons/tiles also get two slanted shine bars.
+	-- Built from plain frames (no images), so it tints and scales cleanly.
 	local o = opts or {}
-	local corner = o.Corner or (if kind == "Panel" then 10 else 12)
+	local outlineW = Theme.Stroke.Outline
+	local depthPx = if kind == "Panel" then 6 else 5
+
+	local function blackStroke(g: GuiObject)
+		local s = Instance.new("UIStroke")
+		s.Color = Color3.new(0, 0, 0)
+		s.Thickness = outlineW
+		s.LineJoinMode = Enum.LineJoinMode.Miter
+		s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		s.Parent = g
+	end
+
+	local depth: Frame? = nil
 	if o.Shadow ~= false then
-		local sh = Instance.new("ImageLabel")
-		sh.Name = "SoftShadow"
-		sh.BackgroundTransparency = 1
-		sh.Image = Theme.Texture.Shadow
-		sh.ScaleType = Enum.ScaleType.Slice
-		sh.SliceCenter = Theme.SliceCenter
-		sh.ImageTransparency = 0.15
-		sh.Size = UDim2.new(1, 18, 1, 18)
-		sh.Position = UDim2.fromOffset(-9, -4)
-		sh.ZIndex = z - 1
-		sh.Parent = parent
+		local d = Instance.new("Frame")
+		d.Name = "Depth"
+		d.BorderSizePixel = 0
+		d.BackgroundColor3 = bottom:Lerp(Color3.new(0, 0, 0), 0.45)
+		d.Size = UDim2.fromScale(1, 1)
+		d.Position = UDim2.fromOffset(0, depthPx)
+		d.ZIndex = z
+		d.Parent = parent
+		blackStroke(d)
+		depth = d
 	end
-	-- 3D slab: a darker copy of the face sits 4px lower, so buttons and tiles read as raised plastic.
-	local lip: ImageLabel? = nil
-	if kind ~= "Panel" and o.Shadow ~= false then
-		local l = Instance.new("ImageLabel")
-		l.Name = "Lip"
-		l.BackgroundTransparency = 1
-		l.Image = (Theme.Texture :: any)[kind]
-		l.ScaleType = Enum.ScaleType.Slice
-		l.SliceCenter = Theme.SliceCenter
-		l.ImageColor3 = bottom:Lerp(Color3.new(0, 0, 0), 0.5)
-		l.Size = UDim2.fromScale(1, 1)
-		l.Position = UDim2.fromOffset(0, 4)
-		l.ZIndex = z
-		l.Parent = parent
-		lip = l
-	end
-	local base = Instance.new("ImageLabel")
-	base.Name = "Bevel"
-	base.BackgroundTransparency = 1
-	base.Image = (Theme.Texture :: any)[kind]
-	base.ScaleType = Enum.ScaleType.Slice
-	base.SliceCenter = Theme.SliceCenter
+
+	local base = Instance.new("Frame")
+	base.Name = "Face"
+	base.BorderSizePixel = 0
+	base.BackgroundColor3 = Color3.new(1, 1, 1)
 	base.Size = UDim2.fromScale(1, 1)
 	base.ZIndex = z
 	base.Parent = parent
+	blackStroke(base)
 	local grad = Instance.new("UIGradient")
 	grad.Color = ColorSequence.new(top, bottom)
 	grad.Rotation = 90
 	grad.Parent = base
-	if o.Stripes ~= false then
-		local st = Instance.new("ImageLabel")
-		st.Name = "Stripes"
-		st.BackgroundTransparency = 1
-		st.Image = Theme.Texture.Stripes
-		st.ScaleType = Enum.ScaleType.Tile
-		st.TileSize = UDim2.fromOffset(64, 64)
-		st.ImageTransparency = 0.2
-		st.Size = UDim2.new(1, -6, 1, -6)
-		st.Position = UDim2.fromOffset(3, 3)
-		st.ZIndex = z
-		st.Parent = parent
-		UIKit.Corner(st, corner - 2)
+
+	if kind ~= "Panel" and o.Gloss ~= false then
+		-- Two slanted shine bars, clipped to the face (CanvasGroup clips rotated children).
+		local clip = Instance.new("CanvasGroup")
+		clip.Name = "Shine"
+		clip.BackgroundTransparency = 1
+		clip.Size = UDim2.fromScale(1, 1)
+		clip.ZIndex = z
+		clip.Parent = parent
+		for i, spec in ipairs({ { 0.65, 0.07 }, { 0.755, 0.038 } }) do
+			local bar = Instance.new("Frame")
+			bar.Name = "Bar" .. i
+			bar.BorderSizePixel = 0
+			bar.BackgroundColor3 = Color3.new(1, 1, 1)
+			bar.BackgroundTransparency = 0.78
+			bar.AnchorPoint = Vector2.new(0.5, 0.5)
+			bar.Position = UDim2.fromScale(spec[1], 0.42)
+			bar.Size = UDim2.new(spec[2], 0, 3, 0)
+			bar.Rotation = 22
+			bar.ZIndex = z
+			bar.Parent = clip
+		end
 	end
-	if o.Gloss ~= false then
-		local gl = Instance.new("ImageLabel")
-		gl.Name = "Gloss"
-		gl.BackgroundTransparency = 1
-		gl.Image = Theme.Texture.Gloss
-		gl.ScaleType = Enum.ScaleType.Slice
-		gl.SliceCenter = Theme.SliceCenter
-		gl.Size = UDim2.fromScale(1, 1)
-		gl.ZIndex = z
-		gl.Parent = parent
-		-- Strong top shine band (upper ~45%)
-		local shine = Instance.new("Frame")
-		shine.Name = "TopShine"
-		shine.BackgroundColor3 = Color3.new(1, 1, 1)
-		shine.BorderSizePixel = 0
-		shine.Size = UDim2.new(1, -10, 0.42, -4)
-		shine.Position = UDim2.fromOffset(5, 4)
-		shine.ZIndex = z
-		shine.Parent = parent
-		UIKit.Corner(shine, math.max(4, corner - 4))
-		local sgr = Instance.new("UIGradient")
-		sgr.Rotation = 90
-		sgr.Transparency = NumberSequence.new(0.55, 0.95)
-		sgr.Parent = shine
-	end
+
+	-- Inner light line just inside the outline ("makes the colour pop")
+	local inner = Instance.new("Frame")
+	inner.Name = "InnerLine"
+	inner.BackgroundTransparency = 1
+	inner.Size = UDim2.new(1, -4, 1, -4)
+	inner.Position = UDim2.fromOffset(2, 2)
+	inner.ZIndex = z
+	inner.Parent = parent
+	local ils = Instance.new("UIStroke")
+	ils.Color = Color3.new(1, 1, 1)
+	ils.Thickness = 1.5
+	ils.Transparency = if kind == "Panel" then 0.8 else 0.55
+	ils.LineJoinMode = Enum.LineJoinMode.Miter
+	ils.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	ils.Parent = inner
+
 	local b = {} :: Bevel
-	b.Base = base
+	b.Base = base :: any
 	b.Gradient = grad
 	function b.SetColors(_self: Bevel, t: Color3, bt: Color3)
 		grad.Color = ColorSequence.new(t, bt)
-		if lip then
-			lip.ImageColor3 = bt:Lerp(Color3.new(0, 0, 0), 0.5)
+		if depth then
+			depth.BackgroundColor3 = bt:Lerp(Color3.new(0, 0, 0), 0.45)
 		end
 	end
 	return b
@@ -723,12 +728,12 @@ function UIKit.Button(props: ButtonProps): Button
 	local z = props.ZIndex or 1
 
 	local function measure(label: string, count: string?): number
-		local w = TextService:GetTextSize(label, scaledSize(textSize), Theme.Font.Display, Vector2.new(1000, 100)).X
+		local w = TextService:GetTextSize(label, scaledSize(textSize), Enum.Font.GothamBlack, Vector2.new(1000, 100)).X
 		if props.Icon then
 			w += scaledSize(textSize) + 10
 		end
 		if count and count ~= "" then
-			w += TextService:GetTextSize(count, scaledSize(countSize), Theme.Font.Display, Vector2.new(400, 100)).X + 8
+			w += TextService:GetTextSize(count, scaledSize(countSize), Enum.Font.GothamBlack, Vector2.new(400, 100)).X + 8
 		end
 		return math.ceil(w + 40)
 	end
@@ -806,13 +811,13 @@ function UIKit.Button(props: ButtonProps): Button
 
 	local function restTop(): Color3
 		if not enabled then
-			return Color3.fromRGB(150, 146, 170)
+			return Theme.Button.Grey.Top
 		end
 		return palette.Top
 	end
 	local function restBase(): Color3
 		if not enabled then
-			return Color3.fromRGB(96, 100, 112)
+			return Theme.Button.Grey.Base
 		end
 		return palette.Base
 	end
@@ -1091,13 +1096,13 @@ function UIKit.Tabs(parent: Instance, names: { string }, onSelect: (name: string
 	local buttons: { [string]: Button } = {}
 	local function selectTab(name: string)
 		for n, b in pairs(buttons) do
-			b:SetColor(if n == name then "Green" else "Purple")
+			b:SetColor(if n == name then "Gold" else "Grey")
 		end
 		onSelect(name)
 	end
 	for i, n in ipairs(names) do
 		buttons[n] = UIKit.Button({
-			Color = "Purple",
+			Color = "Grey",
 			Label = n,
 			Height = 48,
 			TextSize = 22,
