@@ -28,6 +28,9 @@ local RigAndGagGenerator = require(Shared:WaitForChild("RigAndGagGenerator"))
 local StreamerPublicConfig = require(Shared:WaitForChild("StreamerPublicConfig"))
 local UIKit = require(script.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
 local BattlePlayback = require(script.Parent:WaitForChild("UI"):WaitForChild("BattlePlayback"))
+local DraftActionBar = require(script.Parent:WaitForChild("UI"):WaitForChild("DraftActionBar"))
+local LobbyHud = require(script.Parent:WaitForChild("UI"):WaitForChild("LobbyHud"))
+local MetaScreens = require(script.Parent:WaitForChild("UI"):WaitForChild("MetaScreens"))
 
 local ALL_STREAMER_IDS: { string } = {}
 for id in pairs(StreamerPublicConfig.ROSTER) do
@@ -329,11 +332,19 @@ dockify(oddsBtn, 5, "🍀\nLUCK 1x", 68)
 dockify(helpBtn, 6, "❓\nHOW TO", 68)
 topLobbyBar:Destroy()
 
+-- v4: the Figma lobby HUD (UI/LobbyHud) replaces the old left dock + stats pill. The old buttons are kept
+-- (hidden) because existing handlers below still reference them.
+local lobbyHud: LobbyHud.Hud? = nil
+
 -- The lobby HUD hides during drafting/showdown so the match has the whole screen.
 local function setLobbyHudVisible(visible: boolean)
-	lobbyDock.Visible = visible
-	statsPill.Visible = visible
+	lobbyDock.Visible = false
+	statsPill.Visible = false
+	if lobbyHud then
+		lobbyHud:SetVisible(visible)
+	end
 end
+setLobbyHudVisible(true)
 
 -- Toast Notification
 local toastLabel = Instance.new("TextLabel")
@@ -431,8 +442,13 @@ local function refreshOddsModal()
 		ComebackPityActive = (myProfile.LossStreak or 0) >= GameConfig.PITY.ConsecutiveLossesForComeback,
 		FirstMatchPityActive = (myProfile.MatchesPlayed or 0) == 0,
 	}
-	local _, mult = OddsCalculator.ResolveTierKey(ctx)
+	local mult = if GameConfig.LUCK.Model == "TierTables"
+		then select(2, OddsCalculator.ResolveTierKey(ctx))
+		else OddsCalculator.GetLuckMultiplier(ctx)
 	oddsBtn.Text = string.format("🍀\nLUCK %.2gx", mult)
+	if lobbyHud then
+		lobbyHud:SetLuck(mult)
+	end
 
 	local dist = OddsCalculator.GetExactPercentages(ctx, false, false)
 	local lines = {
@@ -710,13 +726,17 @@ local HOW_TO_STEPS = {
 		Icon = "📌",
 		Color = Color3.fromRGB(46, 204, 96),
 		Title = "LOCK",
-		Body = "Put every streamer in ONE of 6 slots. The 🔥 Trending slot is worth 2x points!",
+		Body = if GameConfig.BATTLE_MODE == "ArenaAutoBattle"
+			then "Put every streamer in ONE of 6 slots. The 🔥 Trending stat has 2x effect in battle!"
+			else "Put every streamer in ONE of 6 slots. The 🔥 Trending slot is worth 2x points!",
 	},
 	{
 		Icon = "⚡",
 		Color = Color3.fromRGB(255, 206, 52),
-		Title = "SHOWDOWN",
-		Body = "Slots clash one by one. Most points wins Cash, Trophies and a win streak.",
+		Title = if GameConfig.BATTLE_MODE == "ArenaAutoBattle" then "AUTO-BATTLE" else "SHOWDOWN",
+		Body = if GameConfig.BATTLE_MODE == "ArenaAutoBattle"
+			then "Your 6-stat fighter battles on its own. Last one standing wins Cash, Trophies and a win streak."
+			else "Slots clash one by one. Most points wins Cash, Trophies and a win streak.",
 	},
 }
 for i, stepInfo in ipairs(HOW_TO_STEPS) do
@@ -934,6 +954,43 @@ helpBtn.Activated:Connect(function()
 	SFX.Click:Play()
 	modals:Toggle(howToModal)
 end)
+
+-- v4 lobby HUD + meta screens (Figma kit). Existing Shop / Index / Odds modals are reused.
+local metaScreens = MetaScreens.new({
+	Manager = modals,
+	ScreenGui = screenGui,
+	Toast = showToast,
+	BuyOrEquip = function(cosmeticId: string)
+		Remotes.GetEvent("BuyCosmetic"):FireServer({ CosmeticId = cosmeticId })
+	end,
+})
+lobbyHud = LobbyHud.new(playerGui :: PlayerGui, {
+	OnOpen = function(name: string)
+		if name == "Shop" then
+			refreshShopModal()
+			modals:Open(shopModal)
+		elseif name == "Index" then
+			refreshIndexModal()
+			modals:Open(indexModal)
+		elseif name == "Luck" then
+			refreshOddsModal()
+			modals:Open(oddsModal)
+		elseif name == "HowTo" then
+			modals:Open(howToModal)
+		elseif not metaScreens:Open(name) then
+			showToast("Coming soon!")
+		end
+	end,
+	OnPlay1v1 = function()
+		Remotes.GetEvent("TableAction"):FireServer({ Action = "QuickJoin1v1" })
+	end,
+	OnPlay4P = function()
+		Remotes.GetEvent("TableAction"):FireServer({ Action = "QuickJoin4P" })
+	end,
+})
+lobbyHud:SetBadge("Free", 1)
+lobbyHud:SetBadge("Quests", #GameConfig.DAILY_QUESTS)
+setLobbyHudVisible(true)
 
 --------------------------------------------------------------------------------
 -- VIDEO-EXACT MATCH DRAFTING HUD (Modeled 1:1 on final_step_100.png!)
@@ -1582,6 +1639,57 @@ revealAllSubBtn.Activated:Connect(function()
 	Remotes.GetEvent("UsePowerup"):FireServer({ Powerup = "RevealAll" })
 end)
 
+-- v4 draft action bar (UI/DraftActionBar): 5 buttons on desktop, 3 contextual on touch.
+-- The old 3-button bar stays in the tree (hidden) because its handlers are still connected.
+actionBar.Visible = false
+local function firePowerup(key: string)
+	Remotes.GetEvent("UsePowerup"):FireServer({ Powerup = key })
+end
+local draftBar = DraftActionBar.new(playerGui :: PlayerGui, {
+	OnRevealAll = function()
+		firePowerup("RevealAll")
+	end,
+	OnSeeBest = function()
+		firePowerup("SeeBest")
+	end,
+	OnHints = function()
+		hintsPopoverOpen = not hintsPopoverOpen
+		hintsPopover.Visible = hintsPopoverOpen
+	end,
+	OnReroll = function()
+		firePowerup("Reroll")
+	end,
+	OnSteal = function()
+		showToast("👉 Tap a red STEAL portrait on your rival's board!")
+	end,
+	OnShuffle = function()
+		firePowerup("Shuffle")
+	end,
+	OnExtraSpin = function()
+		firePowerup("ExtraSpin")
+	end,
+	OnReady = function()
+		Remotes.GetEvent("TableAction"):FireServer({ Action = "ReadyShowdown" })
+	end,
+	OnPlayAI = function()
+		Remotes.GetEvent("TableAction"):FireServer({ Action = "PlayAINow" })
+	end,
+})
+local function draftBarContext(hasStealTarget: boolean): DraftActionBar.Context
+	local free = myProfile.FreeTokens or {}
+	local paid = myProfile.PaidCredits or {}
+	return {
+		Restricted = myProfile.ArePaidRandomItemsRestricted == true,
+		Rerolls = (free.Reroll or 0) + (paid.Reroll or 0),
+		Steals = (free.Steal or 0) + (paid.Steal or 0),
+		SeeBest = paid.SeeBest or 0,
+		RevealAll = paid.RevealAll or 0,
+		Shuffle = paid.Shuffle or 0,
+		ExtraSpin = paid.ExtraSpin or 0,
+		HasStealTarget = hasStealTarget,
+	}
+end
+
 -- Live Showdown Scoreboard Overlay (Positioned cleanly along bottom while 3D Stage Cameos clash above!)
 local showdownHudBanner = Instance.new("Frame")
 showdownHudBanner.Size = UDim2.new(0, 680, 0, 142)
@@ -1718,6 +1826,7 @@ local function renderDraftHud(state: any)
 	currentDraftState = state
 	if state.Phase == "Idle" or state.Phase == "Showdown" then
 		matchOverlay.Visible = false
+		draftBar:Hide()
 		if state.Phase == "Idle" then
 			matchBlur.Size = 0
 			setLobbyHudVisible(true)
@@ -1732,7 +1841,9 @@ local function renderDraftHud(state: any)
 		modals:Close()
 	end
 	modeSubtitle.Text = if state.MaxSeats == 4 then "4-PLAYER FFA MODE" else "DEFAULT 1V1 MODE"
-	trendingPill.Text = "🔥 TRENDING: " .. string.upper(state.TrendingCategory) .. " (2x PTS!)"
+	trendingPill.Text = "🔥 TRENDING: "
+		.. string.upper(state.TrendingCategory)
+		.. (if GameConfig.BATTLE_MODE == "ArenaAutoBattle" then " (2x EFFECT!)" else " (2x PTS!)")
 	timerLabel.Text = tostring(state.TimeRemaining)
 	timerLabel.TextColor3 = if state.TimeRemaining <= 5 then Color3.fromRGB(255, 68, 68) else Color3.new(1, 1, 1)
 
@@ -1754,6 +1865,7 @@ local function renderDraftHud(state: any)
 		btnRight.Visible = false
 		btnCenter.Visible = true
 		btnCenter.Text = "🤖 PLAY AI NOW"
+		draftBar:Render("Queueing", draftBarContext(false))
 		return
 	end
 
@@ -1941,6 +2053,7 @@ local function renderDraftHud(state: any)
 		btnRight.Visible = true
 		btnRight.Text = "▶ SHOWDOWN!"
 	end
+	draftBar:Render(state.Phase, draftBarContext(hasValidStealTarget))
 end
 
 requestRerender = function()
@@ -2008,6 +2121,10 @@ Remotes.GetEvent("ProfileUpdated").OnClientEvent:Connect(function(profile)
 		profile.DiscoveredCount
 	)
 	refreshOddsModal()
+	if lobbyHud then
+		lobbyHud:UpdateProfile(profile)
+	end
+	metaScreens:Refresh(profile)
 	if indexModal.Visible then
 		refreshIndexModal()
 	end
@@ -2298,6 +2415,7 @@ end
 Remotes.GetEvent("ShowdownSequence").OnClientEvent:Connect(function(result)
 	hintsPopover.Visible = false
 	matchOverlay.Visible = false
+	draftBar:Hide()
 	matchBlur.Size = 0
 	setLobbyHudVisible(false)
 	if modals.Current then
