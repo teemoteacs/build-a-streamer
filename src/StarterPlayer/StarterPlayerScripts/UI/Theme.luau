@@ -102,6 +102,18 @@ Theme.TextSize = {
 	BodyS = 13,
 }
 
+-- Procedural UI textures (tools/blender/make_ui_textures.py, original). White-based: tint with ImageColor3/UIGradient.
+Theme.Texture = {
+	Button = "rbxassetid://83569404701819", -- 128px bevel, 9-slice centre 24..104
+	Tile = "rbxassetid://112926385069978", -- bevel + inner light edge
+	Panel = "rbxassetid://134134574296380",
+	Gloss = "rbxassetid://81595765625577",
+	Stripes = "rbxassetid://95222603904806", -- 64px seamless tile
+	Glow = "rbxassetid://88962340555807",
+	Shadow = "rbxassetid://86319465869805",
+}
+Theme.SliceCenter = Rect.new(24, 24, 104, 104)
+
 -- Accessibility settings (Settings screen). Read by UIKit at tween time, so changes apply immediately.
 Theme.Settings = {
 	ReduceMotion = false,

@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local GameConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameConfig"))
+local UIKit = require(script.Parent:WaitForChild("UIKit"))
 
 local BattlePlayback = {}
 
@@ -71,8 +72,9 @@ local function buildCard(
 	root.Size = UDim2.new(0.44, 0, 0, 92)
 	root.AnchorPoint = Vector2.new(0.5, 0)
 	root.Position = UDim2.new(xScale, 0, 0, 8)
-	root.BackgroundColor3 = Color3.fromRGB(24, 28, 46)
+	root.BackgroundTransparency = 1
 	root.Parent = parent
+	UIKit.Bevel(root, "Panel", Color3.fromRGB(64, 56, 104), Color3.fromRGB(30, 26, 54), 0, { Stripes = false })
 	corner(root, 14)
 	outline(root, if isYou then Color3.fromRGB(70, 170, 255) else Color3.fromRGB(255, 86, 96), 3)
 
@@ -95,6 +97,13 @@ local function buildCard(
 	hpFill.BackgroundColor3 = Color3.fromRGB(80, 230, 110)
 	hpFill.Parent = barBack
 	corner(hpFill, 8)
+	local hpGloss = Instance.new("ImageLabel")
+	hpGloss.BackgroundTransparency = 1
+	hpGloss.Image = UIKit.Tokens.Texture.Gloss
+	hpGloss.ScaleType = Enum.ScaleType.Slice
+	hpGloss.SliceCenter = UIKit.Tokens.SliceCenter
+	hpGloss.Size = UDim2.fromScale(1, 1)
+	hpGloss.Parent = hpFill
 
 	local shieldFill = Instance.new("Frame")
 	shieldFill.Size = UDim2.new(if shield > 0 then 1 else 0, 0, 0.35, 0)
@@ -179,8 +188,8 @@ function BattlePlayback.Play(parent: Instance, result: any, names: { [string]: s
 	panel.AnchorPoint = Vector2.new(0.5, 0)
 	panel.Size = UDim2.new(0, 720, 0, 230)
 	panel.Position = UDim2.new(0.5, 0, 0, 70)
-	panel.BackgroundColor3 = Color3.fromRGB(14, 16, 30)
-	panel.BackgroundTransparency = 0.1
+	panel.BackgroundTransparency = 1
+	UIKit.Bevel(panel, "Panel", Color3.fromRGB(46, 40, 76), Color3.fromRGB(20, 18, 36), 0, { Stripes = false })
 	panel.ZIndex = 30
 	panel.Parent = parent
 	corner(panel, 18)

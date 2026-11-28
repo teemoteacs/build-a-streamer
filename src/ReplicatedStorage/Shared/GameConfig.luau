@@ -299,6 +299,19 @@ GameConfig.UI_ICONS = {
 	Quests = "rbxassetid://88242436876365",
 }
 
+-- Sound effects. Original ElevenLabs SFX live in assets/audio/sfx/*.mp3; paste each uploaded rbxassetid here.
+-- An empty Id uses the Fallback (soft built-in sound) so nothing breaks before upload.
+GameConfig.AUDIO = {
+	Click = { Id = "", Fallback = "rbxasset://sounds/button.wav", Volume = 0.35, Pitch = 0.85 },
+	Hover = { Id = "", Fallback = "", Volume = 0.12, Pitch = 1 },
+	Open = { Id = "", Fallback = "rbxasset://sounds/swoosh.wav", Volume = 0.25, Pitch = 1.1 },
+	Deny = { Id = "", Fallback = "rbxasset://sounds/button.wav", Volume = 0.3, Pitch = 0.6 },
+	RevealRare = { Id = "", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.5, Pitch = 1.2 },
+	ReelTick = { Id = "", Fallback = "rbxasset://sounds/button.wav", Volume = 0.2, Pitch = 1.3 },
+	Lock = { Id = "", Fallback = "rbxasset://sounds/button.wav", Volume = 0.45, Pitch = 0.7 },
+	Victory = { Id = "", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.6, Pitch = 1 },
+}
+
 -- Meta progression tables (display data for the Phase 3 screens; server claim logic lands in Phase 6).
 GameConfig.DAILY_REWARDS = {
 	{ Day = 1, Label = "$500", Cash = 500 },

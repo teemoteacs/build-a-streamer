@@ -319,54 +319,75 @@ function UIKit.NewProgressBar(parent: Instance, size: UDim2, position: UDim2): P
 
 	return bar
 end
-
---------------------------------------------------------------------------------
--- v4 component kit (mirrors Figma "Build a Streamer UI"). Tokens live in UI/Theme.luau.
+-- v5 component kit: beveled 9-slice art (tools/blender/make_ui_textures.py), texture stripes, gloss,
+-- soft shadows and outlined text with drop shadows. Tokens live in UI/Theme.luau.
 -- Everything animates through TweenService (frame-rate independent) and respects Theme.Settings.ReduceMotion.
 --------------------------------------------------------------------------------
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local TextService = game:GetService("TextService")
 local Theme = require(script.Parent:WaitForChild("Theme"))
+local GameConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameConfig"))
 UIKit.Tokens = Theme
 
-local function kitSound(name: string, id: string, volume: number, speed: number): Sound
-	local existing = SoundService:FindFirstChild(name)
-	if existing and existing:IsA("Sound") then
-		return existing
+--------------------------------------------------------------------------------
+-- Sounds (GameConfig.AUDIO). Uploaded original SFX win; otherwise a soft fallback; empty = silent.
+--------------------------------------------------------------------------------
+local soundCache: { [string]: Sound } = {}
+function UIKit.Sound(key: string): Sound?
+	local cached = soundCache[key]
+	if cached then
+		return cached
+	end
+	local def = (GameConfig.AUDIO :: any)[key]
+	if not def then
+		return nil
+	end
+	local id = if def.Id ~= "" then def.Id else def.Fallback
+	if id == "" then
+		return nil
 	end
 	local s = Instance.new("Sound")
-	s.Name = name
+	s.Name = "UIKit_" .. key
 	s.SoundId = id
-	s.Volume = volume
-	s.PlaybackSpeed = speed
+	s.Volume = def.Volume
+	s.PlaybackSpeed = if def.Id ~= "" then 1 else def.Pitch
 	s.Parent = SoundService
+	soundCache[key] = s
 	return s
 end
-local CLICK_SFX = kitSound("UIKitClick", "rbxasset://sounds/electronicpingshort.wav", 0.4, 1.25)
-local HOVER_SFX = kitSound("UIKitHover", "rbxasset://sounds/button.wav", 0.12, 1.8)
-local DENY_SFX = kitSound("UIKitDeny", "rbxasset://sounds/button.wav", 0.35, 0.7)
+function UIKit.Play(key: string)
+	local s = UIKit.Sound(key)
+	if s then
+		s.TimePosition = 0
+		s:Play()
+	end
+end
 
 local function scaledSize(base: number): number
 	return math.floor(base * Theme.Settings.TextScale + 0.5)
 end
 
+--------------------------------------------------------------------------------
+-- Text: chunky outlined label with an optional drop shadow (reference look).
+--------------------------------------------------------------------------------
 export type TextProps = {
 	Text: string,
 	Font: Enum.Font?,
 	Size: number?,
 	Color: Color3?,
-	Outline: number?, -- UIStroke thickness around glyphs (chunky outlined display text)
+	Outline: number?,
+	Shadow: boolean?, -- hard drop shadow 3px down (default true when Outline >= 2)
 	XAlign: Enum.TextXAlignment?,
 	ZIndex: number?,
 	Name: string?,
 }
 
--- Outlined text label. Records its base size so Settings > Text Size can rescale it later.
 function UIKit.Text(parent: Instance, props: TextProps): TextLabel
 	local t = Instance.new("TextLabel")
 	t.Name = props.Name or "Text"
 	t.BackgroundTransparency = 1
-	t.Font = props.Font or Theme.Font.Label
+	t.Font = props.Font or Theme.Font.Display
 	local base = props.Size or Theme.TextSize.LabelM
 	t:SetAttribute("BaseTextSize", base)
 	t.TextSize = scaledSize(base)
@@ -375,19 +396,87 @@ function UIKit.Text(parent: Instance, props: TextProps): TextLabel
 	t.TextXAlignment = props.XAlign or Enum.TextXAlignment.Center
 	t.ZIndex = props.ZIndex or 1
 	t.Size = UDim2.fromScale(1, 1)
-	if props.Outline and props.Outline > 0 then
+	local outlineW = props.Outline or 0
+	if outlineW > 0 then
 		local s = Instance.new("UIStroke")
 		s.Color = Theme.Color.Outline
-		s.Thickness = props.Outline
+		s.Thickness = outlineW
 		s.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
 		s.LineJoinMode = Enum.LineJoinMode.Round
 		s.Parent = t
+	end
+	local wantShadow = if props.Shadow ~= nil then props.Shadow else outlineW >= 2
+	if wantShadow then
+		-- With Sibling ZIndexBehavior a child always draws above its parent, so the RETURNED label becomes the
+		-- shadow layer (dark, sitting low) and the visible text is a child "Main" lifted 3px above it.
+		-- Callers keep using the returned label: Text / TextColor3 / TextSize / Font / alignment /
+		-- TextTransparency changes are mirrored onto Main.
+		local off = math.max(2, math.floor(outlineW))
+		local main = Instance.new("TextLabel")
+		main.Name = "Main"
+		main.BackgroundTransparency = 1
+		main.Font = t.Font
+		main.TextSize = t.TextSize
+		main.Text = t.Text
+		main.TextColor3 = t.TextColor3
+		main.TextXAlignment = t.TextXAlignment
+		main.TextYAlignment = t.TextYAlignment
+		main.Size = UDim2.fromScale(1, 1)
+		main.Position = UDim2.fromOffset(0, -off)
+		main.ZIndex = t.ZIndex
+		local ms = Instance.new("UIStroke")
+		ms.Color = Theme.Color.Outline
+		ms.Thickness = outlineW
+		ms.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+		ms.LineJoinMode = Enum.LineJoinMode.Round
+		ms.Parent = main
+		main.Parent = t
+
+		local shadowStroke = t:FindFirstChildOfClass("UIStroke")
+		local syncing = false
+		local function applyShadowLook(visibleTransparency: number)
+			syncing = true
+			t.TextColor3 = Theme.Color.Outline
+			t.TextTransparency = 0.3 + 0.7 * visibleTransparency
+			if shadowStroke then
+				shadowStroke.Transparency = t.TextTransparency
+			end
+			syncing = false
+		end
+		applyShadowLook(0)
+		local function mirror(prop: string)
+			t:GetPropertyChangedSignal(prop):Connect(function()
+				(main :: any)[prop] = (t :: any)[prop]
+			end)
+		end
+		mirror("Text")
+		mirror("TextSize")
+		mirror("Font")
+		mirror("TextXAlignment")
+		mirror("TextYAlignment")
+		mirror("TextWrapped")
+		mirror("TextTruncate")
+		mirror("ZIndex")
+		t:GetPropertyChangedSignal("TextColor3"):Connect(function()
+			if syncing then
+				return
+			end
+			main.TextColor3 = t.TextColor3
+			applyShadowLook(main.TextTransparency)
+		end)
+		t:GetPropertyChangedSignal("TextTransparency"):Connect(function()
+			if syncing then
+				return
+			end
+			main.TextTransparency = t.TextTransparency
+			ms.Transparency = t.TextTransparency
+			applyShadowLook(t.TextTransparency)
+		end)
 	end
 	t.Parent = parent
 	return t
 end
 
--- Re-applies Theme.Settings.TextScale to every UIKit.Text under root.
 function UIKit.ApplyTextScale(root: Instance)
 	for _, d in ipairs(root:GetDescendants()) do
 		if d:IsA("TextLabel") or d:IsA("TextButton") then
@@ -410,26 +499,150 @@ local function outline(parent: GuiObject, thickness: number?, color: Color3?): U
 end
 UIKit.Outline = outline
 
--- Chunky panel: ink outline, rounded, optional hard drop shadow.
+--------------------------------------------------------------------------------
+-- Bevel: the shared "not flat" surface. Layers: soft shadow → tinted 9-slice bevel → stripes → gloss.
+--------------------------------------------------------------------------------
+export type Bevel = {
+	Base: ImageLabel,
+	Gradient: UIGradient,
+	SetColors: (self: Bevel, top: Color3, bottom: Color3) -> (),
+}
+
+function UIKit.Bevel(
+	parent: GuiObject,
+	kind: "Button" | "Tile" | "Panel",
+	top: Color3,
+	bottom: Color3,
+	z: number,
+	opts: {
+		Stripes: boolean?,
+		Gloss: boolean?,
+		Shadow: boolean?,
+		Corner: number?,
+	}?
+): Bevel
+	local o = opts or {}
+	local corner = o.Corner or (if kind == "Panel" then 10 else 12)
+	if o.Shadow ~= false then
+		local sh = Instance.new("ImageLabel")
+		sh.Name = "SoftShadow"
+		sh.BackgroundTransparency = 1
+		sh.Image = Theme.Texture.Shadow
+		sh.ScaleType = Enum.ScaleType.Slice
+		sh.SliceCenter = Theme.SliceCenter
+		sh.ImageTransparency = 0.15
+		sh.Size = UDim2.new(1, 18, 1, 18)
+		sh.Position = UDim2.fromOffset(-9, -4)
+		sh.ZIndex = z - 1
+		sh.Parent = parent
+	end
+	local base = Instance.new("ImageLabel")
+	base.Name = "Bevel"
+	base.BackgroundTransparency = 1
+	base.Image = (Theme.Texture :: any)[kind]
+	base.ScaleType = Enum.ScaleType.Slice
+	base.SliceCenter = Theme.SliceCenter
+	base.Size = UDim2.fromScale(1, 1)
+	base.ZIndex = z
+	base.Parent = parent
+	local grad = Instance.new("UIGradient")
+	grad.Color = ColorSequence.new(top, bottom)
+	grad.Rotation = 90
+	grad.Parent = base
+	if o.Stripes ~= false then
+		local st = Instance.new("ImageLabel")
+		st.Name = "Stripes"
+		st.BackgroundTransparency = 1
+		st.Image = Theme.Texture.Stripes
+		st.ScaleType = Enum.ScaleType.Tile
+		st.TileSize = UDim2.fromOffset(64, 64)
+		st.ImageTransparency = 0.2
+		st.Size = UDim2.new(1, -6, 1, -6)
+		st.Position = UDim2.fromOffset(3, 3)
+		st.ZIndex = z
+		st.Parent = parent
+		UIKit.Corner(st, corner - 2)
+	end
+	if o.Gloss ~= false then
+		local gl = Instance.new("ImageLabel")
+		gl.Name = "Gloss"
+		gl.BackgroundTransparency = 1
+		gl.Image = Theme.Texture.Gloss
+		gl.ScaleType = Enum.ScaleType.Slice
+		gl.SliceCenter = Theme.SliceCenter
+		gl.Size = UDim2.fromScale(1, 1)
+		gl.ZIndex = z
+		gl.Parent = parent
+	end
+	local b = {} :: Bevel
+	b.Base = base
+	b.Gradient = grad
+	function b.SetColors(_self: Bevel, t: Color3, bt: Color3)
+		grad.Color = ColorSequence.new(t, bt)
+	end
+	return b
+end
+
+-- Plain panel (kept for older callers): beveled dark surface.
 function UIKit.Panel(parent: Instance, size: UDim2, position: UDim2?, color: Color3?, strokeColor: Color3?): Frame
 	local f = Instance.new("Frame")
 	f.Size = size
 	f.Position = position or UDim2.new()
-	f.BackgroundColor3 = color or Theme.Color.Panel
-	f.BorderSizePixel = 0
+	f.BackgroundTransparency = 1
 	f.Parent = parent
-	UIKit.Corner(f, Theme.Radius.LG)
-	outline(f, Theme.Stroke.Outline + 1, strokeColor)
+	local c = color or Theme.Color.Panel
+	UIKit.Bevel(f, "Panel", c:Lerp(Color3.new(1, 1, 1), 0.06), c, 1, { Stripes = false, Gloss = false })
+	if strokeColor then
+		local ring = Instance.new("Frame")
+		ring.BackgroundTransparency = 1
+		ring.Size = UDim2.new(1, -4, 1, -4)
+		ring.Position = UDim2.fromOffset(2, 2)
+		ring.Parent = f
+		UIKit.Corner(ring, 10)
+		outline(ring, 3, strokeColor)
+	end
 	return f
 end
 
+local function pressFx(button: GuiButton, scale: UIScale, onHover: ((boolean) -> ())?)
+	local hovering = false
+	button.MouseEnter:Connect(function()
+		hovering = true
+		UIKit.Play("Hover")
+		if onHover then
+			onHover(true)
+		end
+		TweenService:Create(scale, Theme.Tween(Theme.Motion.HoverSeconds, Enum.EasingStyle.Back), { Scale = 1.05 })
+			:Play()
+	end)
+	button.MouseLeave:Connect(function()
+		hovering = false
+		if onHover then
+			onHover(false)
+		end
+		TweenService:Create(scale, Theme.Tween(Theme.Motion.ReleaseSeconds, Enum.EasingStyle.Back), { Scale = 1 })
+			:Play()
+	end)
+	button.MouseButton1Down:Connect(function()
+		TweenService:Create(scale, Theme.Tween(Theme.Motion.PressSeconds), { Scale = 0.93 }):Play()
+	end)
+	button.MouseButton1Up:Connect(function()
+		TweenService:Create(scale, Theme.Tween(Theme.Motion.ReleaseSeconds, Enum.EasingStyle.Back), {
+			Scale = if hovering then 1.05 else 1,
+		}):Play()
+	end)
+end
+
+--------------------------------------------------------------------------------
+-- Button: beveled, textured, glossy slab. Label + inline count + icon on the right.
+--------------------------------------------------------------------------------
 export type ButtonProps = {
 	Color: Theme.ButtonColor,
 	Label: string,
 	Icon: string?,
 	Count: string?,
-	Width: number?, -- default: fits content
-	Height: number?, -- default 56 (>= 44 touch target)
+	Width: number?,
+	Height: number?,
 	TextSize: number?,
 	Parent: Instance?,
 	LayoutOrder: number?,
@@ -447,201 +660,125 @@ export type Button = {
 	Activated: RBXScriptSignal,
 }
 
--- v2 slab button (matches the reference look): rectangular, vertical gradient, thin ink border, top shine,
--- outlined label, inline count ("REROLL x3") and the icon on the right.
--- States: Default / Hover (lighter + 1.05x) / Pressed (face drops onto shadow) / Disabled (slate, no input).
 function UIKit.Button(props: ButtonProps): Button
 	local height = math.max(props.Height or 56, Theme.TouchMin)
-	local textSize = props.TextSize or (if height >= 56 then Theme.TextSize.DisplayS else 20)
+	local textSize = props.TextSize or (if height >= 56 then 26 else 21)
+	local countSize = math.floor(textSize * 0.82)
 	local palette = Theme.Button[props.Color]
 	local enabled = true
+	local z = props.ZIndex or 1
 
 	local function measure(label: string, count: string?): number
 		local w = TextService:GetTextSize(label, scaledSize(textSize), Theme.Font.Display, Vector2.new(1000, 100)).X
 		if props.Icon then
-			w += scaledSize(textSize) + Theme.Space.SM
+			w += scaledSize(textSize) + 10
 		end
 		if count and count ~= "" then
-			w += TextService:GetTextSize(
-				count,
-				scaledSize(math.floor(textSize * 0.82)),
-				Theme.Font.Display,
-				Vector2.new(400, 100)
-			).X + Theme.Space.SM
+			w += TextService:GetTextSize(count, scaledSize(countSize), Theme.Font.Display, Vector2.new(400, 100)).X + 8
 		end
-		return math.ceil(w + Theme.Space.XL * 2 + 6)
+		return math.ceil(w + 40)
 	end
 
 	local root = Instance.new("Frame")
 	root.Name = "UIKitButton_" .. props.Label
 	root.BackgroundTransparency = 1
-	root.Size = UDim2.new(0, props.Width or measure(props.Label, props.Count), 0, height + Theme.Motion.PressDrop)
+	root.Size = UDim2.new(0, props.Width or measure(props.Label, props.Count), 0, height)
 	root.LayoutOrder = props.LayoutOrder or 0
-	local z = props.ZIndex or 1
 	root.ZIndex = z
-
 	local scale = Instance.new("UIScale")
 	scale.Parent = root
-
-	local shadow = Instance.new("Frame")
-	shadow.Name = "Shadow"
-	shadow.BackgroundColor3 = Theme.Color.Outline
-	shadow.BorderSizePixel = 0
-	shadow.Size = UDim2.new(1, 0, 0, height)
-	shadow.Position = UDim2.fromOffset(0, Theme.Motion.PressDrop)
-	shadow.BackgroundTransparency = 0.25
-	shadow.ZIndex = z
-	shadow.Parent = root
-	UIKit.Corner(shadow, Theme.Radius.Button)
 
 	local face = Instance.new("TextButton")
 	face.Name = "Face"
 	face.Text = ""
 	face.AutoButtonColor = false
-	face:SetAttribute("UIKitNoFx", true) -- this component animates itself
-	face.BackgroundColor3 = palette.Base
-	face.BorderSizePixel = 0
-	face.Size = UDim2.new(1, 0, 0, height)
-	face.Position = UDim2.fromOffset(0, 0)
+	face:SetAttribute("UIKitNoFx", true)
+	face.BackgroundTransparency = 1
+	face.Size = UDim2.fromScale(1, 1)
 	face.ZIndex = z + 1
 	face.Parent = root
-	UIKit.Corner(face, Theme.Radius.Button)
-	local faceStroke = outline(face, 2.5)
-	local faceGrad = Instance.new("UIGradient")
-	faceGrad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(196, 196, 196))
-	faceGrad.Rotation = 90
-	faceGrad.Parent = face
 
-	local gloss = Instance.new("Frame")
-	gloss.Name = "Gloss"
-	gloss.BackgroundColor3 = Color3.new(1, 1, 1)
-	gloss.BackgroundTransparency = 0.8
-	gloss.BorderSizePixel = 0
-	gloss.Size = UDim2.new(1, -6, 0.42, 0)
-	gloss.Position = UDim2.fromOffset(3, 3)
-	gloss.ZIndex = z + 1
-	gloss.Parent = face
-	UIKit.Corner(gloss, math.max(2, Theme.Radius.Button - 2))
+	local bevel = UIKit.Bevel(face, "Button", palette.Top, palette.Base, z + 1)
 
 	local content = Instance.new("Frame")
 	content.Name = "Content"
 	content.BackgroundTransparency = 1
-	content.Size = UDim2.fromScale(1, 1)
-	content.ZIndex = z + 2
+	content.Size = UDim2.new(1, 0, 1, -3)
+	content.ZIndex = z + 3
 	content.Parent = face
 	local list = Instance.new("UIListLayout")
 	list.FillDirection = Enum.FillDirection.Horizontal
 	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	list.VerticalAlignment = Enum.VerticalAlignment.Center
-	list.Padding = UDim.new(0, Theme.Space.SM)
+	list.Padding = UDim.new(0, 8)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Parent = content
 
-	if props.Icon then
-		local icon = UIKit.Text(content, {
-			Text = props.Icon,
-			Font = Theme.Font.Display,
-			Size = textSize,
-			Outline = 2,
-			Name = "Icon",
-			ZIndex = z + 3,
-		})
-		icon.Size = UDim2.fromOffset(scaledSize(textSize) + 4, height)
-		icon.LayoutOrder = 3 -- icon sits on the right, like the reference buttons
-	end
-
 	local label = UIKit.Text(content, {
 		Text = props.Label,
-		Font = Theme.Font.Display,
 		Size = textSize,
-		Outline = 2.5,
+		Outline = 3,
 		Name = "Label",
-		ZIndex = z + 3,
+		ZIndex = z + 5,
 	})
 	label.AutomaticSize = Enum.AutomaticSize.X
 	label.Size = UDim2.fromOffset(0, height)
 	label.LayoutOrder = 1
 
-	local chip = Instance.new("Frame")
-	chip.Name = "CountChip"
-	chip.BackgroundColor3 = Theme.Color.Outline
-	chip.BackgroundTransparency = 1 -- inline count, no pill
-	chip.AutomaticSize = Enum.AutomaticSize.X
-	chip.Size = UDim2.fromOffset(0, height)
-	chip.LayoutOrder = 2
-	chip.ZIndex = z + 3
-	chip.Parent = content
-	UIKit.Corner(chip, 12)
-	local chipPad = Instance.new("UIPadding")
-	chipPad.PaddingLeft = UDim.new(0, 0)
-	chipPad.PaddingRight = UDim.new(0, 0)
-	chipPad.Parent = chip
-	local countLbl = UIKit.Text(chip, {
+	local countLbl = UIKit.Text(content, {
 		Text = props.Count or "",
-		Font = Theme.Font.Display,
-		Size = math.floor(textSize * 0.82),
-		Color = Theme.Color.Text,
-		Outline = 2,
+		Size = countSize,
+		Outline = 2.5,
 		Name = "Count",
-		ZIndex = z + 4,
+		ZIndex = z + 5,
 	})
 	countLbl.AutomaticSize = Enum.AutomaticSize.X
-	countLbl.Size = UDim2.fromScale(0, 1)
-	chip.Visible = props.Count ~= nil and props.Count ~= ""
+	countLbl.Size = UDim2.fromOffset(0, height)
+	countLbl.LayoutOrder = 2
+	countLbl.Visible = props.Count ~= nil and props.Count ~= ""
 
-	local hovering = false
-	local function restColor(): Color3
-		if not enabled then
-			return Theme.Color.Slot
-		end
-		return if hovering then palette.Base:Lerp(palette.Top, 0.35) else palette.Base
+	if props.Icon then
+		local icon = UIKit.Text(content, {
+			Text = props.Icon,
+			Size = textSize,
+			Outline = 2,
+			Shadow = false,
+			Name = "Icon",
+			ZIndex = z + 5,
+		})
+		icon.Size = UDim2.fromOffset(scaledSize(textSize) + 4, height)
+		icon.LayoutOrder = 3
 	end
 
-	face.MouseEnter:Connect(function()
+	local function restTop(): Color3
+		if not enabled then
+			return Color3.fromRGB(150, 146, 170)
+		end
+		return palette.Top
+	end
+	local function restBase(): Color3
+		if not enabled then
+			return Color3.fromRGB(96, 92, 118)
+		end
+		return palette.Base
+	end
+
+	pressFx(face, scale, function(on: boolean)
 		if not enabled then
 			return
 		end
-		hovering = true
-		HOVER_SFX:Play()
-		TweenService:Create(scale, Theme.Tween(Theme.Motion.HoverSeconds, Enum.EasingStyle.Back), {
-			Scale = Theme.Motion.HoverScale,
-		}):Play()
-		TweenService:Create(face, Theme.Tween(Theme.Motion.HoverSeconds), { BackgroundColor3 = restColor() }):Play()
-	end)
-	face.MouseLeave:Connect(function()
-		hovering = false
-		TweenService:Create(scale, Theme.Tween(Theme.Motion.ReleaseSeconds, Enum.EasingStyle.Back), { Scale = 1 })
-			:Play()
-		TweenService:Create(face, Theme.Tween(Theme.Motion.ReleaseSeconds), {
-			BackgroundColor3 = restColor(),
-			Position = UDim2.fromOffset(0, 0),
-		}):Play()
-	end)
-	face.MouseButton1Down:Connect(function()
-		if not enabled then
-			return
-		end
-		TweenService:Create(face, Theme.Tween(Theme.Motion.PressSeconds), {
-			Position = UDim2.fromOffset(0, Theme.Motion.PressDrop),
-			BackgroundColor3 = palette.Shade:Lerp(palette.Base, 0.5),
-		}):Play()
-		TweenService:Create(scale, Theme.Tween(Theme.Motion.PressSeconds), { Scale = Theme.Motion.PressScale }):Play()
-	end)
-	face.MouseButton1Up:Connect(function()
-		TweenService:Create(face, Theme.Tween(Theme.Motion.ReleaseSeconds, Enum.EasingStyle.Back), {
-			Position = UDim2.fromOffset(0, 0),
-			BackgroundColor3 = restColor(),
-		}):Play()
-		TweenService:Create(scale, Theme.Tween(Theme.Motion.ReleaseSeconds, Enum.EasingStyle.Back), {
-			Scale = if hovering then Theme.Motion.HoverScale else 1,
-		}):Play()
+		local brighten = if on then 0.18 else 0
+		bevel:SetColors(
+			restTop():Lerp(Color3.new(1, 1, 1), brighten),
+			restBase():Lerp(Color3.new(1, 1, 1), brighten * 0.6)
+		)
 	end)
 	face.Activated:Connect(function()
 		if not enabled then
-			DENY_SFX:Play()
+			UIKit.Play("Deny")
 			return
 		end
-		CLICK_SFX:Play()
+		UIKit.Play("Click")
 		if props.OnActivated then
 			props.OnActivated()
 		end
@@ -651,52 +788,49 @@ function UIKit.Button(props: ButtonProps): Button
 	btn.Root = root
 	btn.Face = face
 	btn.Activated = face.Activated
-
 	function btn.SetLabel(_self: Button, text: string)
 		label.Text = text
 		if not props.Width then
-			root.Size = UDim2.new(0, measure(text, if chip.Visible then countLbl.Text else nil), 0, root.Size.Y.Offset)
+			root.Size = UDim2.new(0, measure(text, if countLbl.Visible then countLbl.Text else nil), 0, height)
 		end
 	end
 	function btn.SetCount(_self: Button, count: string?)
-		chip.Visible = count ~= nil and count ~= ""
+		countLbl.Visible = count ~= nil and count ~= ""
 		countLbl.Text = count or ""
 		if not props.Width then
-			root.Size = UDim2.new(0, measure(label.Text, count), 0, root.Size.Y.Offset)
+			root.Size = UDim2.new(0, measure(label.Text, count), 0, height)
 		end
 	end
 	function btn.SetEnabled(_self: Button, on: boolean)
 		enabled = on
 		face.Active = on
-		face.BackgroundColor3 = restColor()
-		label.TextColor3 = if on then Theme.Color.Text else Theme.Color.TextMuted
-		gloss.BackgroundTransparency = if on then 0.8 else 0.94
-		faceStroke.Transparency = if on then 0 else 0.3
+		bevel:SetColors(restTop(), restBase())
+		label.TextColor3 = if on then Theme.Color.Text else Color3.fromRGB(220, 216, 236)
 	end
 	function btn.SetColor(_self: Button, color: Theme.ButtonColor)
 		palette = Theme.Button[color]
-		face.BackgroundColor3 = restColor()
+		bevel:SetColors(restTop(), restBase())
 	end
-
 	if props.Parent then
 		root.Parent = props.Parent
 	end
 	return btn
 end
 
+--------------------------------------------------------------------------------
+-- Chip (older callers): beveled dark pill with a colored dot + outlined label.
+--------------------------------------------------------------------------------
 export type ChipProps = { Icon: string, Label: string, Color: Color3?, Parent: Instance?, LayoutOrder: number? }
 export type Chip = { Root: Frame, SetLabel: (self: Chip, text: string) -> () }
 
--- Pill chip: colored icon dot + outlined label (cash, luck, timer, trending, friends boost).
 function UIKit.Chip(props: ChipProps): Chip
 	local root = Instance.new("Frame")
 	root.Name = "UIKitChip"
-	root.BackgroundColor3 = Theme.Color.Panel
+	root.BackgroundTransparency = 1
 	root.AutomaticSize = Enum.AutomaticSize.X
 	root.Size = UDim2.fromOffset(0, 44)
 	root.LayoutOrder = props.LayoutOrder or 0
-	UIKit.Corner(root, 22)
-	outline(root, Theme.Stroke.Outline)
+	UIKit.Bevel(root, "Button", Color3.fromRGB(62, 54, 110), Color3.fromRGB(34, 28, 66), 1, { Stripes = false })
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0, 7)
 	pad.PaddingRight = UDim.new(0, 14)
@@ -704,31 +838,23 @@ function UIKit.Chip(props: ChipProps): Chip
 	local list = Instance.new("UIListLayout")
 	list.FillDirection = Enum.FillDirection.Horizontal
 	list.VerticalAlignment = Enum.VerticalAlignment.Center
-	list.Padding = UDim.new(0, Theme.Space.SM)
+	list.Padding = UDim.new(0, 8)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Parent = root
-
 	local dot = Instance.new("Frame")
 	dot.Name = "IconDot"
 	dot.Size = UDim2.fromOffset(30, 30)
 	dot.BackgroundColor3 = props.Color or Theme.Button.Green.Base
 	dot.LayoutOrder = 1
+	dot.ZIndex = 3
 	dot.Parent = root
 	UIKit.Corner(dot, 15)
-	outline(dot, 3)
-	UIKit.Text(dot, { Text = props.Icon, Size = Theme.TextSize.LabelM, Name = "Icon" })
-
-	local label = UIKit.Text(root, {
-		Text = props.Label,
-		Font = Theme.Font.Label,
-		Size = Theme.TextSize.LabelL,
-		Outline = 2.5,
-		Name = "Label",
-	})
+	outline(dot, 2.5)
+	UIKit.Text(dot, { Text = props.Icon, Size = 18, Shadow = false, Name = "Icon", ZIndex = 4 })
+	local label = UIKit.Text(root, { Text = props.Label, Size = 22, Outline = 2.5, Name = "Label", ZIndex = 3 })
 	label.AutomaticSize = Enum.AutomaticSize.X
 	label.Size = UDim2.fromScale(0, 1)
 	label.LayoutOrder = 2
-
 	local chip = {} :: Chip
 	chip.Root = root
 	function chip.SetLabel(_self: Chip, text: string)
@@ -740,21 +866,26 @@ function UIKit.Chip(props: ChipProps): Chip
 	return chip
 end
 
--- Stat icon: rounded square in the stat color with an outlined glyph.
+-- Stat icon: beveled rounded square in the stat color with an outlined glyph.
 function UIKit.StatIcon(parent: Instance, statKey: string, size: number): Frame
 	local meta = (Theme.Stat :: any)[statKey] or { Color = Theme.Color.Slot, Glyph = "?" }
 	local f = Instance.new("Frame")
 	f.Name = "StatIcon_" .. statKey
 	f.Size = UDim2.fromOffset(size, size)
-	f.BackgroundColor3 = meta.Color
+	f.BackgroundTransparency = 1
 	f.Parent = parent
-	UIKit.Corner(f, math.floor(size * 0.28))
-	outline(f, math.max(2, math.floor(size / 14)))
-	UIKit.Text(f, { Text = meta.Glyph, Font = Theme.Font.Display, Size = math.floor(size * 0.5), Outline = 2 })
+	UIKit.Bevel(
+		f,
+		"Button",
+		meta.Color:Lerp(Color3.new(1, 1, 1), 0.25),
+		meta.Color,
+		1,
+		{ Stripes = false, Shadow = false }
+	)
+	UIKit.Text(f, { Text = meta.Glyph, Size = math.floor(size * 0.5), Outline = 2, ZIndex = 3 })
 	return f
 end
 
--- Rarity badge: unique glyph shape + rarity color (colorblind-safe).
 function UIKit.RarityBadge(parent: Instance, rarity: string, size: number): TextLabel
 	local t = UIKit.Text(parent, {
 		Text = (Theme.RarityGlyph :: any)[rarity] or "●",
@@ -768,89 +899,76 @@ function UIKit.RarityBadge(parent: Instance, rarity: string, size: number): Text
 	return t
 end
 
+--------------------------------------------------------------------------------
+-- Modal: textured orange header bar + beveled dark body (reference Daily Rewards look).
+--------------------------------------------------------------------------------
 export type ModalProps = { Title: string, Width: number, Height: number, TitleColor: Color3?, ZIndex: number? }
 export type Modal = { Frame: Frame, Body: Frame, Title: TextLabel }
 
--- Modal shell v2 (reference style): orange gradient header bar with a white outlined title and a red square
--- close button, dark body underneath. Registers with the manager.
 function UIKit.Modal(manager: ModalManager, screenGui: ScreenGui, props: ModalProps): Modal
 	local z = props.ZIndex or 25
-	local headerH = 68
+	local headerH = 70
 	local f = Instance.new("Frame")
 	f.Name = "Modal_" .. props.Title
 	f.Size = UDim2.fromOffset(props.Width, props.Height)
-	f.BackgroundColor3 = Color3.fromRGB(28, 26, 38)
-	f.BackgroundTransparency = 0.04
+	f.BackgroundTransparency = 1
 	f.ZIndex = z
 	f.Parent = screenGui
-	UIKit.Corner(f, Theme.Radius.Button)
-	outline(f, 3)
+	UIKit.Bevel(f, "Panel", Color3.fromRGB(46, 42, 66), Color3.fromRGB(26, 24, 40), z, { Stripes = false })
 
 	local header = Instance.new("Frame")
 	header.Name = "Header"
+	header.BackgroundTransparency = 1
 	header.Size = UDim2.new(1, 0, 0, headerH)
-	header.BackgroundColor3 = Color3.new(1, 1, 1)
 	header.ZIndex = z + 1
 	header.Parent = f
-	UIKit.Corner(header, Theme.Radius.Button)
-	local hg = Instance.new("UIGradient")
-	hg.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 120, 48)),
-		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(255, 92, 40)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 150, 60)),
-	})
-	hg.Rotation = 0
-	hg.Parent = header
-	local headerShine = Instance.new("Frame")
-	headerShine.BackgroundColor3 = Color3.new(1, 1, 1)
-	headerShine.BackgroundTransparency = 0.82
-	headerShine.Size = UDim2.new(1, -6, 0.45, 0)
-	headerShine.Position = UDim2.fromOffset(3, 3)
-	headerShine.ZIndex = z + 1
-	headerShine.Parent = header
-	UIKit.Corner(headerShine, 4)
+	UIKit.Bevel(header, "Button", Color3.fromRGB(255, 160, 70), Color3.fromRGB(240, 82, 34), z + 1, { Shadow = false })
 
 	local title = UIKit.Text(header, {
 		Text = props.Title,
-		Font = Theme.Font.Display,
-		Size = 38,
+		Size = 40,
 		Color = props.TitleColor or Theme.Color.Text,
-		Outline = 3.5,
+		Outline = 4,
 		XAlign = Enum.TextXAlignment.Left,
 		Name = "Title",
-		ZIndex = z + 2,
+		ZIndex = z + 4,
 	})
-	title.Size = UDim2.new(1, -110, 1, 0)
-	title.Position = UDim2.fromOffset(Theme.Space.XL, 0)
+	title.Size = UDim2.new(1, -110, 1, -4)
+	title.Position = UDim2.fromOffset(26, 0)
 
 	local close = UIKit.Button({
 		Color = "Red",
 		Label = "X",
-		Width = 64,
-		Height = 50,
-		TextSize = 30,
-		ZIndex = z + 3,
+		Width = 66,
+		Height = 54,
+		TextSize = 32,
+		ZIndex = z + 5,
 		OnActivated = function()
 			manager:Close()
 		end,
 	})
 	close.Root.AnchorPoint = Vector2.new(1, 0.5)
-	close.Root.Position = UDim2.new(1, -10, 0.5, -1)
+	close.Root.Position = UDim2.new(1, -8, 0.5, 0)
 	close.Root.Parent = header
 
 	local body = Instance.new("Frame")
 	body.Name = "Body"
 	body.BackgroundTransparency = 1
-	body.Size = UDim2.new(1, -Theme.Space.LG * 2, 1, -(headerH + Theme.Space.LG * 2))
-	body.Position = UDim2.fromOffset(Theme.Space.LG, headerH + Theme.Space.LG)
+	body.Size = UDim2.new(1, -32, 1, -(headerH + 32))
+	body.Position = UDim2.fromOffset(16, headerH + 16)
 	body.ZIndex = z + 1
 	body.Parent = f
 
 	manager:Register(f)
+	f:GetPropertyChangedSignal("Visible"):Connect(function()
+		if f.Visible then
+			UIKit.Play("Open")
+		end
+	end)
 	return { Frame = f, Body = body, Title = title }
 end
 
--- Horizontal tab strip; returns a select(name) function. The active tab is Blue, the rest slate.
+-- Tab strip; the active tab is Green (reference), the rest slate purple.
 function UIKit.Tabs(parent: Instance, names: { string }, onSelect: (name: string) -> ()): (name: string) -> ()
 	local row = Instance.new("Frame")
 	row.Name = "Tabs"
@@ -860,14 +978,13 @@ function UIKit.Tabs(parent: Instance, names: { string }, onSelect: (name: string
 	row.Parent = parent
 	local list = Instance.new("UIListLayout")
 	list.FillDirection = Enum.FillDirection.Horizontal
-	list.Padding = UDim.new(0, Theme.Space.SM)
+	list.Padding = UDim.new(0, 10)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Parent = row
 	local buttons: { [string]: Button } = {}
 	local function selectTab(name: string)
 		for n, b in pairs(buttons) do
-			b:SetColor(if n == name then "Blue" else "Purple")
-			b.Root:SetAttribute("Selected", n == name)
+			b:SetColor(if n == name then "Green" else "Purple")
 		end
 		onSelect(name)
 	end
@@ -875,8 +992,8 @@ function UIKit.Tabs(parent: Instance, names: { string }, onSelect: (name: string
 		buttons[n] = UIKit.Button({
 			Color = "Purple",
 			Label = n,
-			Height = 44,
-			TextSize = 20,
+			Height = 48,
+			TextSize = 22,
 			LayoutOrder = i,
 			Parent = row,
 			OnActivated = function()
@@ -888,31 +1005,8 @@ function UIKit.Tabs(parent: Instance, names: { string }, onSelect: (name: string
 end
 
 --------------------------------------------------------------------------------
--- v2 lobby pieces (reference style): square icon Tile, floating FloatIcon with a price chip, SlimChip.
+-- Lobby pieces: square icon Tile, floating FloatIcon (glow + price chip), SlimChip.
 --------------------------------------------------------------------------------
-local function pressFx(button: GuiButton, scale: UIScale)
-	local hovering = false
-	button.MouseEnter:Connect(function()
-		hovering = true
-		HOVER_SFX:Play()
-		TweenService:Create(scale, Theme.Tween(Theme.Motion.HoverSeconds, Enum.EasingStyle.Back), { Scale = 1.06 })
-			:Play()
-	end)
-	button.MouseLeave:Connect(function()
-		hovering = false
-		TweenService:Create(scale, Theme.Tween(Theme.Motion.ReleaseSeconds, Enum.EasingStyle.Back), { Scale = 1 })
-			:Play()
-	end)
-	button.MouseButton1Down:Connect(function()
-		TweenService:Create(scale, Theme.Tween(Theme.Motion.PressSeconds), { Scale = 0.92 }):Play()
-	end)
-	button.MouseButton1Up:Connect(function()
-		TweenService:Create(scale, Theme.Tween(Theme.Motion.ReleaseSeconds, Enum.EasingStyle.Back), {
-			Scale = if hovering then 1.06 else 1,
-		}):Play()
-	end)
-end
-
 local function notifBadge(parent: GuiObject, size: number, z: number): (Frame, TextLabel)
 	local b = Instance.new("Frame")
 	b.Name = "Badge"
@@ -925,7 +1019,8 @@ local function notifBadge(parent: GuiObject, size: number, z: number): (Frame, T
 	b.Parent = parent
 	UIKit.Corner(b, size)
 	outline(b, 2.5, Color3.new(1, 1, 1))
-	local t = UIKit.Text(b, { Text = "0", Size = math.floor(size * 0.6), Outline = 1.5, ZIndex = z + 1 })
+	local t =
+		UIKit.Text(b, { Text = "0", Size = math.floor(size * 0.62), Outline = 1.5, Shadow = false, ZIndex = z + 1 })
 	return b, t
 end
 
@@ -941,49 +1036,37 @@ export type TileProps = {
 }
 export type Tile = { Root: Frame, SetBadge: (self: Tile, count: number) -> () }
 
--- Square icon tile: bright gradient, illustrated icon, big outlined label overlapping the bottom edge.
 function UIKit.Tile(props: TileProps): Tile
 	local s = props.Size
 	local root = Instance.new("Frame")
 	root.Name = "Tile_" .. props.Label
 	root.BackgroundTransparency = 1
-	root.Size = UDim2.fromOffset(s, s + 4)
+	root.Size = UDim2.fromOffset(s, s)
 	root.LayoutOrder = props.LayoutOrder or 0
 	local scale = Instance.new("UIScale")
 	scale.Parent = root
-
-	local shadow = Instance.new("Frame")
-	shadow.BackgroundColor3 = Theme.Color.Outline
-	shadow.BackgroundTransparency = 0.35
-	shadow.Size = UDim2.fromOffset(s, s)
-	shadow.Position = UDim2.fromOffset(0, 4)
-	shadow.Parent = root
-	UIKit.Corner(shadow, Theme.Radius.Tile)
 
 	local face = Instance.new("TextButton")
 	face.Name = "Face"
 	face.Text = ""
 	face.AutoButtonColor = false
 	face:SetAttribute("UIKitNoFx", true)
-	face.BackgroundColor3 = Color3.new(1, 1, 1)
-	face.Size = UDim2.fromOffset(s, s)
+	face.BackgroundTransparency = 1
+	face.Size = UDim2.fromScale(1, 1)
 	face.ZIndex = 2
 	face.Parent = root
-	UIKit.Corner(face, Theme.Radius.Tile)
-	outline(face, 3)
-	local g = Instance.new("UIGradient")
-	g.Color = ColorSequence.new(props.Top, props.Bottom)
-	g.Rotation = 90
-	g.Parent = face
+	local bevel = UIKit.Bevel(face, "Tile", props.Top, props.Bottom, 2, { Corner = 14 })
 
-	local shine = Instance.new("Frame")
-	shine.BackgroundColor3 = Color3.new(1, 1, 1)
-	shine.BackgroundTransparency = 0.82
-	shine.Size = UDim2.new(1, -8, 0.42, 0)
-	shine.Position = UDim2.fromOffset(4, 4)
-	shine.ZIndex = 2
-	shine.Parent = face
-	UIKit.Corner(shine, Theme.Radius.Tile - 3)
+	local glow = Instance.new("ImageLabel")
+	glow.Name = "IconGlow"
+	glow.BackgroundTransparency = 1
+	glow.Image = Theme.Texture.Glow
+	glow.ImageTransparency = 0.45
+	glow.AnchorPoint = Vector2.new(0.5, 0.5)
+	glow.Size = UDim2.fromScale(0.95, 0.95)
+	glow.Position = UDim2.fromScale(0.5, 0.42)
+	glow.ZIndex = 3
+	glow.Parent = face
 
 	local icon = Instance.new("ImageLabel")
 	icon.Name = "Icon"
@@ -991,28 +1074,30 @@ function UIKit.Tile(props: TileProps): Tile
 	icon.Image = props.Image
 	icon.ScaleType = Enum.ScaleType.Fit
 	icon.AnchorPoint = Vector2.new(0.5, 0)
-	icon.Size = UDim2.fromScale(0.84, 0.84)
-	icon.Position = UDim2.new(0.5, 0, 0, 1)
-	icon.ZIndex = 3
+	icon.Size = UDim2.fromScale(0.86, 0.86)
+	icon.Position = UDim2.new(0.5, 0, 0, 0)
+	icon.ZIndex = 4
 	icon.Parent = face
 
 	local label = UIKit.Text(face, {
 		Text = props.Label,
-		Font = Theme.Font.Display,
-		Size = math.floor(s * 0.22),
-		Outline = 3,
+		Size = math.floor(s * 0.235),
+		Outline = 3.5,
 		Name = "Label",
-		ZIndex = 4,
+		ZIndex = 6,
 	})
 	label.AnchorPoint = Vector2.new(0.5, 1)
-	label.Size = UDim2.new(1, 8, 0, math.floor(s * 0.28))
-	label.Position = UDim2.new(0.5, 0, 1, 3)
+	label.Size = UDim2.new(1, 10, 0, math.floor(s * 0.3))
+	label.Position = UDim2.new(0.5, 0, 1, 2)
 
-	local badge, badgeLbl = notifBadge(face, math.max(22, math.floor(s * 0.3)), 6)
+	local badge, badgeLbl = notifBadge(face, math.max(24, math.floor(s * 0.32)), 8)
 
-	pressFx(face, scale)
+	pressFx(face, scale, function(on: boolean)
+		local k = if on then 0.15 else 0
+		bevel:SetColors(props.Top:Lerp(Color3.new(1, 1, 1), k), props.Bottom:Lerp(Color3.new(1, 1, 1), k * 0.6))
+	end)
 	face.Activated:Connect(function()
-		CLICK_SFX:Play()
+		UIKit.Play("Click")
 		if props.OnActivated then
 			props.OnActivated()
 		end
@@ -1041,17 +1126,26 @@ export type FloatIconProps = {
 }
 export type FloatIcon = { Root: Frame, SetLabel: (self: FloatIcon, text: string) -> () }
 
--- Floating illustrated icon (no tile): label under it, optional green price chip above it.
 function UIKit.FloatIcon(props: FloatIconProps): FloatIcon
 	local s = props.Size
-	local labelH = math.floor(s * 0.26)
+	local labelH = math.floor(s * 0.28)
 	local root = Instance.new("Frame")
 	root.Name = "Float_" .. props.Label
 	root.BackgroundTransparency = 1
-	root.Size = UDim2.fromOffset(s + 24, s + labelH)
+	root.Size = UDim2.fromOffset(s + 30, s + labelH)
 	root.LayoutOrder = props.LayoutOrder or 0
 	local scale = Instance.new("UIScale")
 	scale.Parent = root
+
+	local glow = Instance.new("ImageLabel")
+	glow.BackgroundTransparency = 1
+	glow.Image = Theme.Texture.Glow
+	glow.ImageColor3 = Color3.fromRGB(255, 240, 160)
+	glow.ImageTransparency = 0.55
+	glow.AnchorPoint = Vector2.new(0.5, 0.5)
+	glow.Size = UDim2.fromOffset(s * 1.25, s * 1.25)
+	glow.Position = UDim2.new(0.5, 0, 0, s / 2)
+	glow.Parent = root
 
 	local btn = Instance.new("ImageButton")
 	btn.Name = "Icon"
@@ -1061,46 +1155,44 @@ function UIKit.FloatIcon(props: FloatIconProps): FloatIcon
 	btn.AnchorPoint = Vector2.new(0.5, 0)
 	btn.Size = UDim2.fromOffset(s, s)
 	btn.Position = UDim2.new(0.5, 0, 0, 0)
+	btn.ZIndex = 2
 	btn:SetAttribute("UIKitNoFx", true)
 	btn.Parent = root
 
 	local label = UIKit.Text(root, {
 		Text = props.Label,
-		Font = Theme.Font.Display,
-		Size = math.floor(s * 0.2),
-		Outline = 3,
+		Size = math.floor(s * 0.22),
+		Outline = 3.5,
 		Name = "Label",
-		ZIndex = 3,
+		ZIndex = 4,
 	})
 	label.AnchorPoint = Vector2.new(0.5, 1)
-	label.Size = UDim2.new(1, 30, 0, labelH)
+	label.Size = UDim2.new(1, 40, 0, labelH)
 	label.Position = UDim2.new(0.5, 0, 1, 0)
 
 	if props.Price then
 		local chip = Instance.new("Frame")
 		chip.Name = "PriceChip"
+		chip.BackgroundTransparency = 1
 		chip.AnchorPoint = Vector2.new(0.5, 1)
-		chip.Position = UDim2.new(0.5, 10, 0, 6)
-		chip.AutomaticSize = Enum.AutomaticSize.X
-		chip.Size = UDim2.fromOffset(0, 26)
-		chip.BackgroundColor3 = Color3.fromRGB(34, 150, 62)
-		chip.ZIndex = 4
+		chip.Position = UDim2.new(0.5, 12, 0, 8)
+		chip.Size = UDim2.fromOffset(70, 28)
+		chip.ZIndex = 5
 		chip.Parent = root
-		UIKit.Corner(chip, 13)
-		outline(chip, 2.5)
-		local pad = Instance.new("UIPadding")
-		pad.PaddingLeft = UDim.new(0, 10)
-		pad.PaddingRight = UDim.new(0, 10)
-		pad.Parent = chip
-		local pt =
-			UIKit.Text(chip, { Text = props.Price, Font = Theme.Font.Display, Size = 18, Outline = 2, ZIndex = 5 })
-		pt.AutomaticSize = Enum.AutomaticSize.X
-		pt.Size = UDim2.fromScale(0, 1)
+		UIKit.Bevel(
+			chip,
+			"Button",
+			Theme.Button.Green.Top,
+			Color3.fromRGB(30, 150, 60),
+			5,
+			{ Shadow = false, Stripes = false }
+		)
+		UIKit.Text(chip, { Text = props.Price, Size = 18, Outline = 2, ZIndex = 7 })
 	end
 
 	pressFx(btn, scale)
 	btn.Activated:Connect(function()
-		CLICK_SFX:Play()
+		UIKit.Play("Click")
 		if props.OnActivated then
 			props.OnActivated()
 		end
@@ -1133,31 +1225,25 @@ export type SlimChip = {
 	SetBadge: (self: SlimChip, count: number) -> (),
 }
 
--- Small gradient chip button (top-right timer / Premium / Quests).
 function UIKit.SlimChip(props: SlimChipProps): SlimChip
-	local h = props.Height or 34
+	local h = props.Height or 36
 	local b = Instance.new("TextButton")
 	b.Name = "Chip_" .. props.Label
 	b.Text = ""
 	b.AutoButtonColor = false
 	b:SetAttribute("UIKitNoFx", true)
-	b.BackgroundColor3 = Color3.new(1, 1, 1)
+	b.BackgroundTransparency = 1
 	b.Size = UDim2.fromOffset(props.Width, h)
 	b.LayoutOrder = props.LayoutOrder or 0
-	UIKit.Corner(b, 4)
-	outline(b, 2.5)
-	local g = Instance.new("UIGradient")
-	g.Color = ColorSequence.new(props.Top, props.Bottom)
-	g.Rotation = 90
-	g.Parent = b
-	local lbl =
-		UIKit.Text(b, { Text = props.Label, Font = Theme.Font.Display, Size = math.floor(h * 0.5), Outline = 2 })
+	UIKit.Bevel(b, "Button", props.Top, props.Bottom, 1, { Shadow = false, Corner = 8 })
+	local lbl = UIKit.Text(b, { Text = props.Label, Size = math.floor(h * 0.52), Outline = 2.5, ZIndex = 3 })
+	lbl.Size = UDim2.new(1, 0, 1, -2)
 	local scale = Instance.new("UIScale")
 	scale.Parent = b
 	pressFx(b, scale)
-	local badge, badgeLbl = notifBadge(b, 20, 3)
+	local badge, badgeLbl = notifBadge(b, 20, 5)
 	b.Activated:Connect(function()
-		CLICK_SFX:Play()
+		UIKit.Play("Click")
 		if props.OnActivated then
 			props.OnActivated()
 		end
@@ -1175,6 +1261,39 @@ function UIKit.SlimChip(props: SlimChipProps): SlimChip
 		b.Parent = props.Parent
 	end
 	return chip
+end
+
+-- Reskin legacy UI built before the kit: Gotham text -> Fredoka One with a thicker ink outline.
+-- Safe to call on any subtree; elements tagged with the attribute UIKitSkinned are skipped next time.
+function UIKit.Reskin(root: Instance, strokeBoost: number?)
+	local boost = strokeBoost or 1.45
+	local function skin(d: Instance)
+		if (d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox")) and not d:GetAttribute("UIKitSkinned") then
+			d:SetAttribute("UIKitSkinned", true)
+			local f = d.Font
+			if
+				f == Enum.Font.GothamBlack
+				or f == Enum.Font.GothamBold
+				or f == Enum.Font.GothamMedium
+				or f == Enum.Font.Gotham
+				or f == Enum.Font.SourceSansBold
+			then
+				d.Font = Theme.Font.Display
+			end
+			local st = d:FindFirstChildOfClass("UIStroke")
+			if st and st.ApplyStrokeMode == Enum.ApplyStrokeMode.Contextual then
+				st.Color = Theme.Color.Outline
+				st.Thickness = math.max(st.Thickness * boost, 2.2)
+				st.LineJoinMode = Enum.LineJoinMode.Round
+			end
+		end
+	end
+	for _, d in ipairs(root:GetDescendants()) do
+		skin(d)
+	end
+	root.DescendantAdded:Connect(function(d)
+		task.defer(skin, d)
+	end)
 end
 
 -- Animated number count-up (results screen). Tween-driven, so frame-rate independent.
