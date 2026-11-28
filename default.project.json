@@ -31,6 +31,12 @@
       "$className": "ServerStorage",
       "Private": {
         "$path": "src/ServerStorage/Private"
+      },
+      "Tests": {
+        "$path": "src/ServerStorage/Tests"
+      },
+      "Tools": {
+        "$path": "src/ServerStorage/Tools"
       }
     },
     "ServerScriptService": {
