@@ -114,9 +114,9 @@ StreamerSecretStats.STATS = {
 	STR_070 = s(40, 36, 70, 46, 58, 60), -- NeuroBotAI (Common: Comedy 70, Grind 60)
 	STR_071 = s(68, 62, 64, 50, 24, 42), -- KhabyHands (Common: Popularity 68, Comedy 64)
 	STR_072 = s(64, 54, 60, 52, 22, 48), -- ZachKingMagic (Common: Popularity 64, Comedy 60)
-	STR_073 = s(100, 94, 96, 99, 88, 92),-- 2016 Prime Pewds (Secret: Popularity 100, Influence 99)
-	STR_074 = s(100, 100, 88, 98, 84, 96),-- 1B Gold Mr. Feast (Secret: Popularity 100, Wealth 100)
-	STR_075 = s(96, 90, 100, 95, 92, 98),-- Galactic QuesoOh (Secret: Comedy 100, Grind 98)
+	STR_073 = s(100, 94, 96, 99, 88, 92), -- 2016 Prime Pewds (Secret: Popularity 100, Influence 99)
+	STR_074 = s(100, 100, 88, 98, 84, 96), -- 1B Gold Mr. Feast (Secret: Popularity 100, Wealth 100)
+	STR_075 = s(96, 90, 100, 95, 92, 98), -- Galactic QuesoOh (Secret: Comedy 100, Grind 98)
 } :: { [string]: StatMap }
 
 function StreamerSecretStats.GetStats(streamerId: string): StatMap

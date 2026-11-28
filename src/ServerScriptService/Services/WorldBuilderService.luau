@@ -69,13 +69,48 @@ local function buildStylizedTree(parent: Instance, pos: Vector3, leafColor: Colo
 	model.Name = "PlazaTree"
 	model.Parent = parent
 
-	makeAnchoredPart("Planter", Vector3.new(6.2, 1.4, 6.2), CFrame.new(pos + Vector3.new(0, 0.7, 0)), Color3.fromRGB(62, 70, 92), Enum.Material.Concrete, model)
-	makeAnchoredPart("Soil", Vector3.new(5.4, 0.3, 5.4), CFrame.new(pos + Vector3.new(0, 1.45, 0)), Color3.fromRGB(92, 62, 42), Enum.Material.Slate, model)
-	makeAnchoredPart("Trunk", Vector3.new(1.6, 8.5, 1.6), CFrame.new(pos + Vector3.new(0, 5.6, 0)), Color3.fromRGB(124, 82, 52), Enum.Material.Wood, model)
+	makeAnchoredPart(
+		"Planter",
+		Vector3.new(6.2, 1.4, 6.2),
+		CFrame.new(pos + Vector3.new(0, 0.7, 0)),
+		Color3.fromRGB(62, 70, 92),
+		Enum.Material.Concrete,
+		model
+	)
+	makeAnchoredPart(
+		"Soil",
+		Vector3.new(5.4, 0.3, 5.4),
+		CFrame.new(pos + Vector3.new(0, 1.45, 0)),
+		Color3.fromRGB(92, 62, 42),
+		Enum.Material.Slate,
+		model
+	)
+	makeAnchoredPart(
+		"Trunk",
+		Vector3.new(1.6, 8.5, 1.6),
+		CFrame.new(pos + Vector3.new(0, 5.6, 0)),
+		Color3.fromRGB(124, 82, 52),
+		Enum.Material.Wood,
+		model
+	)
 
-	local canopyMain = makeAnchoredPart("CanopyMain", Vector3.new(7.5, 5.5, 7.5), CFrame.new(pos + Vector3.new(0, 11.2, 0)), leafColor, Enum.Material.SmoothPlastic, model)
+	local canopyMain = makeAnchoredPart(
+		"CanopyMain",
+		Vector3.new(7.5, 5.5, 7.5),
+		CFrame.new(pos + Vector3.new(0, 11.2, 0)),
+		leafColor,
+		Enum.Material.SmoothPlastic,
+		model
+	)
 	canopyMain.Shape = Enum.PartType.Block
-	makeAnchoredPart("CanopyTop", Vector3.new(5.0, 3.6, 5.0), CFrame.new(pos + Vector3.new(0, 14.5, 0)), leafColor, Enum.Material.SmoothPlastic, model)
+	makeAnchoredPart(
+		"CanopyTop",
+		Vector3.new(5.0, 3.6, 5.0),
+		CFrame.new(pos + Vector3.new(0, 14.5, 0)),
+		leafColor,
+		Enum.Material.SmoothPlastic,
+		model
+	)
 end
 
 local function buildInteractiveStand(
@@ -91,13 +126,41 @@ local function buildInteractiveStand(
 	stand.Name = name
 	stand.Parent = parent
 
-	makeAnchoredPart("Base", Vector3.new(7, 1.2, 7), CFrame.new(pos + Vector3.new(0, 0.6, 0)), Color3.fromRGB(28, 34, 52), Enum.Material.SmoothPlastic, stand)
-	local ring = makeAnchoredPart("NeonRing", Vector3.new(7.4, 0.35, 7.4), CFrame.new(pos + Vector3.new(0, 1.25, 0)), accentColor, Enum.Material.Neon, stand)
-	local kiosk = makeAnchoredPart("BillboardBlock", Vector3.new(6.2, 4.8, 1.0), CFrame.new(pos + Vector3.new(0, 4.2, -1.8)), Color3.fromRGB(18, 22, 36), Enum.Material.SmoothPlastic, stand)
+	makeAnchoredPart(
+		"Base",
+		Vector3.new(7, 1.2, 7),
+		CFrame.new(pos + Vector3.new(0, 0.6, 0)),
+		Color3.fromRGB(28, 34, 52),
+		Enum.Material.SmoothPlastic,
+		stand
+	)
+	local ring = makeAnchoredPart(
+		"NeonRing",
+		Vector3.new(7.4, 0.35, 7.4),
+		CFrame.new(pos + Vector3.new(0, 1.25, 0)),
+		accentColor,
+		Enum.Material.Neon,
+		stand
+	)
+	local kiosk = makeAnchoredPart(
+		"BillboardBlock",
+		Vector3.new(6.2, 4.8, 1.0),
+		CFrame.new(pos + Vector3.new(0, 4.2, -1.8)),
+		Color3.fromRGB(18, 22, 36),
+		Enum.Material.SmoothPlastic,
+		stand
+	)
 	addSign(kiosk, Enum.NormalId.Front, titleText, accentColor, 0.2)
 	addSign(kiosk, Enum.NormalId.Back, titleText, accentColor, 0.2)
 
-	local gem = makeAnchoredPart("DisplayOrb", Vector3.new(2.2, 2.2, 2.2), CFrame.new(pos + Vector3.new(0, 3.2, 1.2)) * CFrame.Angles(math.rad(35), math.rad(45), 0), accentColor, Enum.Material.Neon, stand)
+	local gem = makeAnchoredPart(
+		"DisplayOrb",
+		Vector3.new(2.2, 2.2, 2.2),
+		CFrame.new(pos + Vector3.new(0, 3.2, 1.2)) * CFrame.Angles(math.rad(35), math.rad(45), 0),
+		accentColor,
+		Enum.Material.Neon,
+		stand
+	)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ObjectText = name
 	prompt.ActionText = actionText
@@ -119,13 +182,62 @@ local function buildGamingChair(model: Model, idx: number, seatPos: Vector3, loo
 	seat.Parent = model
 
 	-- Chair Pedestal, Racing Backrest, Neon Trim, Headrest Pillow & Armrests
-	makeAnchoredPart("ChairStem_" .. idx, Vector3.new(0.6, 1.4, 0.6), seat.CFrame * CFrame.new(0, -0.9, 0), Color3.fromRGB(45, 50, 65), Enum.Material.Metal, model)
-	makeAnchoredPart("ChairBase_" .. idx, Vector3.new(2.2, 0.25, 2.2), seat.CFrame * CFrame.new(0, -1.5, 0), Color3.fromRGB(32, 36, 48), Enum.Material.Metal, model)
-	makeAnchoredPart("ChairBack_" .. idx, Vector3.new(2.4, 3.2, 0.45), seat.CFrame * CFrame.new(0, 1.7, 1.1), Color3.fromRGB(26, 30, 44), Enum.Material.SmoothPlastic, model)
-	makeAnchoredPart("ChairStripe_" .. idx, Vector3.new(0.7, 2.9, 0.5), seat.CFrame * CFrame.new(0, 1.7, 1.1), accent, Enum.Material.Neon, model)
-	makeAnchoredPart("HeadPillow_" .. idx, Vector3.new(1.5, 0.65, 0.55), seat.CFrame * CFrame.new(0, 2.75, 0.98), accent, Enum.Material.SmoothPlastic, model)
-	makeAnchoredPart("ArmL_" .. idx, Vector3.new(0.32, 0.9, 1.9), seat.CFrame * CFrame.new(-1.25, 0.65, 0.1), Color3.fromRGB(36, 42, 58), Enum.Material.SmoothPlastic, model)
-	makeAnchoredPart("ArmR_" .. idx, Vector3.new(0.32, 0.9, 1.9), seat.CFrame * CFrame.new(1.25, 0.65, 0.1), Color3.fromRGB(36, 42, 58), Enum.Material.SmoothPlastic, model)
+	makeAnchoredPart(
+		"ChairStem_" .. idx,
+		Vector3.new(0.6, 1.4, 0.6),
+		seat.CFrame * CFrame.new(0, -0.9, 0),
+		Color3.fromRGB(45, 50, 65),
+		Enum.Material.Metal,
+		model
+	)
+	makeAnchoredPart(
+		"ChairBase_" .. idx,
+		Vector3.new(2.2, 0.25, 2.2),
+		seat.CFrame * CFrame.new(0, -1.5, 0),
+		Color3.fromRGB(32, 36, 48),
+		Enum.Material.Metal,
+		model
+	)
+	makeAnchoredPart(
+		"ChairBack_" .. idx,
+		Vector3.new(2.4, 3.2, 0.45),
+		seat.CFrame * CFrame.new(0, 1.7, 1.1),
+		Color3.fromRGB(26, 30, 44),
+		Enum.Material.SmoothPlastic,
+		model
+	)
+	makeAnchoredPart(
+		"ChairStripe_" .. idx,
+		Vector3.new(0.7, 2.9, 0.5),
+		seat.CFrame * CFrame.new(0, 1.7, 1.1),
+		accent,
+		Enum.Material.Neon,
+		model
+	)
+	makeAnchoredPart(
+		"HeadPillow_" .. idx,
+		Vector3.new(1.5, 0.65, 0.55),
+		seat.CFrame * CFrame.new(0, 2.75, 0.98),
+		accent,
+		Enum.Material.SmoothPlastic,
+		model
+	)
+	makeAnchoredPart(
+		"ArmL_" .. idx,
+		Vector3.new(0.32, 0.9, 1.9),
+		seat.CFrame * CFrame.new(-1.25, 0.65, 0.1),
+		Color3.fromRGB(36, 42, 58),
+		Enum.Material.SmoothPlastic,
+		model
+	)
+	makeAnchoredPart(
+		"ArmR_" .. idx,
+		Vector3.new(0.32, 0.9, 1.9),
+		seat.CFrame * CFrame.new(1.25, 0.65, 0.1),
+		Color3.fromRGB(36, 42, 58),
+		Enum.Material.SmoothPlastic,
+		model
+	)
 
 	return seat
 end
@@ -271,8 +383,22 @@ end
 local function buildProPenthouseProps(world: Folder)
 	-- Furnished Pro Streamer Penthouse Desk on the Rooftop (X = 116, Y = 26.2, Z = 0)
 	local deskBase = Vector3.new(118, 26.2, 0)
-	makeAnchoredPart("StreamerDesk", Vector3.new(4.2, 3.0, 14), CFrame.new(deskBase + Vector3.new(0, 1.5, 0)), Color3.fromRGB(22, 24, 36), Enum.Material.SmoothPlastic, world)
-	makeAnchoredPart("DeskNeonEdge", Vector3.new(4.5, 0.25, 14.3), CFrame.new(deskBase + Vector3.new(0, 3.05, 0)), Color3.fromRGB(255, 58, 212), Enum.Material.Neon, world)
+	makeAnchoredPart(
+		"StreamerDesk",
+		Vector3.new(4.2, 3.0, 14),
+		CFrame.new(deskBase + Vector3.new(0, 1.5, 0)),
+		Color3.fromRGB(22, 24, 36),
+		Enum.Material.SmoothPlastic,
+		world
+	)
+	makeAnchoredPart(
+		"DeskNeonEdge",
+		Vector3.new(4.5, 0.25, 14.3),
+		CFrame.new(deskBase + Vector3.new(0, 3.05, 0)),
+		Color3.fromRGB(255, 58, 212),
+		Enum.Material.Neon,
+		world
+	)
 
 	-- Triple Curved RGB Monitors
 	for idx, zOff in ipairs({ -4.0, 0, 4.0 }) do
@@ -285,16 +411,50 @@ local function buildProPenthouseProps(world: Folder)
 			Enum.Material.Neon,
 			world
 		)
-		addSign(mon, Enum.NormalId.Left, if idx == 2 then "🔴 LIVE CHAT\nWWWWWW" else "📊 SUBATHON\n1,000,000", Color3.new(1, 1, 1), 0.15)
+		addSign(
+			mon,
+			Enum.NormalId.Left,
+			if idx == 2 then "🔴 LIVE CHAT\nWWWWWW" else "📊 SUBATHON\n1,000,000",
+			Color3.new(1, 1, 1),
+			0.15
+		)
 	end
 
 	-- Studio Ring Light on Tripod + ON AIR Backdrop Wall
-	makeAnchoredPart("TripodStem", Vector3.new(0.35, 6.5, 0.35), CFrame.new(deskBase + Vector3.new(2.2, 3.25, -6.2)), Color3.fromRGB(45, 48, 60), Enum.Material.Metal, world)
-	local ringLight = makeAnchoredPart("RingLight", Vector3.new(0.35, 2.4, 2.4), CFrame.new(deskBase + Vector3.new(2.2, 6.8, -6.2)), Color3.fromRGB(255, 250, 235), Enum.Material.Neon, world)
+	makeAnchoredPart(
+		"TripodStem",
+		Vector3.new(0.35, 6.5, 0.35),
+		CFrame.new(deskBase + Vector3.new(2.2, 3.25, -6.2)),
+		Color3.fromRGB(45, 48, 60),
+		Enum.Material.Metal,
+		world
+	)
+	local ringLight = makeAnchoredPart(
+		"RingLight",
+		Vector3.new(0.35, 2.4, 2.4),
+		CFrame.new(deskBase + Vector3.new(2.2, 6.8, -6.2)),
+		Color3.fromRGB(255, 250, 235),
+		Enum.Material.Neon,
+		world
+	)
 	ringLight.Shape = Enum.PartType.Cylinder
 
-	local wall = makeAnchoredPart("StudioBackdropWall", Vector3.new(1.2, 12, 26), CFrame.new(125.5, 32, 0), Color3.fromRGB(20, 18, 34), Enum.Material.SmoothPlastic, world)
-	local onAir = makeAnchoredPart("OnAirNeon", Vector3.new(0.6, 3.4, 12), CFrame.new(124.7, 35, 0), Color3.fromRGB(255, 48, 76), Enum.Material.Neon, world)
+	local wall = makeAnchoredPart(
+		"StudioBackdropWall",
+		Vector3.new(1.2, 12, 26),
+		CFrame.new(125.5, 32, 0),
+		Color3.fromRGB(20, 18, 34),
+		Enum.Material.SmoothPlastic,
+		world
+	)
+	local onAir = makeAnchoredPart(
+		"OnAirNeon",
+		Vector3.new(0.6, 3.4, 12),
+		CFrame.new(124.7, 35, 0),
+		Color3.fromRGB(255, 48, 76),
+		Enum.Material.Neon,
+		world
+	)
 	addSign(onAir, Enum.NormalId.Left, "🔴 ON AIR • PRO STUDIO", Color3.new(1, 1, 1), 0.1)
 	wall.CanCollide = true
 end
@@ -309,7 +469,14 @@ local function setupOptInBoxingRing(worldFolder: Folder)
 		Enum.Material.SmoothPlastic,
 		worldFolder
 	)
-	makeAnchoredPart("RingCanvas", Vector3.new(24, 0.15, 24), CFrame.new(ringCenter + Vector3.new(0, 0.65, 0)), Color3.fromRGB(32, 38, 58), Enum.Material.Fabric, worldFolder)
+	makeAnchoredPart(
+		"RingCanvas",
+		Vector3.new(24, 0.15, 24),
+		CFrame.new(ringCenter + Vector3.new(0, 0.65, 0)),
+		Color3.fromRGB(32, 38, 58),
+		Enum.Material.Fabric,
+		worldFolder
+	)
 	addSign(mat, Enum.NormalId.Top, "🥊 STREAM-SNIPE RING\n(STEP IN FOR FOAM MIC KNOCKBACK!)", Color3.new(1, 1, 1))
 
 	local corners = {
@@ -319,13 +486,41 @@ local function setupOptInBoxingRing(worldFolder: Folder)
 		Vector3.new(-13.5, 3.2, 13.5),
 	}
 	for i, cPos in ipairs(corners) do
-		makeAnchoredPart("RingPost_" .. i, Vector3.new(1.2, 6.2, 1.2), CFrame.new(ringCenter + cPos), Color3.fromRGB(255, 212, 48), Enum.Material.Neon, worldFolder)
+		makeAnchoredPart(
+			"RingPost_" .. i,
+			Vector3.new(1.2, 6.2, 1.2),
+			CFrame.new(ringCenter + cPos),
+			Color3.fromRGB(255, 212, 48),
+			Enum.Material.Neon,
+			worldFolder
+		)
 	end
 	-- Neon Ropes along 3 sides (leaving front entrance gap)
 	for _, h in ipairs({ 2.4, 4.2 }) do
-		makeAnchoredPart("RopeBack", Vector3.new(27, 0.22, 0.22), CFrame.new(ringCenter + Vector3.new(0, h, -13.5)), Color3.fromRGB(255, 72, 92), Enum.Material.Neon, worldFolder)
-		makeAnchoredPart("RopeLeft", Vector3.new(0.22, 0.22, 27), CFrame.new(ringCenter + Vector3.new(-13.5, h, 0)), Color3.fromRGB(255, 72, 92), Enum.Material.Neon, worldFolder)
-		makeAnchoredPart("RopeRight", Vector3.new(0.22, 0.22, 27), CFrame.new(ringCenter + Vector3.new(13.5, h, 0)), Color3.fromRGB(255, 72, 92), Enum.Material.Neon, worldFolder)
+		makeAnchoredPart(
+			"RopeBack",
+			Vector3.new(27, 0.22, 0.22),
+			CFrame.new(ringCenter + Vector3.new(0, h, -13.5)),
+			Color3.fromRGB(255, 72, 92),
+			Enum.Material.Neon,
+			worldFolder
+		)
+		makeAnchoredPart(
+			"RopeLeft",
+			Vector3.new(0.22, 0.22, 27),
+			CFrame.new(ringCenter + Vector3.new(-13.5, h, 0)),
+			Color3.fromRGB(255, 72, 92),
+			Enum.Material.Neon,
+			worldFolder
+		)
+		makeAnchoredPart(
+			"RopeRight",
+			Vector3.new(0.22, 0.22, 27),
+			CFrame.new(ringCenter + Vector3.new(13.5, h, 0)),
+			Color3.fromRGB(255, 72, 92),
+			Enum.Material.Neon,
+			worldFolder
+		)
 	end
 
 	task.spawn(function()
@@ -420,11 +615,39 @@ function WorldBuilderService.Init()
 	world.Parent = Workspace
 
 	-- Classic Vibrant Green Stud Outer Park + Checkered Slate Creator Plaza + Red Carpet
-	local grass = makeAnchoredPart("MainGrassStuds", Vector3.new(280, 4, 280), CFrame.new(0, -2, 0), Color3.fromRGB(68, 182, 84), Enum.Material.Plastic, world)
+	local grass = makeAnchoredPart(
+		"MainGrassStuds",
+		Vector3.new(280, 4, 280),
+		CFrame.new(0, -2, 0),
+		Color3.fromRGB(68, 182, 84),
+		Enum.Material.Plastic,
+		world
+	)
 	grass.TopSurface = Enum.SurfaceType.Studs
-	makeAnchoredPart("PlazaBorder", Vector3.new(146, 0.3, 146), CFrame.new(0, 0.15, 4), Color3.fromRGB(58, 198, 255), Enum.Material.Neon, world)
-	makeAnchoredPart("CenterTilePlaza", Vector3.new(142, 0.45, 142), CFrame.new(0, 0.25, 4), Color3.fromRGB(32, 38, 58), Enum.Material.SmoothPlastic, world)
-	makeAnchoredPart("VIPRedCarpet", Vector3.new(10, 0.52, 86), CFrame.new(0, 0.28, 8), Color3.fromRGB(198, 34, 54), Enum.Material.Fabric, world)
+	makeAnchoredPart(
+		"PlazaBorder",
+		Vector3.new(146, 0.3, 146),
+		CFrame.new(0, 0.15, 4),
+		Color3.fromRGB(58, 198, 255),
+		Enum.Material.Neon,
+		world
+	)
+	makeAnchoredPart(
+		"CenterTilePlaza",
+		Vector3.new(142, 0.45, 142),
+		CFrame.new(0, 0.25, 4),
+		Color3.fromRGB(32, 38, 58),
+		Enum.Material.SmoothPlastic,
+		world
+	)
+	makeAnchoredPart(
+		"VIPRedCarpet",
+		Vector3.new(10, 0.52, 86),
+		CFrame.new(0, 0.28, 8),
+		Color3.fromRGB(198, 34, 54),
+		Enum.Material.Fabric,
+		world
+	)
 
 	-- Spawn Pad
 	local spawnLoc = Instance.new("SpawnLocation")
@@ -460,32 +683,108 @@ function WorldBuilderService.Init()
 		local angle = (i / 6) * math.pi * 2
 		local px = math.cos(angle) * 84
 		local pz = math.sin(angle) * 84
-		makeAnchoredPart("FestivalBanner_" .. i, Vector3.new(6.5, 34, 6.5), CFrame.new(px, 17, pz), pillarColors[i], Enum.Material.SmoothPlastic, world)
-		makeAnchoredPart("BannerCap_" .. i, Vector3.new(8, 1.5, 8), CFrame.new(px, 34.5, pz), Color3.new(1, 1, 1), Enum.Material.Neon, world)
+		makeAnchoredPart(
+			"FestivalBanner_" .. i,
+			Vector3.new(6.5, 34, 6.5),
+			CFrame.new(px, 17, pz),
+			pillarColors[i],
+			Enum.Material.SmoothPlastic,
+			world
+		)
+		makeAnchoredPart(
+			"BannerCap_" .. i,
+			Vector3.new(8, 1.5, 8),
+			CFrame.new(px, 34.5, pz),
+			Color3.new(1, 1, 1),
+			Enum.Material.Neon,
+			world
+		)
 	end
 
 	-- Center 3D LIVE SHOWDOWN STAGE + Truss Arch + Spotlights
-	makeAnchoredPart("ShowdownStage", Vector3.new(30, 2.4, 20), CFrame.new(0, 1.2, -38), Color3.fromRGB(22, 26, 42), Enum.Material.SmoothPlastic, world)
-	makeAnchoredPart("StageNeonTrim", Vector3.new(30.8, 0.45, 20.8), CFrame.new(0, 2.3, -38), Color3.fromRGB(255, 58, 204), Enum.Material.Neon, world)
-	makeAnchoredPart("TrussLeft", Vector3.new(1.8, 16, 1.8), CFrame.new(-13.5, 10, -46.5), Color3.fromRGB(58, 66, 88), Enum.Material.Metal, world)
-	makeAnchoredPart("TrussRight", Vector3.new(1.8, 16, 1.8), CFrame.new(13.5, 10, -46.5), Color3.fromRGB(58, 66, 88), Enum.Material.Metal, world)
+	makeAnchoredPart(
+		"ShowdownStage",
+		Vector3.new(30, 2.4, 20),
+		CFrame.new(0, 1.2, -38),
+		Color3.fromRGB(22, 26, 42),
+		Enum.Material.SmoothPlastic,
+		world
+	)
+	makeAnchoredPart(
+		"StageNeonTrim",
+		Vector3.new(30.8, 0.45, 20.8),
+		CFrame.new(0, 2.3, -38),
+		Color3.fromRGB(255, 58, 204),
+		Enum.Material.Neon,
+		world
+	)
+	makeAnchoredPart(
+		"TrussLeft",
+		Vector3.new(1.8, 16, 1.8),
+		CFrame.new(-13.5, 10, -46.5),
+		Color3.fromRGB(58, 66, 88),
+		Enum.Material.Metal,
+		world
+	)
+	makeAnchoredPart(
+		"TrussRight",
+		Vector3.new(1.8, 16, 1.8),
+		CFrame.new(13.5, 10, -46.5),
+		Color3.fromRGB(58, 66, 88),
+		Enum.Material.Metal,
+		world
+	)
 
-	local jumbo = makeAnchoredPart("StageJumbotron", Vector3.new(25, 7.5, 1.2), CFrame.new(0, 12.5, -46.5), Color3.fromRGB(14, 18, 30), Enum.Material.SmoothPlastic, world)
-	addSign(jumbo, Enum.NormalId.Front, "🎬 BUILD A STREAMER\n⚡ LIVE 3D SHOWDOWN ARENA ⚡", Color3.fromRGB(255, 218, 68), 0.1)
+	local jumbo = makeAnchoredPart(
+		"StageJumbotron",
+		Vector3.new(25, 7.5, 1.2),
+		CFrame.new(0, 12.5, -46.5),
+		Color3.fromRGB(14, 18, 30),
+		Enum.Material.SmoothPlastic,
+		world
+	)
+	addSign(
+		jumbo,
+		Enum.NormalId.Front,
+		"🎬 BUILD A STREAMER\n⚡ LIVE 3D SHOWDOWN ARENA ⚡",
+		Color3.fromRGB(255, 218, 68),
+		0.1
+	)
 
 	local anchors = Workspace:FindFirstChild("StageRigAnchors") or Instance.new("Folder")
 	anchors.Name = "StageRigAnchors"
 	anchors.Parent = Workspace
 
-	local winAnchor = makeAnchoredPart("WinnerAnchor", Vector3.new(1, 1, 1), CFrame.lookAt(Vector3.new(-4.8, 5.4, -38), Vector3.new(4.8, 5.4, -38)), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, anchors)
+	local winAnchor = makeAnchoredPart(
+		"WinnerAnchor",
+		Vector3.new(1, 1, 1),
+		CFrame.lookAt(Vector3.new(-4.8, 5.4, -38), Vector3.new(4.8, 5.4, -38)),
+		Color3.new(1, 1, 1),
+		Enum.Material.SmoothPlastic,
+		anchors
+	)
 	winAnchor.Transparency = 1
 	winAnchor.CanCollide = false
 
-	local loseAnchor = makeAnchoredPart("LoserAnchor", Vector3.new(1, 1, 1), CFrame.lookAt(Vector3.new(4.8, 5.4, -38), Vector3.new(-4.8, 5.4, -38)), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, anchors)
+	local loseAnchor = makeAnchoredPart(
+		"LoserAnchor",
+		Vector3.new(1, 1, 1),
+		CFrame.lookAt(Vector3.new(4.8, 5.4, -38), Vector3.new(-4.8, 5.4, -38)),
+		Color3.new(1, 1, 1),
+		Enum.Material.SmoothPlastic,
+		anchors
+	)
 	loseAnchor.Transparency = 1
 	loseAnchor.CanCollide = false
 
-	local camAnchor = makeAnchoredPart("StageCameraAnchor", Vector3.new(1, 1, 1), CFrame.lookAt(Vector3.new(0, 9.2, -20.5), Vector3.new(0, 5.6, -38)), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, anchors)
+	local camAnchor = makeAnchoredPart(
+		"StageCameraAnchor",
+		Vector3.new(1, 1, 1),
+		CFrame.lookAt(Vector3.new(0, 9.2, -20.5), Vector3.new(0, 5.6, -38)),
+		Color3.new(1, 1, 1),
+		Enum.Material.SmoothPlastic,
+		anchors
+	)
 	camAnchor.Transparency = 1
 	camAnchor.CanCollide = false
 
@@ -499,7 +798,10 @@ function WorldBuilderService.Init()
 		"Inspect Odds / 2x Luck",
 		function(plr)
 			Remotes.GetEvent("OpenClientModal"):FireClient(plr, { Modal = "Odds" })
-			if not ComplianceAndAnalytics.ArePaidRandomItemsRestricted(plr) and GameConfig.GAMEPASSES.MythicLuck2x.Id ~= 0 then
+			if
+				not ComplianceAndAnalytics.ArePaidRandomItemsRestricted(plr)
+				and GameConfig.GAMEPASSES.MythicLuck2x.Id ~= 0
+			then
 				MarketplaceService:PromptGamePassPurchase(plr, GameConfig.GAMEPASSES.MythicLuck2x.Id)
 			end
 		end
@@ -550,7 +852,14 @@ function WorldBuilderService.Init()
 		Vector3.new(30, 0.45, -16),
 	}
 	for idx, p in ipairs(pos1v1) do
-		buildTableModel(tablesFolder, "Table_1v1_" .. tostring(idx), p, 2, Color3.fromRGB(158, 98, 54), Color3.fromRGB(48, 214, 112))
+		buildTableModel(
+			tablesFolder,
+			"Table_1v1_" .. tostring(idx),
+			p,
+			2,
+			Color3.fromRGB(158, 98, 54),
+			Color3.fromRGB(48, 214, 112)
+		)
 	end
 
 	local pos4P = {
@@ -559,7 +868,14 @@ function WorldBuilderService.Init()
 		Vector3.new(0, 0.45, 14),
 	}
 	for idx, p in ipairs(pos4P) do
-		buildTableModel(tablesFolder, "Table_4P_" .. tostring(idx), p, 4, Color3.fromRGB(78, 54, 128), Color3.fromRGB(92, 152, 255))
+		buildTableModel(
+			tablesFolder,
+			"Table_4P_" .. tostring(idx),
+			p,
+			4,
+			Color3.fromRGB(78, 54, 128),
+			Color3.fromRGB(92, 152, 255)
+		)
 	end
 
 	-- Golden Staircase + Furnished Pro Rooftop Penthouse Studio
@@ -574,11 +890,32 @@ function WorldBuilderService.Init()
 		)
 	end
 
-	makeAnchoredPart("ProRooftopDeck", Vector3.new(48, 2, 56), CFrame.new(105, 25.2, 0), Color3.fromRGB(24, 22, 42), Enum.Material.Glass, world)
-	makeAnchoredPart("ProRooftopTrim", Vector3.new(49, 0.6, 57), CFrame.new(105, 26.1, 0), Color3.fromRGB(255, 210, 56), Enum.Material.Neon, world)
+	makeAnchoredPart(
+		"ProRooftopDeck",
+		Vector3.new(48, 2, 56),
+		CFrame.new(105, 25.2, 0),
+		Color3.fromRGB(24, 22, 42),
+		Enum.Material.Glass,
+		world
+	)
+	makeAnchoredPart(
+		"ProRooftopTrim",
+		Vector3.new(49, 0.6, 57),
+		CFrame.new(105, 26.1, 0),
+		Color3.fromRGB(255, 210, 56),
+		Enum.Material.Neon,
+		world
+	)
 	buildProPenthouseProps(world)
 
-	local gate = makeAnchoredPart("ProRooftopGate", Vector3.new(1.2, 12, 10.5), CFrame.new(82, 31, 0), Color3.fromRGB(255, 198, 42), Enum.Material.ForceField, Workspace)
+	local gate = makeAnchoredPart(
+		"ProRooftopGate",
+		Vector3.new(1.2, 12, 10.5),
+		CFrame.new(82, 31, 0),
+		Color3.fromRGB(255, 198, 42),
+		Enum.Material.ForceField,
+		Workspace
+	)
 	addSign(gate, Enum.NormalId.Left, "👑 PRO ROOFTOP VIP\n10 WINS or 250 TROPHIES", Color3.fromRGB(255, 232, 96))
 
 	gate.Touched:Connect(function(hit)
@@ -612,11 +949,32 @@ function WorldBuilderService.Init()
 		end
 	end)
 
-	buildTableModel(tablesFolder, "Table_VIP_Pro_1", Vector3.new(100, 26.2, -12), 2, Color3.fromRGB(235, 182, 38), Color3.fromRGB(255, 218, 68))
-	buildTableModel(tablesFolder, "Table_VIP_Pro_4P", Vector3.new(100, 26.2, 12), 4, Color3.fromRGB(235, 182, 38), Color3.fromRGB(255, 218, 68))
+	buildTableModel(
+		tablesFolder,
+		"Table_VIP_Pro_1",
+		Vector3.new(100, 26.2, -12),
+		2,
+		Color3.fromRGB(235, 182, 38),
+		Color3.fromRGB(255, 218, 68)
+	)
+	buildTableModel(
+		tablesFolder,
+		"Table_VIP_Pro_4P",
+		Vector3.new(100, 26.2, 12),
+		4,
+		Color3.fromRGB(235, 182, 38),
+		Color3.fromRGB(255, 218, 68)
+	)
 
 	-- Live Server Top Streamers Leaderboard
-	local lbBoard = makeAnchoredPart("LiveLeaderboard", Vector3.new(16, 12, 1.2), CFrame.new(40, 6.5, -45), Color3.fromRGB(18, 24, 40), Enum.Material.SmoothPlastic, world)
+	local lbBoard = makeAnchoredPart(
+		"LiveLeaderboard",
+		Vector3.new(16, 12, 1.2),
+		CFrame.new(40, 6.5, -45),
+		Color3.fromRGB(18, 24, 40),
+		Enum.Material.SmoothPlastic,
+		world
+	)
 	local lbSg = Instance.new("SurfaceGui")
 	lbSg.Face = Enum.NormalId.Front
 	lbSg.Parent = lbBoard
@@ -638,7 +996,10 @@ function WorldBuilderService.Init()
 			for _, plr in ipairs(Players:GetPlayers()) do
 				local prof = DataService.GetProfile(plr)
 				if prof then
-					table.insert(list, { Name = plr.DisplayName, Wins = prof.Wins, Streak = prof.WinStreak, Trophies = prof.Trophies })
+					table.insert(
+						list,
+						{ Name = plr.DisplayName, Wins = prof.Wins, Streak = prof.WinStreak, Trophies = prof.Trophies }
+					)
 				end
 			end
 			table.sort(list, function(a, b)

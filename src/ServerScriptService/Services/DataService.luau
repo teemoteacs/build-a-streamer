@@ -286,7 +286,8 @@ function DataService.ClaimIndexMilestone(player: Player, milestoneCount: number)
 				data.FreeTokens.Reroll += m.FreeRerolls
 			end
 			if m.FreeSteals then
-				data.FreeTokens.Steal = math.min(GameConfig.PITY.MaxHeldFreeStealTokens, data.FreeTokens.Steal + m.FreeSteals)
+				data.FreeTokens.Steal =
+					math.min(GameConfig.PITY.MaxHeldFreeStealTokens, data.FreeTokens.Steal + m.FreeSteals)
 			end
 			if m.CosmeticId then
 				data.OwnedCosmetics[m.CosmeticId] = true
@@ -373,7 +374,11 @@ function DataService.LoadPlayer(player: Player)
 				return store:UpdateAsync("u_" .. tostring(player.UserId), function(existing: any): any
 					-- Migrate legacy unwrapped table if encountered
 					local inner = if type(existing) == "table" and existing.Data then existing.Data else existing
-					if type(existing) == "table" and existing._LockOwner and existing._LockOwner ~= SERVER_SESSION_ID then
+					if
+						type(existing) == "table"
+						and existing._LockOwner
+						and existing._LockOwner ~= SERVER_SESSION_ID
+					then
 						local age = os.time() - (tonumber(existing._LockTime) or 0)
 						if age < SESSION_LOCK_EXPIRY_SECONDS then
 							return nil

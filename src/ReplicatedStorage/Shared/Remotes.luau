@@ -9,17 +9,17 @@ local Remotes = {}
 local FOLDER_NAME = "BuildAStreamerRemotes"
 
 local EVENT_NAMES = {
-	"TableAction",       -- Client -> Server: { Action = "PlayAINow" | "SelectSlot" | "SwapSlots" | "ReadyShowdown" | "LeaveTable" | "StreakChoice" }
-	"UsePowerup",        -- Client -> Server: { Powerup = "SeeBest" | "Reroll" | "Shuffle" | "RevealAll" | "Steal" | "ExtraSpin", TargetUserId?, StatKey? }
-	"DraftStateUpdate",  -- Server -> Client: sanitized match state (NEVER includes unrevealed opponent or secret stats)
+	"TableAction", -- Client -> Server: { Action = "PlayAINow" | "SelectSlot" | "SwapSlots" | "ReadyShowdown" | "LeaveTable" | "StreakChoice" }
+	"UsePowerup", -- Client -> Server: { Powerup = "SeeBest" | "Reroll" | "Shuffle" | "RevealAll" | "Steal" | "ExtraSpin", TargetUserId?, StatKey? }
+	"DraftStateUpdate", -- Server -> Client: sanitized match state (NEVER includes unrevealed opponent or secret stats)
 	"PrivateStatReveal", -- Server -> Single Client: { Type = "SeeBest" | "RevealAll", Payload = ... }
-	"ShowdownSequence",  -- Server -> Seated Clients: full 6-category step breakdown + synergy banners + final winner
-	"ProfileUpdated",    -- Server -> Client: synced Cash, Trophies, Streaks, Tokens, Restrictions, Discovered count
-	"ClaimMilestone",    -- Client -> Server: { MilestoneCount = 10 | 25 | 50 | 75 }
-	"BuyCosmetic",       -- Client -> Server: { CosmeticId = string }
-	"ClipItEffect",      -- Server -> Target Client: triggers 2s "CAUGHT IN 4K / CLIPPED!" camera frame
-	"OpenClientModal",   -- Server -> Client: { Modal = "Shop" | "Odds" | "Index" } from physical 3D stands
-	"ChatReaction",      -- Client -> Server: { Reaction = "W" | "L" | "HYPE" } pops 3D stream chat bubble overhead
+	"ShowdownSequence", -- Server -> Seated Clients: full 6-category step breakdown + synergy banners + final winner
+	"ProfileUpdated", -- Server -> Client: synced Cash, Trophies, Streaks, Tokens, Restrictions, Discovered count
+	"ClaimMilestone", -- Client -> Server: { MilestoneCount = 10 | 25 | 50 | 75 }
+	"BuyCosmetic", -- Client -> Server: { CosmeticId = string }
+	"ClipItEffect", -- Server -> Target Client: triggers 2s "CAUGHT IN 4K / CLIPPED!" camera frame
+	"OpenClientModal", -- Server -> Client: { Modal = "Shop" | "Odds" | "Index" } from physical 3D stands
+	"ChatReaction", -- Client -> Server: { Reaction = "W" | "L" | "HYPE" } pops 3D stream chat bubble overhead
 	"ToastNotification", -- Server -> Client: { Message = string, Color = Color3? }
 }
 

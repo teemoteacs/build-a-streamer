@@ -13,7 +13,7 @@ local StreamerSecretStats = require(ServerStorage.Private.StreamerSecretStats)
 local ShowdownService = {}
 
 export type SeatBoardInput = {
-	SeatId: string,       -- UserId string or "BOT_1"
+	SeatId: string, -- UserId string or "BOT_1"
 	DisplayName: string,
 	IsBot: boolean,
 	Slots: { [GameConfig.StatKey]: string }, -- StatKey -> StreamerId
@@ -71,10 +71,7 @@ local function getTeamStreamerSet(slots: { [GameConfig.StatKey]: string }): { [s
 	return set
 end
 
-function ShowdownService.ResolveMatch(
-	boards: { SeatBoardInput },
-	trendingCategory: GameConfig.StatKey
-): ShowdownResult
+function ShowdownService.ResolveMatch(boards: { SeatBoardInput }, trendingCategory: GameConfig.StatKey): ShowdownResult
 	local is1v1 = (#boards == 2)
 
 	-- Precompute team-wide Platform sets & Collab pairs per seat
@@ -124,7 +121,10 @@ function ShowdownService.ResolveMatch(
 			local pub = StreamerPublicConfig.ROSTER[streamerId]
 			if pub and platformCountsBySeat[board.SeatId][pub.Platform] >= GameConfig.SYNERGY.PlatformSetMinimum then
 				effective += GameConfig.SYNERGY.PlatformSetBonus
-				table.insert(tags, string.upper(pub.Platform) .. " SET +" .. tostring(GameConfig.SYNERGY.PlatformSetBonus))
+				table.insert(
+					tags,
+					string.upper(pub.Platform) .. " SET +" .. tostring(GameConfig.SYNERGY.PlatformSetBonus)
+				)
 			end
 
 			-- 2. Same-Team Collab Bonus (+8 per matched partner)
