@@ -1,0 +1,18 @@
+{
+  "source": "Figma 'Build a Streamer UI' node 9:2 (generated icon sheet, original art), keyed and sliced with tools/blender/slice_icon_sheet.py",
+  "uploaded": "2026-11-28",
+  "icons": {
+    "free": "rbxassetid://82010825536757",
+    "shop": "rbxassetid://102178016588479",
+    "skins": "rbxassetid://112225262424238",
+    "titles": "rbxassetid://78030608920628",
+    "profile": "rbxassetid://76142837150190",
+    "winroad": "rbxassetid://77996514845437",
+    "index": "rbxassetid://137961249970867",
+    "crates": "rbxassetid://105629869882193",
+    "luck": "rbxassetid://77810199457195",
+    "starterpack": "rbxassetid://126877278288366",
+    "premium": "rbxassetid://73142916230518",
+    "quests": "rbxassetid://88242436876365"
+  }
+}
