@@ -343,6 +343,11 @@ local function setLobbyHudVisible(visible: boolean)
 	if lobbyHud then
 		lobbyHud:SetVisible(visible)
 	end
+	-- v2: the W/L/CLIP reaction bar only shows during the battle (ShowdownSequence), never in the lobby or draft.
+	local reactions = screenGui:FindFirstChild("ChatReactionBar")
+	if reactions and reactions:IsA("GuiObject") then
+		reactions.Visible = false
+	end
 end
 setLobbyHudVisible(true)
 
@@ -2418,6 +2423,10 @@ Remotes.GetEvent("ShowdownSequence").OnClientEvent:Connect(function(result)
 	draftBar:Hide()
 	matchBlur.Size = 0
 	setLobbyHudVisible(false)
+	local reactionBar = screenGui:FindFirstChild("ChatReactionBar")
+	if reactionBar and reactionBar:IsA("GuiObject") then
+		reactionBar.Visible = true
+	end
 	if modals.Current then
 		modals:Close()
 	end
@@ -2549,6 +2558,7 @@ chatReactionBar.Position = UDim2.new(1, -14, 1, -14)
 chatReactionBar.Size = UDim2.new(0, 232, 0, 42)
 chatReactionBar.BackgroundTransparency = 1
 chatReactionBar.Parent = screenGui
+chatReactionBar.Visible = false -- v2: shown only during matches (see setLobbyHudVisible)
 
 local chatLayout = Instance.new("UIListLayout")
 chatLayout.FillDirection = Enum.FillDirection.Horizontal

@@ -1,18 +1,21 @@
 --!strict
--- Lobby HUD (Figma: Screens / "Lobby HUD — 1280x720").
--- Left: FREE / SHOP / SKINS / TITLES. Right: STARTER PACK / PROFILE / WIN ROAD / INDEX / CRATES + LUCK chip.
--- Top-right: PREMIUM / QUESTS. Top-center: event timer. Bottom-left: FRIENDS BOOST + cash + "+".
--- Bottom-center: quick PLAY buttons (tables in the world also seat you).
--- Phones (short viewports) get a compact layout that keeps every button >= 44px tall. Display only:
--- every button just calls back into the HUD controller, which talks to the server.
+-- Lobby HUD v2 (reference layout, original art). Everything hugs the screen edges so the centre stays open
+-- for the 3D rooftop:
+--   Left edge:   FREE / SHOP / SKINS / TITLES square icon tiles.
+--   Right edge:  floating STARTER PACK (price chip) · PROFILE / WIN ROAD / INDEX / CRATES tiles · floating LUCK dice.
+--   Top-right:   slim chips  ⏱ daily timer · PREMIUM · QUESTS.     Top-left (after Roblox buttons): ⚙ settings.
+--   Bottom-left: FRIENDS BOOST + big cash readout + "+".            Bottom-centre: QUICK MATCH.
+-- Phones get smaller tiles at 1:1 scale (touch targets >= 44px). Display only: buttons call back into the HUD.
 
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
 local Workspace = game:GetService("Workspace")
 
 local UIFolder = script.Parent
 local Theme = require(UIFolder:WaitForChild("Theme"))
 local UIKit = require(UIFolder:WaitForChild("UIKit"))
+local GameConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameConfig"))
 
 local LobbyHud = {}
 
@@ -28,6 +31,20 @@ export type Hud = {
 	UpdateProfile: (self: Hud, profile: any) -> (),
 	SetLuck: (self: Hud, multiplier: number) -> (),
 	SetBadge: (self: Hud, name: string, count: number) -> (),
+}
+
+local ICON = GameConfig.UI_ICONS
+
+-- Tile gradients (top, bottom), picked to match each icon.
+local TILE_COLORS: { [string]: { Color3 } } = {
+	Free = { Color3.fromRGB(255, 95, 210), Color3.fromRGB(123, 44, 245) },
+	Shop = { Color3.fromRGB(255, 228, 92), Color3.fromRGB(255, 138, 31) },
+	Skins = { Color3.fromRGB(127, 227, 255), Color3.fromRGB(47, 123, 255) },
+	Titles = { Color3.fromRGB(215, 255, 92), Color3.fromRGB(37, 184, 74) },
+	Profile = { Color3.fromRGB(255, 107, 138), Color3.fromRGB(59, 107, 255) },
+	WinRoad = { Color3.fromRGB(255, 228, 92), Color3.fromRGB(232, 155, 12) },
+	Index = { Color3.fromRGB(191, 240, 255), Color3.fromRGB(58, 160, 232) },
+	Crates = { Color3.fromRGB(199, 125, 255), Color3.fromRGB(91, 33, 182) },
 }
 
 local function column(parent: Instance, name: string, align: Enum.HorizontalAlignment, gap: number): Frame
@@ -53,20 +70,10 @@ local function row(parent: Instance, name: string, gap: number): Frame
 	return f
 end
 
-local function badge(parent: GuiObject): (Frame, TextLabel)
-	local b = Instance.new("Frame")
-	b.Name = "NotifBadge"
-	b.AnchorPoint = Vector2.new(0.5, 0.5)
-	b.Position = UDim2.new(1, -6, 0, 6)
-	b.Size = UDim2.fromOffset(24, 24)
-	b.BackgroundColor3 = Theme.Color.Badge
-	b.ZIndex = 20
-	b.Visible = false
-	b.Parent = parent
-	UIKit.Corner(b, 12)
-	UIKit.Outline(b, 3)
-	local t = UIKit.Text(b, { Text = "0", Size = Theme.TextSize.LabelS, ZIndex = 21 })
-	return b, t
+local function formatCash(n: number): string
+	local s = tostring(math.floor(n))
+	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	return "$" .. out:gsub("^,", "")
 end
 
 function LobbyHud.new(playerGui: PlayerGui, callbacks: Callbacks): Hud
@@ -78,7 +85,7 @@ function LobbyHud.new(playerGui: PlayerGui, callbacks: Callbacks): Hud
 	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 	gui.Parent = playerGui
 
-	-- Roblox's player list sits on top of the right column; leaderboards live on the in-world towers instead.
+	-- Roblox's player list covers the right column; leaderboards live on the in-world towers instead.
 	pcall(function()
 		StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
 	end)
@@ -94,12 +101,11 @@ function LobbyHud.new(playerGui: PlayerGui, callbacks: Callbacks): Hud
 	end
 	local vp = if cam then cam.ViewportSize else Vector2.new(1280, 720)
 	local compact = vp.Y < 520
-	local btnH = if compact then 44 else 56
-	local btnText = if compact then 17 else 24
-	local gap = if compact then 6 else 12
-	local edge = if compact then 8 else 20
-	-- IgnoreGuiInset stays false, so y = 0 already sits below Roblox's top bar.
-	local topY = if compact then 6 else 8
+
+	local tileSize = if compact then 58 else 88
+	local floatSize = if compact then 54 else 80
+	local gap = if compact then 8 else 12
+	local edge = if compact then 10 else 22
 
 	local function updateScale()
 		local c = Workspace.CurrentCamera
@@ -107,177 +113,216 @@ function LobbyHud.new(playerGui: PlayerGui, callbacks: Callbacks): Hud
 			return
 		end
 		local v = c.ViewportSize
-		-- Compact layout is authored at 1:1 so touch targets stay >= 44px. Desktop scales with the screen.
-		scale.Scale = if compact then 1 else math.clamp(math.min(v.X / 1280, v.Y / 720), 0.8, 1.3)
+		-- Phones are authored at 1:1 so touch targets stay >= 44px; desktop scales with the screen height.
+		scale.Scale = if compact then 1 else math.clamp(v.Y / 800, 0.75, 1.35)
 	end
 	if cam then
 		cam:GetPropertyChangedSignal("ViewportSize"):Connect(updateScale)
 	end
 	updateScale()
 
-	local badges: { [string]: { Frame: Frame, Label: TextLabel } } = {}
+	local tiles: { [string]: UIKit.Tile } = {}
+	local chips: { [string]: UIKit.SlimChip } = {}
 
-	local function mk(
-		parent: Instance,
-		color: Theme.ButtonColor,
-		label: string,
-		icon: string,
-		order: number,
-		open: string?,
-		count: string?
-	)
-		local b = UIKit.Button({
-			Color = color,
+	local function mkTile(parent: Instance, key: string, label: string, order: number)
+		local colors = TILE_COLORS[key]
+		tiles[key] = UIKit.Tile({
 			Label = label,
-			Icon = icon,
-			Count = count,
-			Height = btnH,
-			TextSize = btnText,
+			Image = (ICON :: any)[key],
+			Top = colors[1],
+			Bottom = colors[2],
+			Size = tileSize,
 			LayoutOrder = order,
 			Parent = parent,
 			OnActivated = function()
-				callbacks.OnOpen(open or label)
+				callbacks.OnOpen(key)
 			end,
 		})
-		local bf, bl = badge(b.Root)
-		badges[open or label] = { Frame = bf, Label = bl }
-		return b
 	end
 
-	-- Left column
-	local left = column(gui, "LeftColumn", Enum.HorizontalAlignment.Left, gap)
-	-- On phones Roblox's floating menu buttons sit top-left, so the column starts lower.
-	left.Position = UDim2.fromOffset(edge, topY + (if compact then 52 else 48))
-	mk(left, "Green", "FREE", "🎁", 1, "Free")
-	mk(left, "Gold", "SHOP", "🛒", 2, "Shop")
-	mk(left, "Purple", "SKINS", "🪑", 3, "Skins")
-	mk(left, "Blue", "TITLES", "🏷", 4, "Titles")
+	-- Left edge tiles, vertically centred.
+	local left = column(gui, "LeftTiles", Enum.HorizontalAlignment.Left, gap)
+	left.AnchorPoint = Vector2.new(0, 0.5)
+	left.Position = UDim2.new(0, edge, 0.5, if compact then -8 else -20)
+	mkTile(left, "Free", "FREE", 1)
+	mkTile(left, "Shop", "SHOP", 2)
+	mkTile(left, "Skins", "SKINS", 3)
+	mkTile(left, "Titles", "TITLES", 4)
 
-	-- Right column
-	local right = column(gui, "RightColumn", Enum.HorizontalAlignment.Right, gap)
-	right.AnchorPoint = Vector2.new(1, 0)
-	right.Position = UDim2.new(1, -edge, 0, topY + (if compact then 40 else 64))
-	mk(right, "Red", "STARTER PACK", "🎉", 1, "StarterPack", "SALE")
-	mk(right, "Blue", "PROFILE", "👤", 2, "Profile")
-	mk(right, "Gold", "WIN ROAD", "🏁", 3, "WinRoad")
-	mk(right, "Purple", "INDEX", "📖", 4, "Index")
-	mk(right, "Green", "CRATES", "📦", 5, "Crates")
-	local luckBtn = UIKit.Button({
-		Color = "Purple",
-		Label = "1X LUCK",
-		Icon = "🎲",
-		Height = btnH,
-		TextSize = btnText,
-		LayoutOrder = 6,
+	-- Right edge: starter pack float, 4 tiles, luck float.
+	local right = column(gui, "RightTiles", Enum.HorizontalAlignment.Center, gap)
+	right.AnchorPoint = Vector2.new(1, 0.5)
+	right.Position = UDim2.new(1, -edge + (if compact then 0 else 6), 0.5, if compact then -14 else -6)
+	local starter = UIKit.FloatIcon({
+		Label = "STARTER PACK",
+		Image = ICON.StarterPack,
+		Size = floatSize,
+		Price = "R$ 99",
+		LayoutOrder = 0,
 		Parent = right,
+		OnActivated = function()
+			callbacks.OnOpen("StarterPack")
+		end,
+	})
+	if compact then
+		-- On phones the full column won't fit vertically; the starter pack floats beside the top-right chips.
+		starter.Root.Parent = gui
+		starter.Root.AnchorPoint = Vector2.new(1, 0)
+		starter.Root.Position = UDim2.new(1, -edge - tileSize - 12, 0, 64)
+	end
+	mkTile(right, "Profile", "PROFILE", 1)
+	mkTile(right, "WinRoad", "WIN ROAD", 2)
+	mkTile(right, "Index", "INDEX", 3)
+	mkTile(right, "Crates", "CRATES", 4)
+	-- Luck dice gets its own bottom-right corner so the right column never runs off short screens.
+	local luck = UIKit.FloatIcon({
+		Label = "1X LUCK",
+		Image = ICON.Luck,
+		Size = if compact then floatSize else 72,
+		Parent = gui,
 		OnActivated = function()
 			callbacks.OnOpen("Luck")
 		end,
 	})
 
-	-- Top-right row
-	local topRight = row(gui, "TopRight", gap)
-	topRight.AnchorPoint = Vector2.new(1, 0)
-	topRight.Position = UDim2.new(1, -edge, 0, topY)
+	luck.Root.AnchorPoint = Vector2.new(1, 1)
+	luck.Root.Position = UDim2.new(1, -edge + 8, 1, -edge + 4)
 	if compact then
-		-- On phones the top-right row would collide with the right column: QUESTS moves to the left column
-		-- (which has room) and PREMIUM is reachable from the Starter Pack screen.
-		topRight.Visible = false
-		mk(left, "Gold", "QUESTS", "📜", 5, "Quests")
-	else
-		mk(topRight, "Gold", "PREMIUM", "⭐", 1, "Premium")
-		mk(topRight, "Purple", "QUESTS", "📜", 2, "Quests")
+		-- Phones: Roblox's jump button owns the bottom-right corner, so the dice sits after the cash readout.
+		luck.Root.AnchorPoint = Vector2.new(0, 1)
+		luck.Root.Position = UDim2.new(0, edge + 196, 1, -edge + 4)
 	end
 
-	-- Top-center event timer
-	local timer = UIKit.Chip({ Icon = "⏱", Label = "DAILY 00:00:00", Color = Theme.Button.Blue.Base, Parent = gui })
-	timer.Root.AnchorPoint = Vector2.new(0.5, 0)
-	timer.Root.Position = UDim2.new(0.5, 0, 0, if compact then 4 else 10)
+	-- Top-right slim chips.
+	local topRight = row(gui, "TopRightChips", 10)
+	topRight.AnchorPoint = Vector2.new(1, 0)
+	topRight.Position = UDim2.new(1, -edge, 0, if compact then 6 else 12)
+	local chipH = if compact then 30 else 34
+	chips.Timer = UIKit.SlimChip({
+		Label = "⏱ 00:00:00",
+		Top = Color3.fromRGB(140, 245, 90),
+		Bottom = Color3.fromRGB(47, 179, 58),
+		Width = if compact then 104 else 132,
+		Height = chipH,
+		LayoutOrder = 1,
+		Parent = topRight,
+		OnActivated = function()
+			callbacks.OnOpen("Free")
+		end,
+	})
+	chips.Premium = UIKit.SlimChip({
+		Label = "PREMIUM",
+		Top = Color3.fromRGB(192, 132, 252),
+		Bottom = Color3.fromRGB(124, 58, 237),
+		Width = if compact then 92 else 116,
+		Height = chipH,
+		LayoutOrder = 2,
+		Parent = topRight,
+		OnActivated = function()
+			callbacks.OnOpen("Premium")
+		end,
+	})
+	chips.Quests = UIKit.SlimChip({
+		Label = "QUESTS",
+		Top = Color3.fromRGB(255, 228, 92),
+		Bottom = Color3.fromRGB(245, 158, 11),
+		Width = if compact then 86 else 108,
+		Height = chipH,
+		LayoutOrder = 3,
+		Parent = topRight,
+		OnActivated = function()
+			callbacks.OnOpen("Quests")
+		end,
+	})
+	if compact then
+		chips.Timer.Root.Visible = false
+	end
 
-	-- Bottom-left: friends boost + cash
-	local bottomLeft = column(gui, "BottomLeft", Enum.HorizontalAlignment.Left, 6)
+	-- Settings gear, just right of Roblox's own top-left buttons (like the reference).
+	local gear = UIKit.Button({
+		Color = "Blue",
+		Label = "⚙️",
+		Width = 46,
+		Height = 44,
+		TextSize = 24,
+		Parent = gui,
+		OnActivated = function()
+			callbacks.OnOpen("Settings")
+		end,
+	})
+	gear.Root.Position = UDim2.fromOffset(if compact then 172 else 200, if compact then 4 else 6)
+
+	-- Bottom-left currency.
+	local bottomLeft = column(gui, "Currency", Enum.HorizontalAlignment.Left, 2)
 	bottomLeft.AnchorPoint = Vector2.new(0, 1)
 	bottomLeft.Position = UDim2.new(0, edge, 1, -edge)
 	local boost = UIKit.Text(bottomLeft, {
 		Text = "FRIENDS BOOST: +0%",
-		Font = Theme.Font.Label,
-		Size = Theme.TextSize.LabelS,
-		Color = Theme.Color.TextGold,
-		Outline = 2,
+		Font = Theme.Font.Display,
+		Size = 26,
+		Color = Color3.fromRGB(255, 212, 59),
+		Outline = 3.5,
 		XAlign = Enum.TextXAlignment.Left,
 		Name = "FriendsBoost",
 	})
 	boost.AutomaticSize = Enum.AutomaticSize.X
-	boost.Size = UDim2.fromOffset(0, 20)
+	boost.Size = UDim2.fromOffset(0, 32)
 	boost.LayoutOrder = 1
-	boost.Visible = not compact -- phones: keep the bottom-left clear of the left column
-	local cashRow = row(bottomLeft, "CashRow", 6)
+	boost.Visible = not compact
+	local cashRow = row(bottomLeft, "CashRow", 10)
 	cashRow.LayoutOrder = 2
-	local cash =
-		UIKit.Chip({ Icon = "$", Label = "0", Color = Theme.Button.Green.Base, Parent = cashRow, LayoutOrder = 1 })
+	local cashIcon = Instance.new("ImageLabel")
+	cashIcon.Name = "CashIcon"
+	cashIcon.BackgroundTransparency = 1
+	cashIcon.Image = ICON.StarterPack
+	cashIcon.ScaleType = Enum.ScaleType.Fit
+	cashIcon.Size = UDim2.fromOffset(if compact then 34 else 48, if compact then 34 else 48)
+	cashIcon.LayoutOrder = 1
+	cashIcon.Parent = cashRow
+	local cash = UIKit.Text(cashRow, {
+		Text = "$0",
+		Font = Theme.Font.Display,
+		Size = if compact then 30 else 44,
+		Color = Color3.fromRGB(91, 255, 107),
+		Outline = 4,
+		XAlign = Enum.TextXAlignment.Left,
+		Name = "Cash",
+	})
+	cash.AutomaticSize = Enum.AutomaticSize.X
+	cash.Size = UDim2.fromOffset(0, if compact then 40 else 54)
+	cash.LayoutOrder = 2
 	UIKit.Button({
 		Color = "Green",
 		Label = "+",
-		Width = 48,
+		Width = 46,
 		Height = 44,
-		TextSize = 26,
-		LayoutOrder = 2,
+		TextSize = 30,
+		LayoutOrder = 3,
 		Parent = cashRow,
 		OnActivated = function()
 			callbacks.OnOpen("Shop")
 		end,
 	})
-	local trophies =
-		UIKit.Chip({ Icon = "🏆", Label = "0", Color = Theme.Button.Gold.Base, Parent = cashRow, LayoutOrder = 3 })
-	UIKit.Button({
-		Color = "Blue",
-		Label = "⚙",
-		Width = 48,
-		Height = 44,
-		TextSize = 22,
-		LayoutOrder = 4,
-		Parent = cashRow,
-		OnActivated = function()
-			callbacks.OnOpen("Settings")
-		end,
-	})
 
-	-- Bottom-center quick play
-	local play = row(gui, "QuickPlay", gap)
-	play.AnchorPoint = Vector2.new(0.5, 1)
-	play.Position = UDim2.new(0.5, 0, 1, -edge)
-	UIKit.Button({
+	-- Bottom-centre quick match (the in-world tables also seat you).
+	local quick = UIKit.Button({
 		Color = "Green",
-		Label = "PLAY 1v1",
-		Icon = "⚔",
-		Height = btnH + 4,
-		TextSize = btnText + 2,
-		LayoutOrder = 1,
-		Parent = play,
+		Label = "QUICK MATCH",
+		Icon = "⚔️",
+		Height = if compact then 46 else 56,
+		TextSize = if compact then 20 else 26,
+		Parent = gui,
 		OnActivated = callbacks.OnPlay1v1,
 	})
-	UIKit.Button({
-		Color = "Blue",
-		Label = "4P FFA",
-		Icon = "👑",
-		Height = btnH + 4,
-		TextSize = btnText + 2,
-		LayoutOrder = 2,
-		Parent = play,
-		OnActivated = callbacks.OnPlay4P,
-	})
-	if compact then
-		-- Keep the centre clear of the cash row on narrow phones.
-		play.Position = UDim2.new(0.5, 40, 1, -edge)
-	end
+	quick.Root.AnchorPoint = Vector2.new(0.5, 1)
+	quick.Root.Position = UDim2.new(0.5, if compact then 70 else 0, 1, -edge)
 
 	-- Daily countdown to next UTC midnight (display only).
 	task.spawn(function()
 		while gui.Parent do
-			local now = os.time()
-			local secs = 86400 - (now % 86400)
-			timer:SetLabel(
-				string.format("DAILY %02d:%02d:%02d", math.floor(secs / 3600), math.floor(secs / 60) % 60, secs % 60)
+			local secs = 86400 - (os.time() % 86400)
+			chips.Timer:SetLabel(
+				string.format("⏱ %02d:%02d:%02d", math.floor(secs / 3600), math.floor(secs / 60) % 60, secs % 60)
 			)
 			task.wait(1)
 		end
@@ -311,17 +356,20 @@ function LobbyHud.new(playerGui: PlayerGui, callbacks: Callbacks): Hud
 		gui.Enabled = visible
 	end
 	function hud.UpdateProfile(_self: Hud, profile: any)
-		cash:SetLabel(tostring(profile.Cash or 0))
-		trophies:SetLabel(tostring(profile.Trophies or 0))
+		cash.Text = formatCash(profile.Cash or 0)
 	end
 	function hud.SetLuck(_self: Hud, multiplier: number)
-		luckBtn:SetLabel(string.format("%sX LUCK", (string.format("%.2f", multiplier):gsub("%.?0+$", ""))))
+		luck:SetLabel(string.format("%sX LUCK", (string.format("%.2f", multiplier):gsub("%.?0+$", ""))))
 	end
 	function hud.SetBadge(_self: Hud, name: string, count: number)
-		local b = badges[name]
-		if b then
-			b.Frame.Visible = count > 0
-			b.Label.Text = tostring(count)
+		local t = tiles[name]
+		if t then
+			t:SetBadge(count)
+			return
+		end
+		local c = chips[name]
+		if c then
+			c:SetBadge(count)
 		end
 	end
 	return hud

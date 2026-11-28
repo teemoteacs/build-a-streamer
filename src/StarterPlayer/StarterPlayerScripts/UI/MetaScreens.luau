@@ -186,9 +186,26 @@ function MetaScreens.new(deps: Deps): Screens
 			Outline = 3,
 			ZIndex = 29,
 		})
-		rw.Size = UDim2.new(1, -8, 0, 60)
-		rw.Position = UDim2.fromOffset(4, 60)
+		rw.Size = UDim2.new(1, -8, 0, 30)
+		rw.Position = UDim2.fromOffset(4, 104)
 		rw.TextWrapped = true
+		-- Reward art (original icons): cash bundle, dice for rerolls, chair for cosmetics.
+		local art = Instance.new("ImageLabel")
+		art.Name = "RewardArt"
+		art.BackgroundTransparency = 1
+		art.ScaleType = Enum.ScaleType.Fit
+		art.Image = if reward.CosmeticId
+			then GameConfig.UI_ICONS.Skins
+			elseif reward.FreeRerolls then GameConfig.UI_ICONS.Luck
+			else GameConfig.UI_ICONS.StarterPack
+		art.AnchorPoint = Vector2.new(0.5, 0)
+		art.Size = UDim2.fromOffset(62, 62)
+		art.Position = UDim2.new(0.5, 0, 0, 42)
+		art.ZIndex = 29
+		art.Parent = tile
+		if reward.Cash or reward.FreeRerolls or reward.CosmeticId then
+			rw.Text = (rw.Text:gsub("^[^%w%$]+%s*", ""))
+		end
 		local st = UIKit.Text(tile, {
 			Text = if i == 1 then "TODAY" else "LOCKED",
 			Size = Theme.TextSize.LabelS,
