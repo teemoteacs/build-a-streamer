@@ -59,6 +59,71 @@ export type PlayerLuckContext = {
 	FirstMatchPityActive: boolean,
 }
 
+-- Luck multiplier shown in the HUD as "LUCK: 2x". Only scales Mythic + Secret (see GameConfig.LUCK).
+function OddsCalculator.GetLuckMultiplier(ctx: PlayerLuckContext): number
+	local cfg = GameConfig.LUCK
+	local mult = cfg.BaseMultiplier
+	if ctx.Has2xLuckPass then
+		mult += cfg.PassBonus
+	end
+	if ctx.HasCollectorBonus then
+		mult += cfg.CollectorBonus
+	end
+	return math.clamp(mult, 1, cfg.MaxMultiplier)
+end
+
+-- Base table with Mythic and Secret scaled by `luck`; the added weight is removed from Common.
+local function applyMythicSecretLuck(base: RarityDistribution, luck: number): RarityDistribution
+	local mythic = base.Mythic * luck
+	local secret = base.Secret * luck
+	local added = (mythic - base.Mythic) + (secret - base.Secret)
+	local dist = table.clone(base)
+	dist.Mythic = mythic
+	dist.Secret = secret
+	dist.Common = math.max(0, base.Common - added)
+	return dist
+end
+
+-- Largest-remainder rounding to 0.1% so displayed (and rolled) odds always total exactly 100.0.
+local function normalizeToTenths(raw: { [string]: number }): RarityDistribution
+	local total = 0
+	for _, rarity in ipairs(GameConfig.RARITY_ORDER) do
+		total += raw[rarity] or 0
+	end
+	local tenths: { [string]: number } = {}
+	local remainders = {}
+	local assigned = 0
+	for idx, rarity in ipairs(GameConfig.RARITY_ORDER) do
+		local exact = ((raw[rarity] or 0) / total) * 1000
+		local floored = math.floor(exact)
+		tenths[rarity] = floored
+		assigned += floored
+		table.insert(remainders, { Rarity = rarity, Rem = exact - floored, Order = idx })
+	end
+	table.sort(remainders, function(a, b)
+		if a.Rem == b.Rem then
+			return a.Order < b.Order
+		end
+		return a.Rem > b.Rem
+	end)
+	local i = 1
+	while assigned < 1000 do
+		local r = remainders[i].Rarity
+		tenths[r] += 1
+		assigned += 1
+		i = (i % #remainders) + 1
+	end
+	return {
+		Common = tenths.Common / 10,
+		Rare = tenths.Rare / 10,
+		Epic = tenths.Epic / 10,
+		Legendary = tenths.Legendary / 10,
+		Mythic = tenths.Mythic / 10,
+		Secret = tenths.Secret / 10,
+	}
+end
+OddsCalculator.NormalizeToTenths = normalizeToTenths
+
 function OddsCalculator.ResolveTierKey(ctx: PlayerLuckContext): (LuckTierKey, number)
 	local key: LuckTierKey = "Base_1x"
 	local mult = 1.0
@@ -91,22 +156,28 @@ function OddsCalculator.GetExactPercentages(
 		}
 	end
 
-	local tierKey = OddsCalculator.ResolveTierKey(ctx)
-	local base = WEIGHT_TABLES[tierKey]
+	local base: RarityDistribution
+	if GameConfig.LUCK.Model == "TierTables" then
+		local tierKey = OddsCalculator.ResolveTierKey(ctx)
+		base = WEIGHT_TABLES[tierKey]
+	else
+		base = normalizeToTenths(
+			applyMythicSecretLuck(WEIGHT_TABLES.Base_1x, OddsCalculator.GetLuckMultiplier(ctx)) :: any
+		)
+	end
 
 	if not isComebackPityRound then
 		return table.clone(base)
 	end
 
-	local epicPlusSum = base.Epic + base.Legendary + base.Mythic + base.Secret
-	return {
+	return normalizeToTenths({
 		Common = 0,
 		Rare = 0,
-		Epic = math.round((base.Epic / epicPlusSum) * 1000) / 10,
-		Legendary = math.round((base.Legendary / epicPlusSum) * 1000) / 10,
-		Mythic = math.round((base.Mythic / epicPlusSum) * 1000) / 10,
-		Secret = math.round((base.Secret / epicPlusSum) * 1000) / 10,
-	}
+		Epic = base.Epic,
+		Legendary = base.Legendary,
+		Mythic = base.Mythic,
+		Secret = base.Secret,
+	})
 end
 
 function OddsCalculator.RollRarity(
