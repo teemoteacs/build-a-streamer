@@ -7,6 +7,7 @@
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
@@ -36,8 +37,18 @@ function MonetizationService.PromptPowerupPurchase(player: Player, productKey: s
 	end
 
 	if prod.Id == 0 then
-		warn("[Monetization] DevProduct ID is 0 (Studio test mode) - granting", productKey, "to", player.Name)
-		MonetizationService.GrantProductEffectOrCredit(player, productKey)
+		-- Placeholder ID. Free test grant ONLY inside Studio; a live server must never hand out paid items.
+		if RunService:IsStudio() then
+			print("[Monetization] Studio test grant (placeholder ID 0):", productKey, "->", player.Name)
+			MonetizationService.GrantProductEffectOrCredit(player, productKey)
+		else
+			warn(
+				"[Monetization] DevProduct",
+				productKey,
+				"has placeholder ID 0; purchase disabled until set in GameConfig"
+			)
+			Remotes.GetEvent("ToastNotification"):FireClient(player, { Message = "This item is not available yet." })
+		end
 		return
 	end
 

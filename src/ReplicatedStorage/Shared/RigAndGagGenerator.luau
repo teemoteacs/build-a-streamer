@@ -90,7 +90,8 @@ local function buildOfflineFallbackRig(info: StreamerPublicConfig.StreamerPublic
 	local hum = Instance.new("Humanoid")
 	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	hum.Parent = model
-	Instance.new("Animator", hum)
+	local animator = Instance.new("Animator")
+	animator.Parent = hum
 	model.PrimaryPart = hrp
 	return model
 end
@@ -126,8 +127,12 @@ local function decorateStreamerModel(model: Model, info: StreamerPublicConfig.St
 	if (info.Id == "STR_015" or info.Id == "STR_075") and hum then
 		local w = hum:FindFirstChild("BodyWidthScale") :: NumberValue?
 		local d = hum:FindFirstChild("BodyDepthScale") :: NumberValue?
-		if w then w.Value = 1.45 end
-		if d then d.Value = 1.35 end
+		if w then
+			w.Value = 1.45
+		end
+		if d then
+			d.Value = 1.35
+		end
 	end
 
 	-- Rarity Highlight + Orbiting Magic Aura for Epic+ (from animation-vfx.md!)
@@ -178,7 +183,13 @@ local function decorateStreamerModel(model: Model, info: StreamerPublicConfig.St
 end
 
 function RigAndGagGenerator.BuildRigModel(info: StreamerPublicConfig.StreamerPublicInfo): Model
-	if RunService:IsServer() and info.RobloxUserId and info.RobloxUserId > 0 then
+	-- Likeness guardrail: never clone a real creator's Roblox avatar unless explicitly re-enabled (it must stay off).
+	if
+		GameConfig.LIKENESS.UseRealAccountAvatars
+		and RunService:IsServer()
+		and info.RobloxUserId
+		and info.RobloxUserId > 0
+	then
 		local ok, dressedModel = pcall(function()
 			return Players:CreateHumanoidModelFromUserId(info.RobloxUserId)
 		end)
@@ -292,18 +303,28 @@ function RigAndGagGenerator.PlayCameoGag(rig: Model, category: GameConfig.StatKe
 	local lArmPart = rig:FindFirstChild("LeftUpperArm") :: BasePart?
 	local lowerTorso = rig:FindFirstChild("LowerTorso") :: BasePart?
 
-	local rShoulder = (if rArmPart then rArmPart:FindFirstChild("RightShoulder") else body:FindFirstChild("Right Shoulder")) :: Motor6D?
-	local lShoulder = (if lArmPart then lArmPart:FindFirstChild("LeftShoulder") else body:FindFirstChild("Left Shoulder")) :: Motor6D?
-	local rootMotor = (if lowerTorso then lowerTorso:FindFirstChild("Root") else hrp:FindFirstChild("RootJoint")) :: Motor6D?
+	local rShoulder = (
+		if rArmPart then rArmPart:FindFirstChild("RightShoulder") else body:FindFirstChild("Right Shoulder")
+	) :: Motor6D?
+	local lShoulder = (
+		if lArmPart then lArmPart:FindFirstChild("LeftShoulder") else body:FindFirstChild("Left Shoulder")
+	) :: Motor6D?
+	local rootMotor = (
+		if lowerTorso then lowerTorso:FindFirstChild("Root") else hrp:FindFirstChild("RootJoint")
+	) :: Motor6D?
 
 	local fastBack = TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 
 	if isWinner then
 		if rShoulder then
-			TweenService:Create(rShoulder, fastBack, { C0 = rShoulder.C0 * CFrame.Angles(math.rad(135), 0, math.rad(18)) }):Play()
+			TweenService
+				:Create(rShoulder, fastBack, { C0 = rShoulder.C0 * CFrame.Angles(math.rad(135), 0, math.rad(18)) })
+				:Play()
 		end
 		if lShoulder then
-			TweenService:Create(lShoulder, fastBack, { C0 = lShoulder.C0 * CFrame.Angles(math.rad(135), 0, math.rad(-18)) }):Play()
+			TweenService
+				:Create(lShoulder, fastBack, { C0 = lShoulder.C0 * CFrame.Angles(math.rad(135), 0, math.rad(-18)) })
+				:Play()
 		end
 		if rootMotor then
 			TweenService:Create(rootMotor, TweenInfo.new(0.32, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out), {
@@ -330,8 +351,10 @@ function RigAndGagGenerator.PlayCameoGag(rig: Model, category: GameConfig.StatKe
 			targetPart.CFrame = hrp.CFrame * CFrame.new(9.6, 0, 0)
 			targetPart.Parent = Workspace
 
-			local att0 = Instance.new("Attachment", skyPart)
-			local att1 = Instance.new("Attachment", targetPart)
+			local att0 = Instance.new("Attachment")
+			att0.Parent = skyPart
+			local att1 = Instance.new("Attachment")
+			att1.Parent = targetPart
 			local beam = Instance.new("Beam")
 			beam.Attachment0 = att0
 			beam.Attachment1 = att1
