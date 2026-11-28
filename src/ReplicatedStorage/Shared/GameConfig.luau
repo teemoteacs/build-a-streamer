@@ -1,69 +1,73 @@
 --!strict
--- Shared constants, economy tuning, compliance settings, and product IDs for BUILD A STREAMER (v2.0)
+-- INFLUENCER BATTLE: shared constants, economy, progression tables and feature flags.
+-- Every tunable number lives here. Server and client both read it; the server alone acts on it.
 
 local GameConfig = {}
+
+GameConfig.GAME_TITLE = "INFLUENCER BATTLE"
+GameConfig.GAME_TAGLINE = "Build the ultimate internet celebrity"
+GameConfig.DATA_VERSION = 3
 
 export type StatKey = string
 export type PlatformKey = string
 export type RarityKey = string
 
-local STAT_ORDER: { StatKey } = {
-	"Popularity",
-	"Wealth",
-	"Comedy",
-	"Influence",
-	"Drama",
-	"Grind",
-}
+local STAT_ORDER: { StatKey } = { "Popularity", "Wealth", "Comedy", "Influence", "Drama", "Grind" }
 GameConfig.STAT_ORDER = STAT_ORDER
 
+-- Display + flavour for each stat (StatDefinitions). Glyphs render in Fredoka One without emoji fonts.
 GameConfig.STAT_META = {
 	Popularity = {
 		Icon = "👑",
+		Glyph = "★",
 		Color = Color3.fromRGB(255, 196, 45),
+		Blurb = "Fame and audience size",
 		WinAnimKey = "Popularity_Win",
 		LoseAnimKey = "Popularity_Lose",
 	},
 	Wealth = {
 		Icon = "💵",
+		Glyph = "$",
 		Color = Color3.fromRGB(68, 214, 98),
+		Blurb = "Money, sponsors, business",
 		WinAnimKey = "Wealth_Win",
 		LoseAnimKey = "Wealth_Lose",
 	},
 	Comedy = {
-		Icon = "🎤",
+		Icon = "😂",
+		Glyph = "HA",
 		Color = Color3.fromRGB(255, 132, 56),
+		Blurb = "Memes and humor",
 		WinAnimKey = "Comedy_Win",
 		LoseAnimKey = "Comedy_Lose",
 	},
 	Influence = {
-		Icon = "💬",
+		Icon = "📣",
+		Glyph = "@",
 		Color = Color3.fromRGB(82, 178, 255),
+		Blurb = "Starts trends, sways opinion",
 		WinAnimKey = "Influence_Win",
 		LoseAnimKey = "Influence_Lose",
 	},
 	Drama = {
-		Icon = "🚨",
+		Icon = "⚡",
+		Glyph = "!",
 		Color = Color3.fromRGB(255, 62, 85),
+		Blurb = "Playful internet chaos",
 		WinAnimKey = "Drama_Win",
 		LoseAnimKey = "Drama_Lose",
 	},
 	Grind = {
-		Icon = "🎧",
+		Icon = "⏰",
+		Glyph = "24",
 		Color = Color3.fromRGB(178, 102, 255),
+		Blurb = "Consistency and work ethic",
 		WinAnimKey = "Grind_Win",
 		LoseAnimKey = "Grind_Lose",
 	},
 }
 
-local RARITY_ORDER: { RarityKey } = {
-	"Common",
-	"Rare",
-	"Epic",
-	"Legendary",
-	"Mythic",
-	"Secret",
-}
+local RARITY_ORDER: { RarityKey } = { "Common", "Rare", "Epic", "Legendary", "Mythic", "Secret" }
 GameConfig.RARITY_ORDER = RARITY_ORDER
 
 GameConfig.RARITY_COLORS = {
@@ -75,44 +79,50 @@ GameConfig.RARITY_COLORS = {
 	Secret = Color3.fromRGB(255, 255, 120),
 }
 
--- Timing constants (~70s total match budget)
+-- Per-roll stat variance (server RNG). Base ± Variance, clamped to Min..Max.
+GameConfig.ROLL = { Variance = 6, Min = 1, Max = 100 }
+
+-- Timing (seconds).
 GameConfig.TIMING = {
-	BotBackfill1v1Seconds = 3,
-	BotBackfill4PSeconds = 8,
+	BotBackfill1v1Seconds = 6,
+	BotBackfill4PSeconds = 10,
 	TrendingRevealSeconds = 2,
 	RoundDraftSeconds = 15,
 	LastChanceWindowSeconds = 6,
 	ExtraSpinPickSeconds = 8,
-	ClashCategorySeconds = 1.5, -- 6 * 1.5s = 9s total Showdown
+	ClashCategorySeconds = 1.5,
 	StreakDecisionSeconds = 8,
+	ResultsSeconds = 4,
 }
 
--- Synergy & Scoring constants (v2.0)
 GameConfig.SYNERGY = {
 	PlatformSetMinimum = 3,
 	PlatformSetBonus = 5,
 	CollabBonus = 8,
-	BeefDrainAmount = 5, -- Higher Drama card drains +5 from rival in head-to-head Beef clash
+	BeefDrainAmount = 5,
 	TrendingPointMultiplier = 2,
 	FFA_RankPoints = { 3, 2, 1, 0 },
 }
 
--- Pity & F2P Loop constants
+-- Free comeback help (never paid).
 GameConfig.PITY = {
 	FirstMatchGuaranteedMythicRound = 4,
 	ConsecutiveLossesForComeback = 2,
-	ComebackGuaranteedRound = 3, -- Guarantees Epic+ on Round 3 when LossStreak >= 2
-	FreeStealEveryNStreak = 3, -- +1 Free Steal at streak 3, 6, 9... (capped at 1 free held)
-	MaxHeldFreeStealTokens = 1,
+	ComebackGuaranteedRound = 3,
+	FreeStealEveryNStreak = 3,
+	MaxHeldFreeStealTokens = 2,
 }
 
--- Payouts & Progression
+-- Match payouts.
 GameConfig.REWARDS = {
 	Match1v1WinCash = 150,
 	Match1v1LossCash = 40,
 	Match1v1WinTrophies = 15,
-	Match4P_CashByPlace = { 300, 150, 40, 40 },
+	Match1v1LossTrophies = 0,
+	Match4P_CashByPlace = { 300, 150, 60, 40 },
 	Match4P_TrophiesByPlace = { 25, 10, 0, 0 },
+	WinXP = 60,
+	LossXP = 25,
 	ProRooftopMinWins = 10,
 	ProRooftopMinTrophies = 250,
 }
@@ -123,6 +133,14 @@ GameConfig.TROPHY_RANKS = {
 	{ Name = "Partner", MinTrophies = 250, CashMultiplier = 1.25 },
 	{ Name = "Mainstage Icon", MinTrophies = 600, CashMultiplier = 1.35 },
 	{ Name = "Hall of Clout", MinTrophies = 1500, CashMultiplier = 1.50 },
+}
+
+-- Player level from XP: level N needs XP_PER_LEVEL_BASE + (N-1) * XP_PER_LEVEL_STEP to reach N+1.
+GameConfig.LEVELS = {
+	BaseXP = 100,
+	StepXP = 40,
+	MaxLevel = 99,
+	CashPerLevelUp = 100,
 }
 
 export type IndexMilestone = {
@@ -138,13 +156,13 @@ export type IndexMilestone = {
 }
 
 local INDEX_MILESTONES: { IndexMilestone } = {
-	{ Count = 10, RewardType = "CashAndReroll", Cash = 1000, FreeRerolls = 1, Label = "+1,000 Cash & +1 Free Reroll" },
+	{ Count = 10, RewardType = "CashAndReroll", Cash = 1000, FreeRerolls = 1, Label = "+$1,000 & +1 Reroll" },
 	{
 		Count = 25,
 		RewardType = "CosmeticAndSteal",
 		CosmeticId = "Chair_RGBRingLight",
 		FreeSteals = 1,
-		Label = "RGB Ring-Light Chair & +1 Free Steal",
+		Label = "Ring-Light Chair & +1 Steal",
 	},
 	{ Count = 50, RewardType = "CollectorLuck", BonusLuck = 0.25, Label = "Permanent +0.25x Collector Luck" },
 	{
@@ -152,45 +170,83 @@ local INDEX_MILESTONES: { IndexMilestone } = {
 		RewardType = "MaxIndexFlex",
 		CosmeticId = "Chair_DiamondFeastDesk",
 		Title = "100% INDEXED",
-		Label = "Diamond Feast Desk & Golden Title",
+		Label = "Diamond Desk & golden title",
 	},
 }
 GameConfig.INDEX_MILESTONES = INDEX_MILESTONES
 
-export type GamepassInfo = { Id: number, PriceRobux: number, Name: string }
-
--- Replace 0 placeholders with real Studio Developer Product & GamePass IDs before publishing
+-- MONETIZATION: optional, cosmetic or convenience only. No paid random rolls, no paid luck, no paid stat advantage.
+-- Replace 0 with real IDs from the Creator Dashboard. A 0 ID is never purchasable on a live server.
+export type GamepassInfo = { Id: number, PriceRobux: number, Name: string, Description: string }
 local GAMEPASSES: { [string]: GamepassInfo } = {
-	ProRooftopVIP = { Id = 0, PriceRobux = 99, Name = "Instant Pro Rooftop VIP" },
-	MythicLuck2x = { Id = 0, PriceRobux = 149, Name = "2x Mythic Luck" },
-	ClipItBazooka = { Id = 0, PriceRobux = 199, Name = "Clip-It Paparazzi Bazooka" },
+	ProRooftopVIP = {
+		Id = 0,
+		PriceRobux = 99,
+		Name = "Rooftop VIP",
+		Description = "Open the Pro Rooftop now instead of at 10 wins. Same tables, same rules, no stat bonus.",
+	},
+	ClipItBazooka = {
+		Id = 0,
+		PriceRobux = 199,
+		Name = "Confetti Clip Cannon",
+		Description = "A cosmetic camera cannon that pops confetti and a CLIPPED! frame on friends.",
+	},
 }
 GameConfig.GAMEPASSES = GAMEPASSES
 
-GameConfig.DEV_PRODUCTS = {
-	SeeBest = { Id = 0, PriceRobux = 15, Name = "See Best Stat", IsRandom = false },
-	Reroll = { Id = 0, PriceRobux = 29, Name = "Reroll Streamer", IsRandom = true },
-	Shuffle = { Id = 0, PriceRobux = 29, Name = "Shuffle Slots", IsRandom = false },
-	RevealAll = { Id = 0, PriceRobux = 39, Name = "Reveal All Stats (Match)", IsRandom = false },
-	Steal = { Id = 0, PriceRobux = 49, Name = "Steal & Swap Slot", IsRandom = false },
-	ExtraSpin = { Id = 0, PriceRobux = 49, Name = "+1 Extra Spin", IsRandom = true },
-	SaveStreakTier1 = { Id = 0, PriceRobux = 29, Name = "Save Streak (5-9)", IsRandom = false },
-	SaveStreakTier2 = { Id = 0, PriceRobux = 59, Name = "Save Streak (10-24)", IsRandom = false },
-	SaveStreakTier3 = { Id = 0, PriceRobux = 99, Name = "Save Streak (25+)", IsRandom = false },
+export type DevProductInfo =
+	{ Id: number, PriceRobux: number, Name: string, Description: string, IsRandom: boolean, Grants: { string } }
+local DEV_PRODUCTS: { [string]: DevProductInfo } = {
+	CreatorBundle = {
+		Id = 0,
+		PriceRobux = 149,
+		Name = "Creator Cosmetic Bundle",
+		Description = "Neon Studio chair + 'Verified Vibes' title + Gold Confetti finisher. Cosmetic only.",
+		IsRandom = false,
+		Grants = { "Chair_NeonStudio", "Title_VerifiedVibes", "Emote_GoldConfetti" },
+	},
+}
+GameConfig.DEV_PRODUCTS = DEV_PRODUCTS
+
+-- In-match powerups. EARNED ONLY: a free charge each match + tokens from quests, Win Road and streaks.
+GameConfig.POWERUPS = {
+	Reroll = { FreePerMatch = 1, TokenKey = "Reroll", Label = "REROLL", Blurb = "Re-spin your current card" },
+	Swap = { FreePerMatch = 1, TokenKey = nil, Label = "SWAP", Blurb = "Swap two of your filled slots" },
+	Steal = { FreePerMatch = 0, TokenKey = "Steal", Label = "STEAL", Blurb = "Swap one slot with a rival" },
 }
 
+-- Cash shop: cosmetics only.
 GameConfig.COSMETIC_SHOP = {
 	Chair_PlasticLawn = { Name = "Plastic Lawn Chair", CostCash = 0, Category = "Chair" },
 	Chair_GamingRGB = { Name = "RGB Pro Throne", CostCash = 750, Category = "Chair" },
 	Chair_KiddiePool = { Name = "Hot-Tub Stream Pool", CostCash = 2200, Category = "Chair" },
-	Chair_GoldVault = { Name = "Mr. Feast Gold Desk", CostCash = 6500, Category = "Chair" },
+	Chair_GoldVault = { Name = "MrFeast Gold Desk", CostCash = 6500, Category = "Chair" },
+	Chair_RGBRingLight = { Name = "Ring-Light Chair", CostCash = -1, Category = "Chair" }, -- reward only
+	Chair_DiamondFeastDesk = { Name = "Diamond Desk", CostCash = -1, Category = "Chair" }, -- reward only
+	Chair_NeonStudio = { Name = "Neon Studio Chair", CostCash = -1, Category = "Chair" }, -- bundle only
 	Emote_ClipThatSign = { Name = "Neon CLIP THAT Finisher", CostCash = 1200, Category = "Finisher" },
 	Emote_SadViolin = { Name = "Tiny Violin on Loser", CostCash = 1800, Category = "Finisher" },
+	Emote_GoldConfetti = { Name = "Gold Confetti Finisher", CostCash = -1, Category = "Finisher" }, -- bundle only
 	Title_ClipFarmer = { Name = "Clip Farmer", CostCash = 500, Category = "Title" },
 	Title_Cancelled10x = { Name = "Cancelled 10x", CostCash = 2500, Category = "Title" },
+	Title_MainCharacter = { Name = "Main Character", CostCash = 4000, Category = "Title" },
+	Title_VerifiedVibes = { Name = "Verified Vibes", CostCash = -1, Category = "Title" }, -- bundle only
+	Title_Rookie = { Name = "Rookie Creator", CostCash = -1, Category = "Title" }, -- Win Road
+	Title_Trendsetter = { Name = "Trendsetter", CostCash = -1, Category = "Title" }, -- Win Road
+	Title_Legend = { Name = "Internet Legend", CostCash = -1, Category = "Title" }, -- Win Road
 }
 
--- Shared placeholder animation IDs (Builder swaps in 12 uploaded R15 Animation asset IDs)
+-- How an equipped chair cosmetic restyles the table chair you sit in (server-side, everyone sees it).
+GameConfig.CHAIR_STYLES = {
+	Chair_GamingRGB = { Color = Color3.fromRGB(40, 40, 52), Material = Enum.Material.SmoothPlastic, Accent = Color3.fromRGB(255, 60, 200) },
+	Chair_KiddiePool = { Color = Color3.fromRGB(90, 200, 255), Material = Enum.Material.Plastic, Accent = Color3.fromRGB(255, 255, 255) },
+	Chair_GoldVault = { Color = Color3.fromRGB(255, 196, 50), Material = Enum.Material.Metal, Accent = Color3.fromRGB(255, 240, 160) },
+	Chair_RGBRingLight = { Color = Color3.fromRGB(240, 240, 248), Material = Enum.Material.SmoothPlastic, Accent = Color3.fromRGB(60, 230, 255) },
+	Chair_DiamondFeastDesk = { Color = Color3.fromRGB(170, 235, 255), Material = Enum.Material.Glass, Accent = Color3.fromRGB(255, 255, 255) },
+	Chair_NeonStudio = { Color = Color3.fromRGB(110, 40, 220), Material = Enum.Material.SmoothPlastic, Accent = Color3.fromRGB(255, 225, 60) },
+}
+
+-- Placeholder animation IDs (procedural tweens are used until real R15 animations are uploaded).
 GameConfig.SHARED_GAGS = {
 	Popularity_Win = "rbxassetid://0",
 	Popularity_Lose = "rbxassetid://0",
@@ -200,90 +256,78 @@ GameConfig.SHARED_GAGS = {
 	Comedy_Lose = "rbxassetid://0",
 	Influence_Win = "rbxassetid://0",
 	Influence_Lose = "rbxassetid://0",
-	Drama_Win = "rbxassetid://0", -- Red "CANCELLED" lightning strike pose
+	Drama_Win = "rbxassetid://0",
 	Drama_Lose = "rbxassetid://0",
 	Grind_Win = "rbxassetid://0",
 	Grind_Lose = "rbxassetid://0",
 }
 
--- ===================================================================================
--- v4 additions (Phase 1-2). Old behavior is kept behind the flags below; see docs/DESIGN_DECISIONS.md.
--- ===================================================================================
+-- BATTLE MODES (per table):
+--   "StatShowdown" (default): pick-a-stat rounds, first to SHOWDOWN.PointsToWin. Loser of a round picks next.
+--   "ArenaAutoBattle": seeded HP auto-battle from the 6 drafted stats (BattleEngine). Unlocked at ARENA_UNLOCK_WINS.
+--   "CategoryClash": legacy all-6-at-once point clash.
+GameConfig.BATTLE_MODE = "StatShowdown"
+GameConfig.ARENA_UNLOCK_WINS = 5
 
--- "ArenaAutoBattle" (default): HP auto-battle driven by the 6 drafted stats (BattleEngine.luau).
--- "CategoryClash": legacy v2 6-category point clash (ShowdownService.luau), kept as a fast mode.
-GameConfig.BATTLE_MODE = "ArenaAutoBattle"
-
--- Parody / likeness guardrails. Both MUST stay false for release: no real photos of real people
--- and no avatars cloned from real creators' Roblox accounts. Cards use original illustrated art.
-GameConfig.LIKENESS = {
-	UseRealAccountAvatars = false, -- legacy: Players:CreateHumanoidModelFromUserId / rbxthumb headshots
-	UseRealPhotoGameAssets = false, -- legacy: rbxgameasset://Images/STR_xxx real photographs
+GameConfig.SHOWDOWN = {
+	PointsToWin = 3,
+	TrendingPoints = 2,
+	NormalPoints = 1,
+	PickSeconds = 8,
+	RevealSeconds = 2.6, -- compare animation per round
+	IntroSeconds = 2.2,
+	OutroSeconds = 2.0,
 }
 
--- Luck. "MythicSecretOnly" (default): the multiplier scales ONLY the Mythic and Secret weights and the
--- extra mass is taken from Common, so every distribution still totals exactly 100%.
--- "TierTables": legacy v2 hand-tuned tier tables in OddsCalculator.
 GameConfig.LUCK = {
 	Model = "MythicSecretOnly",
 	BaseMultiplier = 1.0,
-	PassBonus = 1.0, -- 2x Mythic Luck pass: 1.0 + 1.0 = 2x
-	CollectorBonus = 0.25, -- Index 50/75 milestone
+	PassBonus = 0, -- no paid luck
+	CollectorBonus = 0.25, -- Index 50 milestone (earned)
 	MaxMultiplier = 5.0,
 }
 
--- HP auto-battle tuning (pure engine in Shared/BattleEngine.luau). Every number here is tunable and
--- validated by the headless balance simulation (ServerStorage/Tools/BalanceSim.luau).
--- Tuned 2026-11-28 (candidate C3, Influence trimmed): max single-stat dominance ~59% (target <= 60%). See docs/balance/.
+-- Arena auto-battle tuning (see docs/DESIGN_DECISIONS.md + docs/balance).
 GameConfig.BATTLE = {
 	MaxRounds = 30,
-	-- Grind -> Max HP
 	HpBase = 520,
 	HpPerGrind = 5.6,
-	-- Popularity -> base attack damage
 	DamageBase = 30,
 	DamagePerPopularity = 0.24,
-	-- Wealth -> crit multiplier + Sponsor Shield (absorbs damage before HP)
 	CritChance = 0.15,
 	CritMultBase = 1.5,
 	CritMultPerWealth = 0.0125,
 	ShieldPerWealth = 3.0,
-	-- Comedy -> dodge chance + Roast Stun (target skips its next turn)
 	DodgePerComedy = 0.0032,
 	DodgeCap = 0.35,
 	StunPerComedy = 0.002,
 	StunCap = 0.2,
-	-- Influence -> multi-hit chance + Chat Swarm (undodgeable burst every N of the fighter's turns)
 	MultiHitPerInfluence = 0.0018,
 	MultiHitCap = 0.45,
 	SwarmEveryNTurns = 3,
 	SwarmPerInfluence = 0.25,
-	-- Drama -> applies "CANCELLED" damage-over-time on hit, and cleanses DoT on yourself
 	DotApplyPerDrama = 0.0065,
 	DotApplyCap = 0.5,
 	DotTickPerDrama = 0.42,
 	DotTurns = 3,
 	CleansePerDrama = 0.0075,
 	CleanseCap = 0.75,
-	-- Synergy -> battle modifiers
-	TrendingScalingMultiplier = 2, -- Trending doubles the scaling term of its stat for everyone
-	CollabDamageBuffPerPair = 0.06, -- team buff per active Collab pair
-	BeefDramaDrain = 10, -- Beef winner steals this much Drama from the rival
-	StealShieldBattleShield = 60, -- STEAL victim enters the arena with this much extra Sponsor Shield
+	TrendingScalingMultiplier = 2,
+	CollabDamageBuffPerPair = 0.06,
+	BeefDramaDrain = 10,
+	StealShieldBattleShield = 60,
 }
 
--- Bot draft skill (DraftAndTableService). Chance per spin that the bot picks the best open slot.
 GameConfig.BOT_SKILL = {
-	Easy = { BestPickChance = 0.35, UsesBattleWeights = false },
-	Normal = { BestPickChance = 0.75, UsesBattleWeights = false },
-	Hard = { BestPickChance = 1.0, UsesBattleWeights = true },
-	FirstMatchSkill = "Easy", -- onboarding target: 80%+ Match-1 win rate
+	Easy = { BestPickChance = 0.35, UsesBattleWeights = false, ShowdownSmartChance = 0.35 },
+	Normal = { BestPickChance = 0.75, UsesBattleWeights = false, ShowdownSmartChance = 0.75 },
+	Hard = { BestPickChance = 1.0, UsesBattleWeights = true, ShowdownSmartChance = 1.0 },
+	FirstMatchSkill = "Easy",
 	DefaultSkill = "Normal",
 	RedemptionSkill = "Hard",
 }
 
--- Original illustrated UI icons (Figma-generated sheet, keyed + sliced by tools/blender/slice_icon_sheet.py,
--- uploaded 2026-11-28). Source PNGs: assets/ui/icons/*.png. Manifest: assets/ui/icons_manifest.json.
+-- Original illustrated UI icons (assets/ui/icons). Uploaded asset ids.
 GameConfig.UI_ICONS = {
 	Free = "rbxassetid://82010825536757",
 	Shop = "rbxassetid://102178016588479",
@@ -299,51 +343,144 @@ GameConfig.UI_ICONS = {
 	Quests = "rbxassetid://88242436876365",
 }
 
--- Sound effects. Original ElevenLabs SFX live in assets/audio/sfx/*.mp3; paste each uploaded rbxassetid here.
--- An empty Id uses the Fallback (soft built-in sound) so nothing breaks before upload.
+-- Sound library. Id = uploaded original SFX (assets/audio/sfx). Empty Id plays the built-in Fallback, pitched.
+-- Category drives the Settings volume sliders: "SFX" or "Music".
 GameConfig.AUDIO = {
-	Click = { Id = "", Fallback = "rbxasset://sounds/button.wav", Volume = 0.35, Pitch = 0.85 },
-	Hover = { Id = "", Fallback = "", Volume = 0.12, Pitch = 1 },
-	Open = { Id = "", Fallback = "rbxasset://sounds/swoosh.wav", Volume = 0.25, Pitch = 1.1 },
-	Deny = { Id = "", Fallback = "rbxasset://sounds/button.wav", Volume = 0.3, Pitch = 0.6 },
-	RevealRare = { Id = "", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.5, Pitch = 1.2 },
-	ReelTick = { Id = "", Fallback = "rbxasset://sounds/button.wav", Volume = 0.2, Pitch = 1.3 },
-	Lock = { Id = "", Fallback = "rbxasset://sounds/button.wav", Volume = 0.45, Pitch = 0.7 },
-	Victory = { Id = "", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.6, Pitch = 1 },
+	Click = { Id = "", Fallback = "rbxasset://sounds/button.wav", Volume = 0.35, Pitch = 0.85, Category = "SFX" },
+	Hover = { Id = "", Fallback = "", Volume = 0.12, Pitch = 1, Category = "SFX" },
+	Open = { Id = "", Fallback = "rbxasset://sounds/swoosh.wav", Volume = 0.25, Pitch = 1.1, Category = "SFX" },
+	Close = { Id = "", Fallback = "rbxasset://sounds/swoosh.wav", Volume = 0.18, Pitch = 0.8, Category = "SFX" },
+	Deny = { Id = "", Fallback = "rbxasset://sounds/button.wav", Volume = 0.3, Pitch = 0.6, Category = "SFX" },
+	RollStart = { Id = "", Fallback = "rbxasset://sounds/swoosh.wav", Volume = 0.35, Pitch = 1.4, Category = "SFX" },
+	ReelTick = { Id = "", Fallback = "rbxasset://sounds/clickfast.wav", Volume = 0.2, Pitch = 1.3, Category = "SFX" },
+	Reveal = { Id = "", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.4, Pitch = 1, Category = "SFX" },
+	RevealRare = { Id = "", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.5, Pitch = 1.25, Category = "SFX" },
+	RevealLegendary = { Id = "", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.55, Pitch = 1.2, Category = "SFX" },
+	RevealMythic = { Id = "", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.65, Pitch = 1.4, Category = "SFX" },
+	Lock = { Id = "", Fallback = "rbxasset://sounds/button.wav", Volume = 0.45, Pitch = 0.7, Category = "SFX" },
+	Countdown = { Id = "", Fallback = "rbxasset://sounds/clickfast.wav", Volume = 0.4, Pitch = 0.9, Category = "SFX" },
+	StatWin = { Id = "", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.5, Pitch = 1.5, Category = "SFX" },
+	StatLose = { Id = "", Fallback = "rbxasset://sounds/button.wav", Volume = 0.4, Pitch = 0.5, Category = "SFX" },
+	Victory = { Id = "", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.6, Pitch = 1, Category = "SFX" },
+	Defeat = { Id = "", Fallback = "rbxasset://sounds/swoosh.wav", Volume = 0.45, Pitch = 0.55, Category = "SFX" },
+	Cash = { Id = "", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.35, Pitch = 1.8, Category = "SFX" },
+	Trophy = { Id = "", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.4, Pitch = 1.1, Category = "SFX" },
+	Daily = { Id = "", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.5, Pitch = 1.3, Category = "SFX" },
+	LevelUp = { Id = "", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.55, Pitch = 1.1, Category = "SFX" },
+	Quest = { Id = "", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.45, Pitch = 1.6, Category = "SFX" },
+	Music = { Id = "", Fallback = "", Volume = 0.25, Pitch = 1, Category = "Music" },
 }
 
--- Meta progression tables (display data for the Phase 3 screens; server claim logic lands in Phase 6).
-GameConfig.DAILY_REWARDS = {
-	{ Day = 1, Label = "$500", Cash = 500 },
-	{ Day = 2, Label = "$750", Cash = 750 },
-	{ Day = 3, Label = "$1,000", Cash = 1000 },
-	{ Day = 4, Label = "🎲 Reroll", FreeRerolls = 1 },
-	{ Day = 5, Label = "$1,500", Cash = 1500 },
-	{ Day = 6, Label = "$2,000", Cash = 2000 },
-	{ Day = 7, Label = "🪑 Chair", CosmeticId = "Chair_GamingRGB" },
+-- DAILY REWARDS: claim once per UTC day (server clock). Missing a day resets the streak to Day 1.
+export type DailyReward = {
+	Day: number,
+	Label: string,
+	Cash: number?,
+	Crates: number?,
+	Rerolls: number?,
+	Steals: number?,
+	CosmeticId: string?,
 }
+local DAILY_REWARDS: { DailyReward } = {
+	{ Day = 1, Label = "$250", Cash = 250 },
+	{ Day = 2, Label = "Fan Mail", Crates = 1 },
+	{ Day = 3, Label = "$500", Cash = 500 },
+	{ Day = 4, Label = "+1 Reroll", Rerolls = 1 },
+	{ Day = 5, Label = "$1,000", Cash = 1000 },
+	{ Day = 6, Label = "2 Fan Mail", Crates = 2 },
+	{ Day = 7, Label = "RGB Throne", CosmeticId = "Chair_GamingRGB", Cash = 1500 },
+}
+GameConfig.DAILY_REWARDS = DAILY_REWARDS
+
+-- Playtime gifts (per session, server-timed).
 GameConfig.PLAYTIME_REWARDS = {
-	{ Minutes = 5, Label = "$150" },
-	{ Minutes = 15, Label = "$400" },
-	{ Minutes = 30, Label = "🎲 Reroll" },
-	{ Minutes = 60, Label = "$1,500" },
-}
-GameConfig.WIN_ROAD = {
-	{ Wins = 1, Label = "$250" },
-	{ Wins = 3, Label = "🎲 Free Reroll" },
-	{ Wins = 5, Label = "$750" },
-	{ Wins = 10, Label = "🏙 PRO ROOFTOP" },
-	{ Wins = 15, Label = "🏷 Title: Clip Farmer" },
-	{ Wins = 25, Label = "🦹 Free Steal" },
-	{ Wins = 50, Label = "🪑 Gold Desk Chair" },
-}
-GameConfig.DAILY_QUESTS = {
-	{ Id = "Q_Play3", Label = "Play 3 matches", Goal = 3, Reward = "$300" },
-	{ Id = "Q_Win1Trending", Label = "Win with the Trending stat as your best", Goal = 1, Reward = "$400" },
-	{ Id = "Q_Kickoff3", Label = "Draft 3 Kickoff streamers in one match", Goal = 1, Reward = "🎲 Reroll" },
+	{ Minutes = 5, Label = "$150", Cash = 150 },
+	{ Minutes = 15, Label = "Fan Mail", Crates = 1 },
+	{ Minutes = 30, Label = "+1 Reroll", Rerolls = 1 },
+	{ Minutes = 60, Label = "$1,500", Cash = 1500 },
 }
 
--- Every UI / battle animation duration and easing lives here so it is tunable (Phase 5 fills the rest).
+-- WIN ROAD: trophy milestones. Claim each once.
+export type WinRoadReward = {
+	Trophies: number,
+	Label: string,
+	Cash: number?,
+	Crates: number?,
+	Rerolls: number?,
+	Steals: number?,
+	CosmeticId: string?,
+	Unlock: string?,
+}
+local WIN_ROAD: { WinRoadReward } = {
+	{ Trophies = 15, Label = "$250", Cash = 250 },
+	{ Trophies = 45, Label = "Fan Mail", Crates = 1 },
+	{ Trophies = 75, Label = "Title: Rookie Creator", CosmeticId = "Title_Rookie" },
+	{ Trophies = 120, Label = "+1 Steal", Steals = 1 },
+	{ Trophies = 180, Label = "$1,000", Cash = 1000 },
+	{ Trophies = 250, Label = "PRO ROOFTOP", Unlock = "Rooftop" },
+	{ Trophies = 350, Label = "3 Fan Mail", Crates = 3 },
+	{ Trophies = 500, Label = "Title: Trendsetter", CosmeticId = "Title_Trendsetter" },
+	{ Trophies = 750, Label = "Hot-Tub Stream Pool", CosmeticId = "Chair_KiddiePool" },
+	{ Trophies = 1000, Label = "$5,000", Cash = 5000 },
+	{ Trophies = 1500, Label = "Title: Internet Legend", CosmeticId = "Title_Legend" },
+}
+GameConfig.WIN_ROAD = WIN_ROAD
+
+-- QUESTS. Daily: 3 drawn each UTC day from the pool (deterministic per player+day). Long-term: always active.
+-- Event keys are emitted by the server (ProgressionService.Track).
+export type QuestDef = {
+	Id: string,
+	Label: string,
+	Event: string,
+	Goal: number,
+	RewardLabel: string,
+	Cash: number?,
+	Crates: number?,
+	Rerolls: number?,
+	XP: number?,
+}
+local DAILY_QUEST_POOL: { QuestDef } = {
+	{ Id = "D_Play3", Label = "Play 3 battles", Event = "MatchPlayed", Goal = 3, RewardLabel = "$300", Cash = 300, XP = 40 },
+	{ Id = "D_Win2", Label = "Win 2 battles", Event = "MatchWon", Goal = 2, RewardLabel = "Fan Mail", Crates = 1, XP = 60 },
+	{ Id = "D_Roll15", Label = "Roll 15 influencers", Event = "Rolled", Goal = 15, RewardLabel = "$250", Cash = 250, XP = 30 },
+	{ Id = "D_Epic", Label = "Roll an Epic or better", Event = "RolledEpicPlus", Goal = 1, RewardLabel = "+1 Reroll", Rerolls = 1, XP = 40 },
+	{ Id = "D_Trending", Label = "Win a TRENDING round", Event = "TrendingRoundWon", Goal = 2, RewardLabel = "$400", Cash = 400, XP = 40 },
+	{ Id = "D_Comeback", Label = "Win a round you picked", Event = "PickedRoundWon", Goal = 4, RewardLabel = "$350", Cash = 350, XP = 40 },
+	{ Id = "D_Friends", Label = "Battle a real player", Event = "PlayedVsHuman", Goal = 1, RewardLabel = "Fan Mail", Crates = 1, XP = 60 },
+	{ Id = "D_Crate", Label = "Open Fan Mail", Event = "CrateOpened", Goal = 1, RewardLabel = "$200", Cash = 200, XP = 20 },
+	{ Id = "D_Stat90", Label = "Lock a stat of 90+", Event = "Locked90", Goal = 1, RewardLabel = "$300", Cash = 300, XP = 30 },
+}
+GameConfig.DAILY_QUEST_POOL = DAILY_QUEST_POOL
+GameConfig.DAILY_QUEST_COUNT = 3
+
+local LONG_QUESTS: { QuestDef } = {
+	{ Id = "L_Win10", Label = "Win 10 battles", Event = "MatchWon", Goal = 10, RewardLabel = "3 Fan Mail", Crates = 3, XP = 150 },
+	{ Id = "L_Win50", Label = "Win 50 battles", Event = "MatchWon", Goal = 50, RewardLabel = "$5,000", Cash = 5000, XP = 400 },
+	{ Id = "L_Collect25", Label = "Collect 25 influencers", Event = "NewCollected", Goal = 25, RewardLabel = "$2,500", Cash = 2500, XP = 200 },
+	{ Id = "L_Legendary", Label = "Roll a Legendary or better", Event = "RolledLegendaryPlus", Goal = 1, RewardLabel = "2 Fan Mail", Crates = 2, XP = 100 },
+	{ Id = "L_Roll200", Label = "Roll 200 influencers", Event = "Rolled", Goal = 200, RewardLabel = "+2 Rerolls", Rerolls = 2, XP = 250 },
+	{ Id = "L_Streak5", Label = "Reach a 5-win streak", Event = "StreakReached5", Goal = 1, RewardLabel = "$2,000", Cash = 2000, XP = 200 },
+}
+GameConfig.LONG_QUESTS = LONG_QUESTS
+
+-- FAN MAIL crates: EARNED ONLY (daily, quests, Win Road, playtime). Opening one rolls a free influencer into your
+-- collection using the same published odds as the draft. Cannot be bought.
+GameConfig.CRATES = {
+	Name = "Fan Mail",
+	DuplicateCash = { Common = 40, Rare = 80, Epic = 160, Legendary = 350, Mythic = 800, Secret = 2000 },
+}
+
+-- Tutorial steps (client shows them; server records completion).
+GameConfig.TUTORIAL_STEPS = {
+	{ Id = "Welcome", Text = "Welcome to INFLUENCER BATTLE! Build the strongest parody influencer and out-clout your rivals." },
+	{ Id = "Daily", Text = "Grab your free DAILY reward first. Tap the FREE gift on the left." },
+	{ Id = "Play", Text = "Tap PLAY (or sit at any table) to start a battle. A bot joins if nobody else is around." },
+	{ Id = "Roll", Text = "Each spin reveals an influencer and all SIX stats. Look at the bars!" },
+	{ Id = "Slot", Text = "Tap ONE empty slot to keep that stat from this card. Put big numbers where they count." },
+	{ Id = "Showdown", Text = "SHOWDOWN: the picker chooses a stat. Higher number wins the point. First to 3 wins!" },
+	{ Id = "Collect", Text = "Every influencer you roll joins your INDEX. Equip a favourite as your Main!" },
+}
+
 GameConfig.ANIM = {
 	BattleIntroSeconds = 1.2,
 	BattleStatRevealSeconds = 0.45,
@@ -353,6 +490,12 @@ GameConfig.ANIM = {
 	HpBarTweenSeconds = 0.25,
 	DamagePopRiseSeconds = 0.7,
 	DamagePopEasing = Enum.EasingStyle.Quad,
+	ReelSeconds = 1.1,
+	ReelSecondsRare = 1.5,
+	ReelSecondsLegendary = 2.0,
 }
+
+-- Autosave cadence for player data (seconds).
+GameConfig.AUTOSAVE_SECONDS = 60
 
 return GameConfig

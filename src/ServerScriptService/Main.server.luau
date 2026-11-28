@@ -1,7 +1,7 @@
 --!strict
--- Main Server Entrypoint for BUILD A STREAMER (v2.0 Complete Edition)
--- Initializes Remotes, Policy/Analytics, Data, Monetization, Draft/Tables, Procedural 3D Creator Plaza + 75 Rigs,
--- and the safe Clip-It Paparazzi Bazooka.
+-- INFLUENCER BATTLE server bootstrap.
+-- Order: Remotes → Data → Progression → Roster (collection) → Leaderboards → Monetization → Tables → World.
+-- Also hosts the cosmetic Confetti Clip Cannon pass tool and the W / L / HYPE chat reaction bubbles.
 
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
@@ -14,17 +14,23 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ComplianceAndAnalytics = require(script.Parent.Services.ComplianceAndAnalytics)
 local DataService = require(script.Parent.Services.DataService)
 local DraftAndTableService = require(script.Parent.Services.DraftAndTableService)
+local LeaderboardService = require(script.Parent.Services.LeaderboardService)
 local MonetizationService = require(script.Parent.Services.MonetizationService)
+local ProgressionService = require(script.Parent.Services.ProgressionService)
 local RateLimiter = require(script.Parent.Services.RateLimiter)
+local RosterService = require(script.Parent.Services.RosterService)
 local WorldBuilderService = require(script.Parent.Services.WorldBuilderService)
 
 Remotes.Init()
 DataService.Init()
+ProgressionService.Init()
+RosterService.Init()
+LeaderboardService.Init()
 MonetizationService.Init()
 DraftAndTableService.Init()
 WorldBuilderService.Init()
 
--- Safe Clip-It Paparazzi Bazooka Tool (199 R$ Pass - confetti + 2s "CAUGHT IN 4K / CLIPPED!" frame)
+-- Confetti Clip Cannon (cosmetic pass): a 2s CLIPPED! frame on a nearby friend. No gameplay effect.
 local function grantClipItBazookaIfOwned(player: Player)
 	if not DataService.HasPass(player, "ClipItBazooka") then
 		return
@@ -37,7 +43,7 @@ local function grantClipItBazookaIfOwned(player: Player)
 	local tool = Instance.new("Tool")
 	tool.Name = "ClipItBazooka"
 	tool.RequiresHandle = false
-	tool.ToolTip = "📸 Caught in 4K! Click near a player to CLIP IT!"
+	tool.ToolTip = "📸 Click near a friend to CLIP IT!"
 
 	local lastFired = 0
 	tool.Activated:Connect(function()
@@ -69,7 +75,7 @@ local function grantClipItBazookaIfOwned(player: Player)
 		if closestTarget then
 			Remotes.GetEvent("ClipItEffect"):FireClient(closestTarget, { ClippedBy = player.DisplayName })
 			Remotes.GetEvent("ToastNotification"):FireClient(player, {
-				Message = "📸 CLIPPED " .. closestTarget.DisplayName .. " IN 4K!",
+				Message = "📸 CLIPPED " .. closestTarget.DisplayName .. "!",
 			})
 		end
 	end)
@@ -92,9 +98,9 @@ end
 
 -- Live Stream Chat Reaction Bubbles ("W", "L", "HYPE") in the Lobby & Showdown Arena
 local REACTION_STYLES: { [string]: { Text: string, Color: Color3 } } = {
-	W = { Text = "💬 W IN THE CHAT!", Color = Color3.fromRGB(72, 242, 128) },
-	L = { Text = "💀 L + RATIO!", Color = Color3.fromRGB(255, 78, 92) },
-	HYPE = { Text = "🔥 CLIP THAT!!", Color = Color3.fromRGB(255, 208, 52) },
+	W = { Text = "W IN THE CHAT!", Color = Color3.fromRGB(72, 242, 128) },
+	L = { Text = "L + RATIO!", Color = Color3.fromRGB(255, 78, 92) },
+	HYPE = { Text = "CLIP THAT!!", Color = Color3.fromRGB(255, 208, 52) },
 }
 local reactionLimiter = RateLimiter.New(4, 2.0)
 
@@ -127,7 +133,7 @@ Remotes.GetEvent("ChatReaction").OnServerEvent:Connect(function(player, payload)
 	lbl.BackgroundTransparency = 1
 	lbl.TextColor3 = style.Color
 	lbl.TextStrokeTransparency = 0.1
-	lbl.Font = Enum.Font.GothamBlack
+	lbl.Font = Enum.Font.FredokaOne
 	lbl.TextScaled = true
 	lbl.Text = style.Text
 	lbl.Parent = bb
@@ -141,4 +147,36 @@ end)
 Players.PlayerAdded:Connect(onPlayerAdded)
 for _, existing in ipairs(Players:GetPlayers()) do
 	task.spawn(onPlayerAdded, existing)
+end
+
+-- STUDIO-ONLY test hook (never exists on a live server): lets play-test tooling grant unlocks and seat players.
+-- Usage from the Studio command bar (Server): game.ServerStorage.IB_DebugStudioOnly:Invoke("Arena", player)
+if game:GetService("RunService"):IsStudio() then
+	local debugFn = Instance.new("BindableFunction")
+	debugFn.Name = "IB_DebugStudioOnly"
+	debugFn.OnInvoke = function(command: string, player: Player, arg: any)
+		local data = DataService.GetProfile(player)
+		if not data then
+			return "no profile"
+		end
+		if command == "Arena" then
+			data.Unlocks.Arena = true
+		elseif command == "Rooftop" then
+			data.Unlocks.Rooftop = true
+		elseif command == "Trophies" then
+			data.Trophies += tonumber(arg) or 100
+		elseif command == "Crates" then
+			data.Crates += tonumber(arg) or 3
+		elseif command == "Chair" then
+			data.OwnedCosmetics[arg] = true
+			data.EquippedChair = arg
+		elseif command == "SkipTutorial" then
+			data.Tutorial.Done = true
+		elseif command == "Seat" then
+			return DraftAndTableService.SeatPlayer(player, arg, false)
+		end
+		DataService.SyncToClient(player)
+		return "ok"
+	end
+	debugFn.Parent = game:GetService("ServerStorage")
 end

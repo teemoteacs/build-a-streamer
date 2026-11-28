@@ -1,13 +1,10 @@
 --!strict
--- Dressed R15 Streamer Rig Loader + Procedural R15/R6 Keyframe & Beam/Particle VFX Gag Engine (v3.0).
--- Uses Players:CreateHumanoidModelFromUserId() on the server to pull REAL dressed Roblox character outfits
--- (hair, hats, faces, shirts, pants, accessories) for all 75 streamers, with instant offline fallback,
--- plus multi-segment Beam sky lightning, sparkle bursts, sonic rings, and 3D comic callouts!
+-- Parody influencer rigs + procedural VFX gags.
+-- Every rig is an ORIGINAL blocky avatar generated from the character id (skin, hair, outfit, signature accessory).
+-- No real Roblox account avatars are ever loaded. Gags: beam lightning, sparkle bursts, comic callouts.
 
 local Debris = game:GetService("Debris")
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -56,6 +53,123 @@ local function makeMotor(name: string, part0: BasePart, part1: BasePart, c0: CFr
 	return m
 end
 
+local HAIR_COLORS = {
+	Color3.fromRGB(38, 28, 22),
+	Color3.fromRGB(92, 58, 34),
+	Color3.fromRGB(230, 196, 92),
+	Color3.fromRGB(214, 74, 52),
+	Color3.fromRGB(80, 160, 255),
+	Color3.fromRGB(255, 120, 200),
+	Color3.fromRGB(150, 255, 120),
+	Color3.fromRGB(240, 240, 250),
+}
+local PANTS_COLORS = {
+	Color3.fromRGB(32, 38, 54),
+	Color3.fromRGB(60, 72, 110),
+	Color3.fromRGB(40, 40, 40),
+	Color3.fromRGB(120, 90, 60),
+	Color3.fromRGB(230, 230, 236),
+}
+-- Signature accessory per archetype (rotates by id so neighbours differ).
+local ACCESSORIES = {
+	IRL = { "Cap", "Headphones", "Chain" },
+	Variety = { "Headphones", "Glasses", "Beanie" },
+	Challenge = { "Cap", "Crown", "Chain" },
+	Roblox = { "Beanie", "Headphones", "Cap" },
+	Comp = { "Headphones", "Visor", "Glasses" },
+	VTuber = { "CatEars", "Halo", "Headphones" },
+	Shorts = { "Glasses", "Cap", "Beanie" },
+	Secret = { "Crown", "Halo", "Crown" },
+}
+
+local function idNumber(id: string): number
+	return tonumber(string.sub(id, 5)) or 1
+end
+
+local function weldTo(part: BasePart, target: BasePart, offset: CFrame)
+	part.CFrame = target.CFrame * offset
+	-- Classic Weld (explicit C0) so it also solves inside ViewportFrame WorldModels (card portraits).
+	local w = Instance.new("Weld")
+	w.Part0 = target
+	w.Part1 = part
+	w.C0 = offset
+	w.Parent = part
+end
+
+-- Hair + one signature accessory, all welded primitives (original look, no catalog items).
+function RigAndGagGenerator.AddSignatureLook(
+	model: Model,
+	info: StreamerPublicConfig.StreamerPublicInfo,
+	head: BasePart,
+	torso: BasePart
+)
+	local n = idNumber(info.Id)
+	local hairColor = HAIR_COLORS[((n * 3) % #HAIR_COLORS) + 1]
+	local accent = (GameConfig.RARITY_COLORS :: any)[info.Rarity] or Color3.new(1, 1, 1)
+
+	-- Hair: a slab on top + a fringe, size varies by id
+	local hair = makePart("Hair", Vector3.new(1.3, 0.35 + (n % 3) * 0.12, 1.3), hairColor, model)
+	weldTo(hair, head, CFrame.new(0, 0.62, 0.02))
+	local fringe = makePart("Fringe", Vector3.new(1.3, 0.3, 0.2), hairColor, model)
+	weldTo(fringe, head, CFrame.new(0, 0.42, -0.58))
+
+	-- Shirt stripe in the rarity colour
+	local stripe = makePart("ShirtStripe", Vector3.new(2.02, 0.35, 1.02), accent, model)
+	stripe.Material = Enum.Material.Neon
+	weldTo(stripe, torso, CFrame.new(0, 0.2, 0))
+
+	local list = (ACCESSORIES :: any)[info.Bucket] or ACCESSORIES.IRL
+	local kind = list[(n % #list) + 1]
+	if kind == "Cap" then
+		local cap = makePart("Cap", Vector3.new(1.32, 0.3, 1.32), accent, model)
+		weldTo(cap, head, CFrame.new(0, 0.78, 0))
+		local brim = makePart("Brim", Vector3.new(1.1, 0.1, 0.6), accent, model)
+		weldTo(brim, head, CFrame.new(0, 0.66, -0.85))
+	elseif kind == "Headphones" then
+		local band = makePart("Band", Vector3.new(1.5, 0.18, 0.25), Color3.fromRGB(30, 30, 36), model)
+		weldTo(band, head, CFrame.new(0, 0.85, 0))
+		for _, side in ipairs({ -1, 1 }) do
+			local cup = makePart("EarCup", Vector3.new(0.3, 0.6, 0.6), accent, model)
+			weldTo(cup, head, CFrame.new(0.72 * side, 0.05, 0))
+		end
+	elseif kind == "Glasses" then
+		local g = makePart("Glasses", Vector3.new(1.25, 0.25, 0.1), Color3.fromRGB(20, 20, 26), model)
+		weldTo(g, head, CFrame.new(0, 0.12, -0.62))
+	elseif kind == "Beanie" then
+		local b = makePart("Beanie", Vector3.new(1.36, 0.55, 1.36), accent, model)
+		weldTo(b, head, CFrame.new(0, 0.72, 0))
+	elseif kind == "Crown" then
+		local c = makePart("Crown", Vector3.new(1.1, 0.4, 1.1), Color3.fromRGB(255, 205, 50), model)
+		c.Material = Enum.Material.Neon
+		weldTo(c, head, CFrame.new(0, 1.0, 0))
+	elseif kind == "Chain" then
+		local c = makePart("Chain", Vector3.new(1.2, 0.18, 0.12), Color3.fromRGB(255, 205, 50), model)
+		c.Material = Enum.Material.Metal
+		weldTo(c, torso, CFrame.new(0, 0.6, -0.56))
+	elseif kind == "Visor" then
+		local v = makePart("Visor", Vector3.new(1.3, 0.12, 0.7), accent, model)
+		weldTo(v, head, CFrame.new(0, 0.55, -0.6))
+	elseif kind == "CatEars" then
+		for _, side in ipairs({ -1, 1 }) do
+			local ear = makePart("CatEar", Vector3.new(0.35, 0.45, 0.2), hairColor, model)
+			weldTo(ear, head, CFrame.new(0.4 * side, 0.95, 0) * CFrame.Angles(0, 0, math.rad(-15 * side)))
+		end
+	elseif kind == "Halo" then
+		local h = makePart("Halo", Vector3.new(1.2, 0.08, 1.2), Color3.fromRGB(255, 245, 160), model)
+		h.Material = Enum.Material.Neon
+		weldTo(h, head, CFrame.new(0, 1.3, 0))
+	end
+
+	-- Pants vary too
+	local pants = PANTS_COLORS[(n % #PANTS_COLORS) + 1]
+	for _, legName in ipairs({ "Right Leg", "Left Leg" }) do
+		local leg = model:FindFirstChild(legName) :: BasePart?
+		if leg then
+			leg.Color = pants
+		end
+	end
+end
+
 local function buildOfflineFallbackRig(info: StreamerPublicConfig.StreamerPublicInfo): Model
 	local model = Instance.new("Model")
 	model.Name = info.Id
@@ -79,6 +193,8 @@ local function buildOfflineFallbackRig(info: StreamerPublicConfig.StreamerPublic
 	face.Name = "face"
 	face.Texture = "rbxasset://textures/face.png"
 	face.Parent = head
+
+	RigAndGagGenerator.AddSignatureLook(model, info, head, torso)
 
 	makeMotor("RootJoint", hrp, torso, CFrame.new(), CFrame.new())
 	makeMotor("Neck", torso, head, CFrame.new(0, 1.5, 0), CFrame.new(0, -0.1, 0))
@@ -175,7 +291,7 @@ local function decorateStreamerModel(model: Model, info: StreamerPublicConfig.St
 		lbl.BackgroundTransparency = 1
 		lbl.TextColor3 = rarityColor
 		lbl.TextStrokeTransparency = 0.1
-		lbl.Font = Enum.Font.GothamBlack
+		lbl.Font = Enum.Font.FredokaOne
 		lbl.TextScaled = true
 		lbl.Text = info.DisplayName .. "\n[" .. string.upper(info.Rarity) .. "]"
 		lbl.Parent = bb
@@ -183,22 +299,6 @@ local function decorateStreamerModel(model: Model, info: StreamerPublicConfig.St
 end
 
 function RigAndGagGenerator.BuildRigModel(info: StreamerPublicConfig.StreamerPublicInfo): Model
-	-- Likeness guardrail: never clone a real creator's Roblox avatar unless explicitly re-enabled (it must stay off).
-	if
-		GameConfig.LIKENESS.UseRealAccountAvatars
-		and RunService:IsServer()
-		and info.RobloxUserId
-		and info.RobloxUserId > 0
-	then
-		local ok, dressedModel = pcall(function()
-			return Players:CreateHumanoidModelFromUserId(info.RobloxUserId)
-		end)
-		if ok and dressedModel and dressedModel:IsA("Model") then
-			decorateStreamerModel(dressedModel, info)
-			return dressedModel
-		end
-	end
-
 	local fallback = buildOfflineFallbackRig(info)
 	decorateStreamerModel(fallback, info)
 	return fallback
@@ -279,7 +379,7 @@ local function spawnComicCallout(hrp: BasePart, text: string, color: Color3)
 	lbl.BackgroundTransparency = 1
 	lbl.TextColor3 = color
 	lbl.TextStrokeTransparency = 0
-	lbl.Font = Enum.Font.GothamBlack
+	lbl.Font = Enum.Font.FredokaOne
 	lbl.TextScaled = true
 	lbl.Text = text
 	lbl.Parent = bb

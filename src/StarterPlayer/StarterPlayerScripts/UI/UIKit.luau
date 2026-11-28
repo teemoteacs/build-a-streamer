@@ -334,6 +334,24 @@ UIKit.Tokens = Theme
 -- Sounds (GameConfig.AUDIO). Uploaded original SFX win; otherwise a soft fallback; empty = silent.
 --------------------------------------------------------------------------------
 local soundCache: { [string]: Sound } = {}
+local soundGroups: { [string]: SoundGroup } = {}
+local function groupFor(category: string?): SoundGroup
+	local key = category or "SFX"
+	local g = soundGroups[key]
+	if not g then
+		local created = Instance.new("SoundGroup")
+		created.Name = "IB_" .. key
+		created.Volume = if key == "Music" then 0.5 else 0.8
+		created.Parent = SoundService
+		soundGroups[key] = created
+		g = created
+	end
+	return g :: SoundGroup
+end
+-- Settings sliders: "SFX" | "Music", 0..1
+function UIKit.SetVolume(category: string, volume: number)
+	groupFor(category).Volume = math.clamp(volume, 0, 1)
+end
 function UIKit.Sound(key: string): Sound?
 	local cached = soundCache[key]
 	if cached then
@@ -352,6 +370,8 @@ function UIKit.Sound(key: string): Sound?
 	s.SoundId = id
 	s.Volume = def.Volume
 	s.PlaybackSpeed = if def.Id ~= "" then 1 else def.Pitch
+	s.SoundGroup = groupFor(def.Category)
+	s.Looped = def.Category == "Music"
 	s.Parent = SoundService
 	soundCache[key] = s
 	return s
@@ -455,6 +475,7 @@ function UIKit.Text(parent: Instance, props: TextProps): TextLabel
 		mirror("TextXAlignment")
 		mirror("TextYAlignment")
 		mirror("TextWrapped")
+		mirror("TextScaled")
 		mirror("TextTruncate")
 		mirror("ZIndex")
 		t:GetPropertyChangedSignal("TextColor3"):Connect(function()
@@ -536,6 +557,22 @@ function UIKit.Bevel(
 		sh.ZIndex = z - 1
 		sh.Parent = parent
 	end
+	-- 3D slab: a darker copy of the face sits 4px lower, so buttons and tiles read as raised plastic.
+	local lip: ImageLabel? = nil
+	if kind ~= "Panel" and o.Shadow ~= false then
+		local l = Instance.new("ImageLabel")
+		l.Name = "Lip"
+		l.BackgroundTransparency = 1
+		l.Image = (Theme.Texture :: any)[kind]
+		l.ScaleType = Enum.ScaleType.Slice
+		l.SliceCenter = Theme.SliceCenter
+		l.ImageColor3 = bottom:Lerp(Color3.new(0, 0, 0), 0.5)
+		l.Size = UDim2.fromScale(1, 1)
+		l.Position = UDim2.fromOffset(0, 4)
+		l.ZIndex = z
+		l.Parent = parent
+		lip = l
+	end
 	local base = Instance.new("ImageLabel")
 	base.Name = "Bevel"
 	base.BackgroundTransparency = 1
@@ -573,12 +610,29 @@ function UIKit.Bevel(
 		gl.Size = UDim2.fromScale(1, 1)
 		gl.ZIndex = z
 		gl.Parent = parent
+		-- Strong top shine band (upper ~45%)
+		local shine = Instance.new("Frame")
+		shine.Name = "TopShine"
+		shine.BackgroundColor3 = Color3.new(1, 1, 1)
+		shine.BorderSizePixel = 0
+		shine.Size = UDim2.new(1, -10, 0.42, -4)
+		shine.Position = UDim2.fromOffset(5, 4)
+		shine.ZIndex = z
+		shine.Parent = parent
+		UIKit.Corner(shine, math.max(4, corner - 4))
+		local sgr = Instance.new("UIGradient")
+		sgr.Rotation = 90
+		sgr.Transparency = NumberSequence.new(0.55, 0.95)
+		sgr.Parent = shine
 	end
 	local b = {} :: Bevel
 	b.Base = base
 	b.Gradient = grad
 	function b.SetColors(_self: Bevel, t: Color3, bt: Color3)
 		grad.Color = ColorSequence.new(t, bt)
+		if lip then
+			lip.ImageColor3 = bt:Lerp(Color3.new(0, 0, 0), 0.5)
+		end
 	end
 	return b
 end
@@ -698,7 +752,7 @@ function UIKit.Button(props: ButtonProps): Button
 	face.ZIndex = z + 1
 	face.Parent = root
 
-	local bevel = UIKit.Bevel(face, "Button", palette.Top, palette.Base, z + 1)
+	local bevel = UIKit.Bevel(face, "Button", palette.Top, palette.Base, z + 1, { Stripes = false })
 
 	local content = Instance.new("Frame")
 	content.Name = "Content"
@@ -758,7 +812,7 @@ function UIKit.Button(props: ButtonProps): Button
 	end
 	local function restBase(): Color3
 		if not enabled then
-			return Color3.fromRGB(96, 92, 118)
+			return Color3.fromRGB(96, 100, 112)
 		end
 		return palette.Base
 	end
@@ -830,7 +884,7 @@ function UIKit.Chip(props: ChipProps): Chip
 	root.AutomaticSize = Enum.AutomaticSize.X
 	root.Size = UDim2.fromOffset(0, 44)
 	root.LayoutOrder = props.LayoutOrder or 0
-	UIKit.Bevel(root, "Button", Color3.fromRGB(62, 54, 110), Color3.fromRGB(34, 28, 66), 1, { Stripes = false })
+	UIKit.Bevel(root, "Button", Color3.fromRGB(72, 76, 90), Color3.fromRGB(44, 47, 57), 1, { Stripes = false })
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0, 7)
 	pad.PaddingRight = UDim.new(0, 14)
@@ -902,7 +956,16 @@ end
 --------------------------------------------------------------------------------
 -- Modal: textured orange header bar + beveled dark body (reference Daily Rewards look).
 --------------------------------------------------------------------------------
-export type ModalProps = { Title: string, Width: number, Height: number, TitleColor: Color3?, ZIndex: number? }
+export type ModalProps = {
+	Title: string,
+	Width: number,
+	Height: number,
+	TitleColor: Color3?,
+	ZIndex: number?,
+	HeaderTop: Color3?, -- per-screen header colour (Studs style: red shop, green upgrades, ...)
+	HeaderBottom: Color3?,
+	Icon: string?, -- header icon image on the left
+}
 export type Modal = { Frame: Frame, Body: Frame, Title: TextLabel }
 
 function UIKit.Modal(manager: ModalManager, screenGui: ScreenGui, props: ModalProps): Modal
@@ -914,7 +977,7 @@ function UIKit.Modal(manager: ModalManager, screenGui: ScreenGui, props: ModalPr
 	f.BackgroundTransparency = 1
 	f.ZIndex = z
 	f.Parent = screenGui
-	UIKit.Bevel(f, "Panel", Color3.fromRGB(46, 42, 66), Color3.fromRGB(26, 24, 40), z, { Stripes = false })
+	UIKit.Bevel(f, "Panel", Color3.fromRGB(60, 64, 76), Color3.fromRGB(40, 43, 52), z, { Stripes = false })
 
 	local header = Instance.new("Frame")
 	header.Name = "Header"
@@ -922,7 +985,51 @@ function UIKit.Modal(manager: ModalManager, screenGui: ScreenGui, props: ModalPr
 	header.Size = UDim2.new(1, 0, 0, headerH)
 	header.ZIndex = z + 1
 	header.Parent = f
-	UIKit.Bevel(header, "Button", Color3.fromRGB(255, 160, 70), Color3.fromRGB(240, 82, 34), z + 1, { Shadow = false })
+	UIKit.Bevel(
+		header,
+		"Button",
+		props.HeaderTop or Color3.fromRGB(255, 160, 70),
+		props.HeaderBottom or Color3.fromRGB(240, 82, 34),
+		z + 1,
+		{ Shadow = false, Stripes = false, Corner = 8 }
+	)
+	-- Diagonal shine band across the header (Studs look)
+	local shine = Instance.new("Frame")
+	shine.Name = "Shine"
+	shine.BackgroundColor3 = Color3.new(1, 1, 1)
+	shine.Size = UDim2.new(1, -8, 1, -8)
+	shine.Position = UDim2.fromOffset(4, 4)
+	shine.ZIndex = z + 2
+	shine.Parent = header
+	UIKit.Corner(shine, 6)
+	local sg = Instance.new("UIGradient")
+	sg.Rotation = 20
+	sg.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.42, 1),
+		NumberSequenceKeypoint.new(0.45, 0.72),
+		NumberSequenceKeypoint.new(0.55, 0.72),
+		NumberSequenceKeypoint.new(0.58, 1),
+		NumberSequenceKeypoint.new(0.66, 1),
+		NumberSequenceKeypoint.new(0.68, 0.82),
+		NumberSequenceKeypoint.new(0.72, 0.82),
+		NumberSequenceKeypoint.new(0.74, 1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	sg.Parent = shine
+	local titleX = 26
+	if props.Icon then
+		local icon = Instance.new("ImageLabel")
+		icon.Name = "Icon"
+		icon.BackgroundTransparency = 1
+		icon.Image = props.Icon
+		icon.ScaleType = Enum.ScaleType.Fit
+		icon.Size = UDim2.fromOffset(headerH + 6, headerH + 6)
+		icon.Position = UDim2.fromOffset(-14, -12)
+		icon.ZIndex = z + 5
+		icon.Parent = header
+		titleX = headerH + 2
+	end
 
 	local title = UIKit.Text(header, {
 		Text = props.Title,
@@ -933,8 +1040,8 @@ function UIKit.Modal(manager: ModalManager, screenGui: ScreenGui, props: ModalPr
 		Name = "Title",
 		ZIndex = z + 4,
 	})
-	title.Size = UDim2.new(1, -110, 1, -4)
-	title.Position = UDim2.fromOffset(26, 0)
+	title.Size = UDim2.new(1, -(titleX + 90), 1, -4)
+	title.Position = UDim2.fromOffset(titleX, 0)
 
 	local close = UIKit.Button({
 		Color = "Red",
@@ -1055,7 +1162,7 @@ function UIKit.Tile(props: TileProps): Tile
 	face.Size = UDim2.fromScale(1, 1)
 	face.ZIndex = 2
 	face.Parent = root
-	local bevel = UIKit.Bevel(face, "Tile", props.Top, props.Bottom, 2, { Corner = 14 })
+	local bevel = UIKit.Bevel(face, "Tile", props.Top, props.Bottom, 2, { Corner = 14, Stripes = false })
 
 	local glow = Instance.new("ImageLabel")
 	glow.Name = "IconGlow"

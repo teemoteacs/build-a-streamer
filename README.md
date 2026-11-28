@@ -1,67 +1,98 @@
-# BUILD A STREAMER 🎬🔥
+# INFLUENCER BATTLE
 
-Social tabletop RNG + streamer-lore card drafting battler for **Roblox** (`1v1` & `4-Player FFA`), built with **strict Luau** and **Rojo**.
+A Roblox table battler. You collect **parody influencers**, roll their six stats, build the strongest combination, and beat rivals in quick **pick-a-stat showdowns**. Built with **Rojo + strict Luau**. (Formerly *Build a Streamer*.)
 
----
-
-## Core Loop (~70s Matches)
-1. **Sit & Spin:** Join a `1v1` table (3s AI bot backfill) or `4-Player FFA` table (shared 15s simultaneous clock).
-2. **`🔥 2x TRENDING` & Top-2 Stat Tells:** Every match announces one `2x Points` category at Round 1. Cards hide exact `0–100` stats until Showdown, while softly glowing on each streamer's **Top 2 categories** so F2P placement rewards real decision-making.
-3. **Synergies & `STEAL`:** Trigger `+5` Platform Trio bonuses (`Twich`, `Kickoff`, `BloxTube`, `Shorts`), `15` iconic **Collab (`+8`)** and **Beef (`+5` Drama drain)** pairs, or swap an opponent's card via **`STEAL`** (grants the victim a **Steal Shield** + `+1 Free Reroll` next match).
-4. **9s Hybrid Category Clash:** All 6 categories (`Popularity`, `Wealth`, `Comedy`, `Influence`, `Drama`, `Grind`) clash sequentially with `1.5s` 3D tag-in gag cameos, awarding live category points (`AVG SCORE` tiebreaker).
+- Plan, architecture, decisions: [`PROJECT_PLAN.md`](PROJECT_PLAN.md)
+- Progress checklist: [`TODO.md`](TODO.md)
+- Older design notes: [`docs/DESIGN_DECISIONS.md`](docs/DESIGN_DECISIONS.md), [`docs/GDD.md`](docs/GDD.md)
 
 ---
 
-## Repository Structure
+## How a match plays (about 90 s)
+
+1. **Sit at a table** (walk up and press E, or tap **PLAY** / **VS AI**). If no real rival sits within a few seconds, a bot fills the seat. Everyone else in the lobby gets a "*X needs an opponent… JOIN*" card.
+2. **TRENDING:** one stat is announced. Winning it in the showdown is worth **2 points**.
+3. **DRAFT (6 spins):** each spin reveals a parody influencer with **all six stats**. Tap **one empty slot** to keep that stat. Empty slots preview exactly what you'd keep, and the best one glows. You get one free **REROLL** and one free **SWAP** per match. **STEAL** tokens are earned from win streaks and the Win Road.
+4. **SHOWDOWN:** the picker chooses a stat and both values are compared. Higher wins the point, and the **loser picks next**. First to **3** wins. A tie scores nobody. If every stat is used, the higher six-stat total wins.
+5. **Rewards:** cash, trophies, XP, quest progress. Every influencer you roll joins your **Index** (collection).
+
+Other modes: **Arena** (seeded HP auto-battle using your six stats, unlocks at 5 wins) and **4-player FFA** on the **Pro Rooftop** (10 wins or 250 trophies).
+
+## Progression
+
+| System | Where | Notes |
+| :-- | :-- | :-- |
+| Daily rewards | FREE tile / gift by spawn | 7-day streak on the server's UTC clock. Missing a day restarts it |
+| Playtime gifts | FREE → PLAYTIME | Server-timed per session |
+| Quests | QUESTS chip / quest board | 3 daily (reset at UTC midnight) + long-term milestones |
+| Win Road | WIN ROAD tile | Trophy milestones: cash, Fan Mail, titles, chairs, Pro Rooftop |
+| Fan Mail | CRATES tile | **Earned only.** Rolls a free influencer with the published odds |
+| Index | INDEX tile / showcase | Collection, best roll per stat, set your cosmetic **Main**, exact odds |
+| Levels | HUD bottom-left | XP from battles and quests, cash on level up |
+| Leaderboards | Towers at the end of the walkway | TOP CASH / WINS / STREAKS (global in a published game) |
+
+**Monetization:** optional and cosmetic only (Creator Bundle, Rooftop VIP pass, Confetti Clip Cannon). There are no paid rolls, no paid luck and no paid stat advantages. IDs are `0` until you paste real ones into `GameConfig.GAMEPASSES` / `DEV_PRODUCTS`, and a `0` ID can never be bought on a live server.
+
+---
+
+## Setup
+
+```bash
+aftman install                       # rojo, selene, stylua, wally (see aftman.toml)
+rojo build default.project.json -o InfluencerBattle.rbxlx
+```
+
+Open `InfluencerBattle.rbxlx` in Roblox Studio and press **Play**. The whole lobby is built at runtime by `WorldBuilderService`, so the place file only holds scripts.
+
+**Live sync while developing:** run `rojo serve default.project.json`, then click **Connect** in Studio's Rojo panel.
+
+**Saving:** an unpublished place runs in memory-only mode (progress resets each play-test). To test real saving, publish the place and turn on **Game Settings → Security → Enable Studio Access to API Services**.
+
+## Testing
+
+| What | How |
+| :-- | :-- |
+| Lint | `selene src` (expect 0 errors / 0 warnings) |
+| Unit tests | In Studio (Edit mode) command bar: `require(game.ServerStorage.Tests.TestRunner).RunAll()`, which returns passed, failed, failures. Covers showdown rules, roster/roll limits, odds, Arena engine, battle adapter |
+| Balance | `require(game.ServerStorage.Tools.BalanceSim)` (Arena mode stat-dominance report → `docs/balance/`) |
+| Play-test | Play → claim daily → PLAY → draft 6 slots → showdown → results → check Quests / Win Road / Index updated |
+| Multiplayer | Studio **Test → Clients and Servers → 2 players**: one sits, the other gets the JOIN invite |
+| Mobile | Studio Device emulator (e.g. iPhone XR, landscape) |
+
+## Project layout
 
 ```text
-build-a-streamer/
-├── default.project.json          # Rojo DataModel mapping
-├── aftman.toml / selene.toml     # Toolchain & Luau linter config
-├── stylua.toml                   # Code formatter config
-├── src/
-│   ├── ReplicatedStorage/Shared/
-│   │   ├── GameConfig.luau           # Constants, economy, milestones, Product/Pass IDs
-│   │   ├── OddsCalculator.luau       # Deterministic 100.0% odds math (Server + [?] Modal)
-│   │   ├── StreamerPublicConfig.luau # Client-safe 75 parody roster + 15 Collab/Beef pairs
-│   │   └── Remotes.luau              # RemoteEvent bootstrapper
-│   ├── ServerStorage/Private/
-│   │   └── StreamerSecretStats.luau  # Server-only 75x6 hidden stat matrix & Top-2 Tell helper
-│   ├── ServerScriptService/
-│   │   ├── Main.server.luau          # Server bootstrapper, table seat bindings & Clip-It Bazooka
-│   │   └── Services/
-│   │       ├── ComplianceAndAnalytics.luau # PolicyService (ArePaidRandomItemsRestricted) + Funnel
-│   │       ├── DataService.luau            # Session-locked UpdateAsync persistence + BindToClose
-│   │       ├── DraftAndTableService.luau   # 1v1 & 4P state machine, AI bots, Pity & Steal mutex
-│   │       ├── MonetizationService.luau    # Idempotent ProcessReceipt + atomic Credit-Bank
-│   │       ├── RateLimiter.luau            # Per-player RemoteEvent flood protection (SE-5)
-│   │       └── ShowdownService.luau        # v2 Category-Point + Synergy + Tiebreaker engine
-│   └── StarterPlayer/StarterPlayerScripts/
-│       └── DraftHudController.client.luau  # Self-building mobile contextual 3-button HUD
-└── docs/
-    ├── GDD.md                        # Locked Master Game Design Document (v2.0)
-    ├── BUILDER_AND_STUDIO_CHECKLIST.md # Workspace & R15 rig/animation integration spec
-    ├── ROSTER_AND_SYNERGIES_75.md    # Full 75-streamer stat & synergy reference table
-    ├── roster_75.csv                 # Spreadsheet export for card art & balance tuning
-    └── hud_prototype.html            # Standalone playable HTML/JS HUD prototype
+src/
+  ReplicatedStorage/Shared/
+    GameConfig.luau            all tuning: stats, rarities, timings, rewards, quests, Win Road, audio, flags
+    StreamerPublicConfig.luau  75 parody influencers (names, rarity, platform, tagline, base stats) + synergies
+    CharacterLook.luau         deterministic original look per character (shared by 3D rig + 2D card)
+    ShowdownRules.luau         pure pick-a-stat rules (unit-tested)
+    OddsCalculator.luau        exact odds shown in the [?] panel = the server's roll odds
+    BattleEngine.luau          Arena HP engine
+    RigAndGagGenerator.luau    procedural parody rigs + VFX gags
+    Remotes.luau               remote registry
+  ServerStorage/
+    Private/StreamerSecretStats.luau   server roll variance (base ±6)
+    Tests/*.spec.luau, Tools/BalanceSim.luau
+  ServerScriptService/
+    Main.server.luau           bootstrap
+    Services/
+      DataService              session-locked, versioned saves, autosave, safe load
+      ProgressionService       XP, daily, quests, Win Road, playtime, tutorial, settings
+      RosterService            collection, best rolls, Main, Fan Mail
+      DraftAndTableService     tables, chairs, draft, bots, Stat Showdown, payouts
+      ShowdownService          synergy → effective stats
+      BattleService            Arena adapter
+      LeaderboardService       OrderedDataStore boards
+      MonetizationService      cosmetic purchases only
+      WorldBuilderService      Influencer City rooftop lobby
+      RateLimiter, ComplianceAndAnalytics
+  StarterPlayer/StarterPlayerScripts/
+    ClientMain.client.luau     routes server events to the UI
+    UI/ Theme, UIKit, LobbyHud, MatchScreen, MetaScreens, CharacterArt, Popups, Tutorial, Ambient, BattlePlayback
 ```
 
----
+## Content rules (parody and safety)
 
-## Quick Start (3-Person Squad)
-
-### 1. Lead Coder (Rojo / Studio MCP)
-```bash
-aftman install
-rojo serve default.project.json
-```
-1. Connect the **Rojo** plugin inside Roblox Studio and enable **Studio Access to API Services** (`Game Settings → Security`).
-2. Press **Play**—even on an empty Baseplate, the top bar (`⚔️ PLAY 1v1`, `👑 PLAY 4P FFA`, `🍀 LUCK 1x [?]`) lets you play full matches immediately.
-3. Before release, paste your real Creator Dashboard IDs into `GameConfig.GAMEPASSES` and `GameConfig.DEV_PRODUCTS`.
-
-### 2. Builder / Character Stylist
-Follow [`docs/BUILDER_AND_STUDIO_CHECKLIST.md`](./docs/BUILDER_AND_STUDIO_CHECKLIST.md) to drop tables into `Workspace.MatchTables`, stage anchors into `Workspace.StageRigAnchors`, and the `75` catalog-dressed R15 rigs (`STR_001`..`STR_075`) into `ReplicatedStorage.StreamerRigs`.
-
-### 3. UI / Card Art / TikTok (`@teemobox2`)
-- Open [`docs/hud_prototype.html`](./docs/hud_prototype.html) in any browser to test the mobile contextual bar, Top-2 glowing tells, and `[?]` Odds compliance flow.
-- Use [`docs/ROSTER_AND_SYNERGIES_75.md`](./docs/ROSTER_AND_SYNERGIES_75.md) or [`docs/roster_75.csv`](./docs/roster_75.csv) when batch-rendering the 75 streamer portraits and scripting TikTok teasers.
+Every character is a fictional parody: a changed name, an original blocky look, original card art. The game uses no real photos, no real creator avatars, no real logos and no voice clones. "Drama" is playful and invented. If a name or tagline ever needs changing, edit `StreamerPublicConfig.luau`. Save data keys on `STR_xxx` ids, so renames are safe.

@@ -17,6 +17,7 @@ export type SeatBoardInput = {
 	DisplayName: string,
 	IsBot: boolean,
 	Slots: { [GameConfig.StatKey]: string }, -- StatKey -> StreamerId
+	SlotValues: { [GameConfig.StatKey]: number }?, -- rolled value per slot (falls back to the base stat)
 }
 
 export type CategoryClashStep = {
@@ -112,8 +113,10 @@ function ShowdownService.ResolveMatch(boards: { SeatBoardInput }, trendingCatego
 		local entries = {}
 		for _, board in ipairs(boards) do
 			local streamerId = board.Slots[category]
-			local rawStats = StreamerSecretStats.GetStats(streamerId)
-			local baseStat = (rawStats :: any)[category] :: number
+			local rolled = if board.SlotValues then board.SlotValues[category] else nil
+			local baseStat = if type(rolled) == "number"
+				then rolled
+				else (StreamerSecretStats.GetStats(streamerId) :: any)[category] :: number
 			local effective = baseStat
 			local tags: { string } = {}
 
@@ -139,7 +142,7 @@ function ShowdownService.ResolveMatch(boards: { SeatBoardInput }, trendingCatego
 			table.insert(entries, {
 				SeatId = board.SeatId,
 				StreamerId = streamerId,
-				DramaStat = rawStats.Drama,
+				DramaStat = StreamerSecretStats.GetStats(streamerId).Drama, -- Beef compares the cards' base Drama
 				BaseStat = baseStat,
 				EffectiveStat = effective,
 				PointsAwarded = 0,

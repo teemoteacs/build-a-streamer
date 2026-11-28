@@ -1,10 +1,10 @@
 --!strict
--- Lobby HUD v2 (reference layout, original art). Everything hugs the screen edges so the centre stays open
+-- INFLUENCER BATTLE lobby HUD (reference layout, original art). Everything hugs the screen edges so the centre stays open
 -- for the 3D rooftop:
 --   Left edge:   FREE / SHOP / SKINS / TITLES square icon tiles.
 --   Right edge:  floating STARTER PACK (price chip) · PROFILE / WIN ROAD / INDEX / CRATES tiles · floating LUCK dice.
 --   Top-right:   slim chips  ⏱ daily timer · PREMIUM · QUESTS.     Top-left (after Roblox buttons): ⚙ settings.
---   Bottom-left: FRIENDS BOOST + big cash readout + "+".            Bottom-centre: QUICK MATCH.
+--   Bottom-left: level + trophies, FRIENDS BOOST, big cash readout.  Bottom-centre: PLAY + VS AI.
 -- Phones get smaller tiles at 1:1 scale (touch targets >= 44px). Display only: buttons call back into the HUD.
 
 local Players = game:GetService("Players")
@@ -23,6 +23,7 @@ export type Callbacks = {
 	OnOpen: (name: string) -> (),
 	OnPlay1v1: () -> (),
 	OnPlay4P: () -> (),
+	OnPractice: () -> (),
 }
 
 export type Hud = {
@@ -31,6 +32,8 @@ export type Hud = {
 	UpdateProfile: (self: Hud, profile: any) -> (),
 	SetLuck: (self: Hud, multiplier: number) -> (),
 	SetBadge: (self: Hud, name: string, count: number) -> (),
+	PlayButton: GuiObject,
+	FreeTile: GuiObject,
 }
 
 local ICON = GameConfig.UI_ICONS
@@ -78,7 +81,7 @@ end
 
 function LobbyHud.new(playerGui: PlayerGui, callbacks: Callbacks): Hud
 	local gui = Instance.new("ScreenGui")
-	gui.Name = "BuildAStreamerLobbyHUD"
+	gui.Name = "IB_LobbyHUD"
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 9
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
@@ -140,8 +143,17 @@ function LobbyHud.new(playerGui: PlayerGui, callbacks: Callbacks): Hud
 		})
 	end
 
-	-- Left edge tiles, vertically centred.
-	local left = column(gui, "LeftTiles", Enum.HorizontalAlignment.Left, gap)
+	-- Left edge: 2x2 tile grid (Studs layout), vertically centred.
+	local left = Instance.new("Frame")
+	left.Name = "LeftTiles"
+	left.BackgroundTransparency = 1
+	left.Size = UDim2.fromOffset(tileSize * 2 + gap, tileSize * 2 + gap + 8)
+	left.Parent = gui
+	local grid = Instance.new("UIGridLayout")
+	grid.CellSize = UDim2.fromOffset(tileSize, tileSize)
+	grid.CellPadding = UDim2.fromOffset(gap, gap + 4)
+	grid.SortOrder = Enum.SortOrder.LayoutOrder
+	grid.Parent = left
 	left.AnchorPoint = Vector2.new(0, 0.5)
 	left.Position = UDim2.new(0, edge, 0.5, if compact then -8 else -20)
 	mkTile(left, "Free", "FREE", 1)
@@ -154,10 +166,10 @@ function LobbyHud.new(playerGui: PlayerGui, callbacks: Callbacks): Hud
 	right.AnchorPoint = Vector2.new(1, 0.5)
 	right.Position = UDim2.new(1, -edge + (if compact then 0 else 6), 0.5, if compact then -14 else -6)
 	local starter = UIKit.FloatIcon({
-		Label = "STARTER PACK",
+		Label = "BUNDLE",
 		Image = ICON.StarterPack,
 		Size = floatSize,
-		Price = "R$ 99",
+		Price = "R$ " .. tostring(GameConfig.DEV_PRODUCTS.CreatorBundle.PriceRobux),
 		LayoutOrder = 0,
 		Parent = right,
 		OnActivated = function()
@@ -211,7 +223,7 @@ function LobbyHud.new(playerGui: PlayerGui, callbacks: Callbacks): Hud
 		end,
 	})
 	chips.Premium = UIKit.SlimChip({
-		Label = "PREMIUM",
+		Label = "PASSES",
 		Top = Color3.fromRGB(192, 132, 252),
 		Bottom = Color3.fromRGB(124, 58, 237),
 		Width = if compact then 92 else 116,
@@ -252,10 +264,41 @@ function LobbyHud.new(playerGui: PlayerGui, callbacks: Callbacks): Hud
 	})
 	gear.Root.Position = UDim2.fromOffset(if compact then 172 else 200, if compact then 4 else 6)
 
+	-- Top-centre tab bar (Studs layout)
+	local tabs = row(gui, "TopTabs", 8)
+	tabs.AnchorPoint = Vector2.new(0.5, 0)
+	tabs.Position = UDim2.new(0.5, 0, 0, if compact then 4 else 6)
+	for i, t in ipairs({ { "SHOP", "Red", "Shop" }, { "PROFILE", "Blue", "Profile" }, { "WIN ROAD", "Green", "WinRoad" } }) do
+		UIKit.Button({
+			Color = t[2] :: any,
+			Label = t[1],
+			Width = if compact then 96 else 136,
+			Height = 44,
+			TextSize = if compact then 17 else 21,
+			LayoutOrder = i,
+			Parent = tabs,
+			OnActivated = function()
+				callbacks.OnOpen(t[3])
+			end,
+		})
+	end
+
 	-- Bottom-left currency.
 	local bottomLeft = column(gui, "Currency", Enum.HorizontalAlignment.Left, 2)
 	bottomLeft.AnchorPoint = Vector2.new(0, 1)
 	bottomLeft.Position = UDim2.new(0, edge, 1, -edge)
+	local levelLbl = UIKit.Text(bottomLeft, {
+		Text = "🏆 0",
+		Font = Theme.Font.Display,
+		Size = if compact then 20 else 26,
+		Color = Color3.fromRGB(150, 220, 255),
+		Outline = 3.5,
+		XAlign = Enum.TextXAlignment.Left,
+		Name = "Level",
+	})
+	levelLbl.AutomaticSize = Enum.AutomaticSize.X
+	levelLbl.Size = UDim2.fromOffset(0, if compact then 24 else 32)
+	levelLbl.LayoutOrder = -2
 	local boost = UIKit.Text(bottomLeft, {
 		Text = "FRIENDS BOOST: +0%",
 		Font = Theme.Font.Display,
@@ -304,26 +347,78 @@ function LobbyHud.new(playerGui: PlayerGui, callbacks: Callbacks): Hud
 		end,
 	})
 
-	-- Bottom-centre quick match (the in-world tables also seat you).
+	-- Bottom-centre: PLAY (quick match, a real rival if one is waiting) + VS AI (instant practice).
+	local playRow = row(gui, "PlayRow", 12)
+	playRow.AnchorPoint = Vector2.new(0.5, 1)
+	playRow.Position = UDim2.new(0.5, if compact then 70 else 0, 1, -edge)
+	-- Wide level bar above PLAY (Studs layout)
+	local barW = if compact then 290 else 400
+	local xpTrack = Instance.new("Frame")
+	xpTrack.Name = "LevelBar"
+	xpTrack.AnchorPoint = Vector2.new(0.5, 1)
+	xpTrack.Position = UDim2.new(0.5, if compact then 70 else 0, 1, -edge - (if compact then 58 else 72))
+	xpTrack.Size = UDim2.fromOffset(barW, if compact then 22 else 26)
+	xpTrack.BackgroundColor3 = Color3.fromRGB(44, 47, 56)
+	xpTrack.Parent = gui
+	UIKit.Corner(xpTrack, 6)
+	local xs = Instance.new("UIStroke")
+	xs.Color = Color3.fromRGB(17, 18, 23)
+	xs.Thickness = 3
+	xs.Parent = xpTrack
+	local xpFill = Instance.new("Frame")
+	xpFill.Name = "Fill"
+	xpFill.BackgroundColor3 = Color3.fromRGB(255, 160, 40)
+	xpFill.Size = UDim2.fromScale(0, 1)
+	xpFill.Parent = xpTrack
+	UIKit.Corner(xpFill, 6)
+	local xfg = Instance.new("UIGradient")
+	xfg.Rotation = 90
+	xfg.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(200, 200, 200))
+	xfg.Parent = xpFill
+	local xpText = UIKit.Text(xpTrack, {
+		Text = "Level 1",
+		Size = if compact then 15 else 18,
+		Outline = 2.5,
+		Name = "LevelText",
+		ZIndex = 3,
+	})
+	xpText.Size = UDim2.fromScale(1, 1)
 	local quick = UIKit.Button({
 		Color = "Green",
-		Label = "QUICK MATCH",
+		Label = "PLAY",
 		Icon = "⚔️",
-		Height = if compact then 46 else 56,
-		TextSize = if compact then 20 else 26,
-		Parent = gui,
+		Width = if compact then 150 else 210,
+		Height = if compact then 50 else 62,
+		TextSize = if compact then 24 else 30,
+		LayoutOrder = 1,
+		Parent = playRow,
 		OnActivated = callbacks.OnPlay1v1,
 	})
-	quick.Root.AnchorPoint = Vector2.new(0.5, 1)
-	quick.Root.Position = UDim2.new(0.5, if compact then 70 else 0, 1, -edge)
+	UIKit.Button({
+		Color = "Blue",
+		Label = "VS AI",
+		Icon = "🤖",
+		Width = if compact then 120 else 150,
+		Height = if compact then 50 else 62,
+		TextSize = if compact then 18 else 22,
+		LayoutOrder = 2,
+		Parent = playRow,
+		OnActivated = callbacks.OnPractice,
+	})
 
-	-- Daily countdown to next UTC midnight (display only).
+	-- Daily chip: "CLAIM!" when the server says today's reward is ready, else the server-time countdown.
+	local dailyInfo: any = nil
 	task.spawn(function()
 		while gui.Parent do
-			local secs = 86400 - (os.time() % 86400)
-			chips.Timer:SetLabel(
-				string.format("⏱ %02d:%02d:%02d", math.floor(secs / 3600), math.floor(secs / 60) % 60, secs % 60)
-			)
+			if dailyInfo and dailyInfo.CanClaim then
+				chips.Timer:SetLabel("🎁 CLAIM!")
+			else
+				local target = if dailyInfo then dailyInfo.NextClaimAt else (math.floor(os.time() / 86400) + 1) * 86400
+				local secs = math.max(0, math.floor(target - Workspace:GetServerTimeNow()))
+				chips.Timer:SetLabel(
+					string.format("⏱ %02d:%02d:%02d", math.floor(secs / 3600), math.floor(secs / 60) % 60, secs % 60)
+				)
+			end
 			task.wait(1)
 		end
 	end)
@@ -352,11 +447,22 @@ function LobbyHud.new(playerGui: PlayerGui, callbacks: Callbacks): Hud
 
 	local hud = {} :: Hud
 	hud.Gui = gui
+	hud.PlayButton = quick.Root
+	hud.FreeTile = tiles.Free.Root
 	function hud.SetVisible(_self: Hud, visible: boolean)
 		gui.Enabled = visible
 	end
 	function hud.UpdateProfile(_self: Hud, profile: any)
 		cash.Text = formatCash(profile.Cash or 0)
+		levelLbl.Text = string.format("🏆 %d", profile.Trophies or 0)
+		xpText.Text = string.format("Level %d  ·  %d / %d XP", profile.Level or 1, profile.XP or 0, profile.XPNeeded or 100)
+		xpFill.Size = UDim2.fromScale(math.clamp((profile.XP or 0) / math.max(1, profile.XPNeeded or 100), 0, 1), 1)
+		dailyInfo = profile.Daily
+		local badges = profile.Badges or {}
+		hud:SetBadge("Free", badges.Free or 0)
+		hud:SetBadge("Quests", badges.Quests or 0)
+		hud:SetBadge("WinRoad", badges.WinRoad or 0)
+		hud:SetBadge("Crates", badges.Crates or 0)
 	end
 	function hud.SetLuck(_self: Hud, multiplier: number)
 		luck:SetLabel(string.format("%sX LUCK", (string.format("%.2f", multiplier):gsub("%.?0+$", ""))))

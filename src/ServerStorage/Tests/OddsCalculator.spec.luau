@@ -48,24 +48,24 @@ return function(t: any)
 		t.expectTrue(OddsCalculator.GetExactPercentages(ctx(false, false)).Secret > 0)
 	end)
 
-	t.it("luck multiplier is 1x / 2x / 1.25x / 2.25x", function()
+	t.it("paid luck no longer exists: only earned Collector luck changes the multiplier", function()
 		t.expectNear(OddsCalculator.GetLuckMultiplier(ctx(false, false)), 1, 1e-9)
-		t.expectNear(OddsCalculator.GetLuckMultiplier(ctx(true, false)), 2, 1e-9)
+		t.expectNear(OddsCalculator.GetLuckMultiplier(ctx(true, false)), 1, 1e-9)
 		t.expectNear(OddsCalculator.GetLuckMultiplier(ctx(false, true)), 1.25, 1e-9)
-		t.expectNear(OddsCalculator.GetLuckMultiplier(ctx(true, true)), 2.25, 1e-9)
+		t.expectNear(OddsCalculator.GetLuckMultiplier(ctx(true, true)), 1.25, 1e-9)
 	end)
 
-	t.it("luck only changes Mythic and Secret (Common pays for it)", function()
+	t.it("collector luck only changes Mythic and Secret (Common pays for it)", function()
 		if GameConfig.LUCK.Model ~= "MythicSecretOnly" then
 			return
 		end
 		local base = OddsCalculator.GetExactPercentages(ctx(false, false))
-		local lucky = OddsCalculator.GetExactPercentages(ctx(true, false))
+		local lucky = OddsCalculator.GetExactPercentages(ctx(false, true))
 		t.expectEq(lucky.Rare, base.Rare)
 		t.expectEq(lucky.Epic, base.Epic)
 		t.expectEq(lucky.Legendary, base.Legendary)
-		t.expectNear(lucky.Mythic, base.Mythic * 2, 0.05)
-		t.expectNear(lucky.Secret, base.Secret * 2, 0.05)
+		t.expectNear(lucky.Mythic, base.Mythic * 1.25, 0.06)
+		t.expectNear(lucky.Secret, base.Secret * 1.25, 0.06)
 		t.expectTrue(lucky.Common < base.Common)
 	end)
 

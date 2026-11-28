@@ -1,76 +1,76 @@
-Id,DisplayName,Platform,Rarity,Bucket,Popularity,Wealth,Comedy,Influence,Drama,Grind,Avg,Top2Tells,Tagline
-STR_001,IShowBark,BloxTube,Mythic,IRL,98,86,95,94,91,84,91.3,Popularity / Comedy,Barks at the mic & backflips off desks
-STR_002,Kai Cenut,Twich,Mythic,IRL,97,90,93,99,76,96,91.8,Influence / Popularity,30-day nonstop subathon chaos room
-STR_003,RayAsianBoy,Twich,Epic,IRL,68,55,86,74,42,72,66.2,Comedy / Influence,Wholesome English lessons gone viral
-STR_004,FanumTax,Twich,Epic,IRL,72,68,88,79,64,60,71.8,Comedy / Influence,Takes 30% of every plate at the table
-STR_005,DukeDenniz,Twich,Legendary,IRL,84,78,76,94,68,74,79.0,Influence / Popularity,Unspoken aura from 1987
-STR_006,AgentDouble0,Twich,Rare,IRL,58,56,62,60,48,80,60.7,Grind / Comedy,100-hour gaming marathon forehead
-STR_007,SketchyBoy,Shorts,Epic,IRL,74,60,89,82,52,64,70.2,Comedy / Influence,What's up brother?! Special teams!
-STR_008,Adin Loss,Kickoff,Legendary,IRL,85,92,68,82,95,62,80.7,Drama / Wealth,High-roller giveaway disaster magnet
-STR_009,NeonGlasses,Kickoff,Common,IRL,42,38,36,44,71,45,46.0,Drama / Grind,Chased through every mall on Earth
-STR_010,Lacyy,Twich,Rare,IRL,54,52,68,62,76,58,61.7,Drama / Comedy,Professional parasocial clip farmer
-STR_011,JasonTheWeenie,Twich,Rare,IRL,56,48,77,65,54,64,60.7,Comedy / Influence,Rizz song merchant in 480p
-STR_012,PlaqueBoyMaxx,Twich,Rare,IRL,55,50,64,68,52,78,61.2,Grind / Influence,5-star studio beat cookup
-STR_013,StableRonaldo,Twich,Common,IRL,46,42,65,48,50,58,51.5,Comedy / Grind,Loudest mic peak in North America
-STR_014,ExtraEmilee,Twich,Common,IRL,40,38,66,45,36,62,47.8,Comedy / Grind,Zero social anxiety sidewalk quests
-STR_015,QuesoOh,Twich,Mythic,Variety,95,84,99,92,72,94,89.3,Comedy / Popularity,1x1 Lego piece earthquake slam
-STR_016,Jynxzy,Twich,Legendary,Variety,86,78,92,88,74,94,85.3,Grind / Comedy,Kicks webcam across room on Good Aim
-STR_017,xQcow,Kickoff,Legendary,Variety,88,91,78,84,93,96,88.3,Grind / Drama,22-hour gibberish speedrun & flex
-STR_018,Tylerr1,Twich,Epic,Variety,74,68,82,72,85,90,78.5,Grind / Drama,6'5 powerhouse headset dent
-STR_019,PenguinZero,BloxTube,Epic,Variety,78,72,84,88,70,68,76.7,Influence / Comedy,White tee deadpan internet judge
-STR_020,Dr. Disconnected,Kickoff,Epic,Variety,70,74,68,64,90,62,71.3,Drama / Wealth,2-time sunglasses scandal storm
-STR_021,Asmonroach,Twich,Rare,Variety,62,64,56,68,79,65,65.7,Drama / Influence,2-dollar steak & attic commentary
-STR_022,HasanAbiParody,Twich,Rare,Variety,58,66,48,64,81,70,64.5,Drama / Grind,8-hour pause button political debate
-STR_023,Ludwiggers,BloxTube,Rare,Variety,64,75,68,66,46,60,63.2,Wealth / Comedy,Chessboxing mogul event host
-STR_024,Valkyraee,BloxTube,Common,Variety,52,50,48,54,42,64,51.7,Grind / Influence,Screaming impostor lobby queen
-STR_025,Pokimanee,Twich,Rare,Variety,66,74,52,68,77,54,65.2,Drama / Wealth,OG variety royalty & cookie drama
-STR_026,Sykkunoo,Twich,Common,Variety,48,46,63,50,30,52,48.2,Comedy / Grind,Covers mouth giggle troll
-STR_027,Fusliee,Twich,Common,Variety,44,45,62,48,34,55,48.0,Comedy / Grind,Guitar power-chord variety vibes
-STR_028,Mr. Feast,BloxTube,Mythic,Challenge,99,99,78,96,74,92,89.7,Popularity / Wealth,"Last to leave circle wins $1,000,000"
-STR_029,KSL,BloxTube,Legendary,Challenge,91,93,84,86,82,74,85.0,Wealth / Popularity,Forehead laugh & Thick Of It
-STR_030,LoganPawl,BloxTube,Epic,Challenge,76,86,54,70,89,62,72.8,Drama / Wealth,Hydration bottle controversy magnet
-STR_031,AirrackParody,BloxTube,Common,Challenge,50,48,46,44,40,67,49.2,Grind / Popularity,Sneaking into 100 islands stunt
-STR_032,RyanPenny,BloxTube,Rare,Challenge,64,58,66,68,32,81,61.5,Grind / Influence,Crossed the country on 1 penny
-STR_033,MarkRobber,BloxTube,Epic,Challenge,82,85,72,88,30,76,72.2,Influence / Wealth,Glitter-bomb NASA squirrel engineer
-STR_034,DudePerfekt,BloxTube,Rare,Challenge,68,76,60,62,28,64,59.7,Wealth / Popularity,Full-court stadium trickshot scream
-STR_035,SidemenBehz,BloxTube,Common,Challenge,46,52,64,48,38,50,49.7,Comedy / Wealth,Sunday charity matchchaos
-STR_036,LazarBeamm,BloxTube,Rare,Challenge,62,58,80,60,44,52,59.3,Comedy / Popularity,Code Lazar meme skybase
-STR_037,Markiplierr,BloxTube,Legendary,Challenge,92,84,88,91,38,82,79.2,Popularity / Influence,WAS THAT THE BITE OF 87?!
-STR_038,Jacksepticeyee,BloxTube,Epic,Challenge,80,74,86,78,36,74,71.3,Comedy / Popularity,TOP OF THE MORNIN megaphone
-STR_039,CoryxShinobi,BloxTube,Legendary,Challenge,90,78,94,92,34,62,75.0,Comedy / Influence,"Vanishes 9 months, hits #1 Trending"
-STR_040,Flamingoo,BloxTube,Legendary,Roblox,88,82,95,90,68,78,83.5,Comedy / Influence,Admin-command chaos screamer
-STR_041,KreekKraft,BloxTube,Epic,Roblox,76,68,64,82,62,90,73.7,Grind / Influence,Flannel shirt 24/7 live event tracker
-STR_042,CaylusBlox,Shorts,Rare,Roblox,60,56,76,58,42,68,60.0,Comedy / Grind,Hyper-cut simulator loud reactions
-STR_043,LankyBoxers,Shorts,Epic,Roblox,78,86,66,74,72,84,76.7,Wealth / Grind,Brainrot plushie dual-host overload
-STR_044,DenisDailyCat,BloxTube,Common,Roblox,52,48,62,50,26,46,47.3,Comedy / Popularity,Sir Meows A Lot obby nostalgia
-STR_045,SketchBlox,BloxTube,Common,Roblox,48,44,68,46,34,48,48.0,Comedy / Popularity,Orange twin chaos builder
-STR_046,Tofuu,BloxTube,Common,Roblox,46,52,50,48,36,62,49.0,Grind / Wealth,Classic simulator hype pioneer
-STR_047,RussoPlays,BloxTube,Common,Roblox,44,46,52,64,32,54,48.7,Influence / Grind,Blue hair RB Battles host
-STR_048,TanqR,Shorts,Rare,Roblox,56,48,52,64,46,79,57.5,Grind / Influence,360 flick-shot masked sniper
-STR_049,Foltyn,Shorts,Common,Roblox,44,40,50,42,54,68,49.7,Grind / Drama,Bedwars sweat keyboard smasher
-STR_050,SteakEgg,Shorts,Rare,Roblox,54,44,78,60,52,62,58.3,Comedy / Grind,Screaming egg head meme shorts
-STR_051,KonekoCat,Kickoff,Common,Roblox,40,38,44,42,69,46,46.5,Drama / Grind,Commentary drama archive
-STR_052,PokeBlox,BloxTube,Common,Roblox,45,48,61,44,38,46,47.0,Comedy / Wealth,Roleplay mansion throwback
-STR_053,ItsFunneh,BloxTube,Rare,Roblox,64,60,75,66,28,72,60.8,Comedy / Grind,Krew squad comedy marathon
-STR_054,NinjuhLowTaper,Twich,Legendary,Comp,91,88,78,86,74,84,83.5,Popularity / Wealth,Imagine if Ninjuh got a low taper fade
-STR_055,DreamMask,BloxTube,Epic,Comp,78,72,56,80,89,68,73.8,Drama / Influence,1-in-7.5-trillion speedrun drama
-STR_056,TommyInnitParody,Twich,Common,Comp,52,46,68,50,54,44,52.3,Comedy / Drama,Loud British jump-cut laugh
-STR_057,TechnoCrown,BloxTube,Mythic,Comp,94,80,92,98,40,97,83.5,Influence / Grind,Undefeated PvP legend never dies
-STR_058,DanTDMM,BloxTube,Epic,Comp,85,78,74,88,42,76,73.8,Influence / Popularity,Diamond minecart OG lab legend
-STR_059,Sapnapp,Kickoff,Common,Comp,44,42,48,46,52,65,49.5,Grind / Drama,Manhunt hunter flame headband
-STR_060,GogglesNotFound,Twich,Common,Comp,46,44,62,48,38,44,47.0,Comedy / Influence,Clout goggles screaming runner
-STR_061,Tfuee,Kickoff,Rare,Comp,62,74,54,60,64,78,65.3,Grind / Wealth,Default skin tournament king
-STR_062,Bughaa,Twich,Common,Comp,48,70,42,44,36,60,50.0,Wealth / Grind,$3M World Cup trophy teen
-STR_063,Clixx,Twich,Rare,Comp,58,68,56,60,76,74,65.3,Drama / Grind,Box-fight trash-talk wager machine
-STR_064,Mongraall,Twich,Common,Comp,44,46,64,42,58,66,53.3,Grind / Comedy,SHING SHING SHING mic blowout
-STR_065,NickEhFamily,Twich,Epic,Comp,76,70,78,86,36,84,71.7,Influence / Grind,Never back down never what?!
-STR_066,Ironmousey,Twich,Rare,VTuber,58,56,68,66,38,82,61.3,Grind / Comedy,Opera demon subathon record breaker
-STR_067,GawrShark,BloxTube,Common,VTuber,54,46,66,52,28,38,47.3,Comedy / Popularity,Single letter 'a' broke the internet
-STR_068,Filiann,Twich,Common,VTuber,42,38,69,44,46,52,48.5,Comedy / Grind,Full-body VR backflip wall crash
-STR_069,ShylilyOrca,Twich,Common,VTuber,44,42,63,48,50,48,49.2,Comedy / Drama,Womp womp chat instigator
-STR_070,NeuroBotAI,Twich,Common,VTuber,40,36,70,46,58,60,51.7,Comedy / Grind,Savage AI roasting her own creator
-STR_071,KhabyHands,Shorts,Common,Shorts,68,62,64,50,24,42,51.7,Popularity / Comedy,Silent two-hand shrug billionaire
-STR_072,ZachKingMagic,Shorts,Common,Shorts,64,54,60,52,22,48,50.0,Popularity / Comedy,Seamless jump-cut broom illusion
-STR_073,2016 Prime Pewds,BloxTube,Secret,Secret,100,94,96,99,88,92,94.8,Popularity / Influence,Brofist dynasty at peak internet power
-STR_074,1B Gold Mr. Feast,BloxTube,Secret,Secret,100,100,88,98,84,96,94.3,Popularity / Wealth,Bought Antarctica for a 60-second video
-STR_075,Galactic QuesoOh,Twich,Secret,Secret,96,90,100,95,92,98,95.2,Comedy / Grind,Gravitational pull bends all 6 stat bars
+Id,Name,Platform,Rarity,Bucket,Tagline,Popularity,Wealth,Comedy,Influence,Drama,Grind
+STR_001,"IShowBark",BloxTube,Mythic,IRL,"Barks at the mic & backflips off desks",98,86,95,94,91,84
+STR_002,"Kai Senap",Twich,Mythic,IRL,"30-day nonstop subathon chaos room",97,90,93,99,76,96
+STR_003,"Rayzor Ray",Twich,Epic,IRL,"Wholesome language lessons gone viral",68,55,86,74,42,72
+STR_004,"Snackum Tax",Twich,Epic,IRL,"Takes 30% of every plate at the table",72,68,88,79,64,60
+STR_005,"Duke Dunkin",Twich,Legendary,IRL,"Unspoken aura since 1987",84,78,76,94,68,74
+STR_006,"Agent Snooze",Twich,Rare,IRL,"100-hour gaming marathon,zero naps",58,56,62,60,48,80
+STR_007,"Sketchy Brother",Shorts,Epic,IRL,"Says 'what's up brother' to every NPC",74,60,89,82,52,64
+STR_008,"Adin Loss",Kickoff,Legendary,IRL,"High-roller giveaway disaster magnet",85,92,68,82,95,62
+STR_009,"NeonGlasses",Kickoff,Common,IRL,"Chased through every mall on Earth",42,38,36,44,71,45
+STR_010,"Lazyy",Twich,Rare,IRL,"Professional clip farmer",54,52,68,62,76,58
+STR_011,"JasonTheWeenie",Twich,Rare,IRL,"Rizz song merchant in 480p",56,48,77,65,54,64
+STR_012,"Plaque Attack Max",Twich,Rare,IRL,"5-star studio beat cookup",55,50,64,68,52,78
+STR_013,"StableRonaldo",Twich,Common,IRL,"Loudest mic peak in the hemisphere",46,42,65,48,50,58
+STR_014,"Extra Emmy",Twich,Common,IRL,"Zero social anxiety sidewalk quests",40,38,66,45,36,62
+STR_015,"QuesoOh",Twich,Mythic,Variety,"1x1 plastic brick earthquake stomp",95,84,99,92,72,94
+STR_016,"Jinxy Jinx",Twich,Legendary,Variety,"Kicks the webcam across the room on a good aim",86,78,92,88,74,94
+STR_017,"xQcow",Kickoff,Legendary,Variety,"22-hour gibberish speedrun & flex",88,91,78,84,93,96
+STR_018,"Tantrum Tyler",Twich,Epic,Variety,"6'5 powerhouse,headset has dents",74,68,82,72,85,90
+STR_019,"PenguinZero",BloxTube,Epic,Variety,"White tee deadpan internet judge",78,72,84,88,70,68
+STR_020,"Dr. Lagspect",Kickoff,Epic,Variety,"Back-to-back lag champion in sunglasses",70,74,68,64,90,62
+STR_021,"Asmonroach",Twich,Rare,Variety,"2-dollar steak & attic commentary",62,64,56,68,79,65
+STR_022,"Pausin' Abi",Twich,Rare,Variety,"Pauses every video for an 8-hour reaction",58,66,48,64,81,70
+STR_023,"Ludwiggles",BloxTube,Rare,Variety,"Chessboxing mogul event host",64,75,68,66,46,60
+STR_024,"Valkyray",BloxTube,Common,Variety,"Screaming impostor lobby queen",52,50,48,54,42,64
+STR_025,"Pokimoney",Twich,Rare,Variety,"OG variety royalty with a cookie empire",66,74,52,68,77,54
+STR_026,"Sykunoodle",Twich,Common,Variety,"Covers mouth giggle troll",48,46,63,50,30,52
+STR_027,"Fuzzlie",Twich,Common,Variety,"Guitar power-chord variety vibes",44,45,62,48,34,55
+STR_028,"MrFeast",BloxTube,Mythic,Challenge,"Last to leave the circle wins $1,000,000",99,99,78,96,74,92
+STR_029,"KSighs",BloxTube,Legendary,Challenge,"Forehead laugh & a one-hit wonder song",91,93,84,86,82,74
+STR_030,"LoganPawl",BloxTube,Epic,Challenge,"Hydration bottle hype magnet",76,86,54,70,89,62
+STR_031,"Airwreck",BloxTube,Common,Challenge,"Sneaks onto 100 islands for one stunt",50,48,46,44,40,67
+STR_032,"RyanPenny",BloxTube,Rare,Challenge,"Crossed the country on 1 penny",64,58,66,68,32,81
+STR_033,"MarkRobber",BloxTube,Epic,Challenge,"Glitter-bomb squirrel engineer",82,85,72,88,30,76
+STR_034,"DudePerfekt",BloxTube,Rare,Challenge,"Full-court stadium trickshot scream",68,76,60,62,28,64
+STR_035,"Sideguys",BloxTube,Common,Challenge,"Sunday charity match chaos",46,52,64,48,38,50
+STR_036,"LazerBeamz",BloxTube,Rare,Challenge,"Meme skybase with a secret code",62,58,80,60,44,52
+STR_037,"Markiplyer",BloxTube,Legendary,Challenge,"Screams at every jumpscare,even the menu",92,84,88,91,38,82
+STR_038,"Jackseptic Guy",BloxTube,Epic,Challenge,"Top-of-the-morning megaphone",80,74,86,78,36,74
+STR_039,"Cory Kenshine",BloxTube,Legendary,Challenge,"Vanishes 9 months,returns at #1",90,78,94,92,34,62
+STR_040,"Flamingle",BloxTube,Legendary,Roblox,"Admin-command chaos screamer",88,82,95,90,68,78
+STR_041,"KreekKraft",BloxTube,Epic,Roblox,"Flannel shirt 24/7 live event tracker",76,68,64,82,62,90
+STR_042,"Kaylus Blox",Shorts,Rare,Roblox,"Hyper-cut simulator loud reactions",60,56,76,58,42,68
+STR_043,"LankyBoxers",Shorts,Epic,Roblox,"Plushie dual-host overload",78,86,66,74,72,84
+STR_044,"Denny Daily",BloxTube,Common,Roblox,"Obby nostalgia with a cat sidekick",52,48,62,50,26,46
+STR_045,"Scribble Blox",BloxTube,Common,Roblox,"Orange twin chaos builder",48,44,68,46,34,48
+STR_046,"Tofoo",BloxTube,Common,Roblox,"Classic simulator hype pioneer",46,52,50,48,36,62
+STR_047,"Rustoplays",BloxTube,Common,Roblox,"Blue hair battle-show host",44,46,52,64,32,54
+STR_048,"TankR",Shorts,Rare,Roblox,"360 flick-shot masked sniper",56,48,52,64,46,79
+STR_049,"Foltron",Shorts,Common,Roblox,"Bed-defense sweat keyboard smasher",44,40,50,42,54,68
+STR_050,"SteakEgg",Shorts,Rare,Roblox,"Screaming egg head meme shorts",54,44,78,60,52,62
+STR_051,"KonekoCat",Kickoff,Common,Roblox,"Keeps a giant archive of meme lore",40,38,44,42,69,46
+STR_052,"PokeBlox",BloxTube,Common,Roblox,"Roleplay mansion throwback",45,48,61,44,38,46
+STR_053,"ItsFunbun",BloxTube,Rare,Roblox,"Squad comedy marathon",64,60,75,66,28,72
+STR_054,"NinjuhLowTaper",Twich,Legendary,Comp,"Imagine if Ninjuh got a low taper fade",91,88,78,86,74,84
+STR_055,"DreamMask",BloxTube,Epic,Comp,"Speedruns blocky games in a smiley mask",78,72,56,80,89,68
+STR_056,"TommyInbox",Twich,Common,Comp,"Loud jump-cut laugh in every video",52,46,68,50,54,44
+STR_057,"Pixel Paladin",BloxTube,Mythic,Comp,"Undefeated block-game PvP legend",94,80,92,98,40,97
+STR_058,"DanTMD",BloxTube,Epic,Comp,"Diamond minecart OG lab legend",85,78,74,88,42,76
+STR_059,"Sapnope",Kickoff,Common,Comp,"Manhunt hunter flame headband",44,42,48,46,52,65
+STR_060,"GogglesNotFound",Twich,Common,Comp,"Clout goggles screaming runner",46,44,62,48,38,44
+STR_061,"Tfoo",Kickoff,Rare,Comp,"Default skin tournament king",62,74,54,60,64,78
+STR_062,"Buggah",Twich,Common,Comp,"Won a giant trophy in a default skin",48,70,42,44,36,60
+STR_063,"Clixxer",Twich,Rare,Comp,"Box-fight trash-talk machine",58,68,56,60,76,74
+STR_064,"Mongrill",Twich,Common,Comp,"SHING SHING SHING mic blowout",44,46,64,42,58,66
+STR_065,"NickEhFamily",Twich,Epic,Comp,"Never back down,never what?!",76,70,78,86,36,84
+STR_066,"Steelmouse",Twich,Rare,VTuber,"Opera demon subathon record breaker",58,56,68,66,38,82
+STR_067,"Gurgle Shark",BloxTube,Common,VTuber,"A single letter 'a' broke the internet",54,46,66,52,28,38
+STR_068,"Filiyawn",Twich,Common,VTuber,"Full-body VR backflip wall crash",42,38,69,44,46,52
+STR_069,"Shyorca",Twich,Common,VTuber,"Womp womp chat instigator",44,42,63,48,50,48
+STR_070,"NeuraBot",Twich,Common,VTuber,"AI co-host that roasts her own creator",40,36,70,46,58,60
+STR_071,"KhabyHands",Shorts,Common,Shorts,"Silent two-hand shrug billionaire",68,62,64,50,24,42
+STR_072,"Zack Kingdom",Shorts,Common,Shorts,"Seamless jump-cut broom illusion",64,54,60,52,22,48
+STR_073,"BroFist Prime",BloxTube,Secret,Secret,"Brofist dynasty at peak internet power",100,94,96,99,88,92
+STR_074,"Golden MrFeast",BloxTube,Secret,Secret,"Bought a glacier for a 60-second video",100,100,88,98,84,96
+STR_075,"Galactic QuesoOh",Twich,Secret,Secret,"Gravitational pull bends all 6 stat bars",96,90,100,95,92,98

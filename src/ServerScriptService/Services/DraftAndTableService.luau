@@ -1,11 +1,13 @@
 --!strict
--- Complete Table & 6-Spin Draft State Machine (1v1 + 4P FFA):
--- - 3s (1v1) / 8s (4P) AI Bot backfill + AFK auto-slot + mid-match disconnect bot takeover
--- - Round-1 2x TRENDING category reveal
--- - Hidden server stats + randomized Top-2 Glowing Stat Tells
--- - Match-1 Mythic Pity + 2-Loss Epic+ Comeback Pity
--- - Swap + Steal Shield + Victim +1 Free Reroll Consolation
--- - 6s Last-Chance Window (Shuffle & +1 Extra Spin) + Free Boss Bot Streak Redemption
+-- Tables, matchmaking, draft and battle (server authority).
+--
+-- Flow per table:  Idle → Queueing (countdown, bot backfill / "needs an opponent" invite) → Trending
+--   → Drafting (6 spins: each card + all six rolled stats is revealed, the player locks ONE stat into an empty slot)
+--   → LastChance (free SWAP, READY) → Battle (mode) → payouts → Idle.
+-- Battle modes (per table):  "StatShowdown"  pick-a-stat rounds, first to 3 (ShowdownRules)
+--                            "ArenaAutoBattle" seeded HP auto-battle (BattleService)
+-- Powerups are EARNED: one free REROLL + one free SWAP per match, plus tokens from rewards. STEAL is token-only.
+-- Disconnects become bots so the remaining players always finish.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,216 +16,164 @@ local ServerStorage = game:GetService("ServerStorage")
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local OddsCalculator = require(ReplicatedStorage.Shared.OddsCalculator)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local ShowdownRules = require(ReplicatedStorage.Shared.ShowdownRules)
 local StreamerPublicConfig = require(ReplicatedStorage.Shared.StreamerPublicConfig)
 local StreamerSecretStats = require(ServerStorage.Private.StreamerSecretStats)
 
 local BattleService = require(script.Parent.BattleService)
 local ComplianceAndAnalytics = require(script.Parent.ComplianceAndAnalytics)
 local DataService = require(script.Parent.DataService)
-local MonetizationService = require(script.Parent.MonetizationService)
+local ProgressionService = require(script.Parent.ProgressionService)
 local RateLimiter = require(script.Parent.RateLimiter)
+local RosterService = require(script.Parent.RosterService)
 local ShowdownService = require(script.Parent.ShowdownService)
 
 local DraftAndTableService = {}
 
+type StatMap = { [string]: number }
+type SlotCard = { Id: string, Stats: StatMap }
+
 type SeatState = {
 	SeatId: string,
 	Player: Player?,
+	UserId: number,
 	DisplayName: string,
 	IsBot: boolean,
-	Slots: { [GameConfig.StatKey]: string },
-	CurrentCardId: string?,
+	MainId: string,
+	SlotCards: { [string]: SlotCard }, -- StatKey -> card that fills it
+	CurrentCard: SlotCard?,
 	IsCurrentCardNew: boolean,
-	CurrentTopTwo: { GameConfig.StatKey }?,
-	SelectedSlotThisRound: GameConfig.StatKey?,
+	SelectedSlotThisRound: string?,
 	StealShielded: boolean,
-	StealsUsedThisMatch: number,
-	RevealAllActive: boolean,
-	ShuffleUnlocked: boolean,
-	ExtraSpinCardId: string?,
+	FreeRerollsLeft: number,
+	FreeSwapsLeft: number,
 	ReadyForShowdown: boolean,
-	BotSkill: string?, -- "Easy" | "Normal" | "Hard" (GameConfig.BOT_SKILL), bots only
+	BotSkill: string?,
+	Forfeited: boolean,
 }
+
+type Phase = "Idle" | "Queueing" | "Trending" | "Drafting" | "LastChance" | "Battle" | "Results"
 
 type TableSession = {
 	TableId: string,
-	MaxSeats: number, -- 2 for 1v1, 4 for 4P FFA
-	Phase: "Idle" | "Queueing" | "Trending" | "Drafting" | "LastChance" | "Showdown",
+	MaxSeats: number,
+	Mode: string,
+	Area: string, -- "Plaza" | "Rooftop" | "Virtual"
+	Phase: Phase,
 	Round: number,
 	TimeRemaining: number,
-	TrendingCategory: GameConfig.StatKey,
+	TrendingCategory: string,
 	IsRedemptionMatch: boolean,
 	Seats: { SeatState },
-	PendingStealIntent: { [number]: { TargetSeatId: string, StatKey: GameConfig.StatKey } },
-	MutexLocked: boolean,
+	Chairs: { Seat },
+	Showdown: ShowdownRules.State?,
+	PickDeadline: number,
+	PendingPick: string?,
+	MatchToken: number,
 }
 
 local tables: { [string]: TableSession } = {}
+local tableOrder: { string } = {}
 local playerTableMap: { [number]: string } = {}
+local changeListeners: { (tableId: string) -> () } = {}
 local rng = Random.new()
 
-local BOT_NAMES = { "ClipBot_99", "StreamSniperAI", "ChatMod_Bot", "SubGifterAI", "VibeCheckBot" }
+local BOT_NAMES = { "ClipBot_99", "StreamSniperAI", "ChatMod_Bot", "SubGifterAI", "VibeCheckBot", "LagSwitch_AI" }
 
-local function buildLuckContext(player: Player?): OddsCalculator.PlayerLuckContext
-	if not player then
-		return {
-			Has2xLuckPass = false,
-			HasCollectorBonus = false,
-			ComebackPityActive = false,
-			FirstMatchPityActive = false,
-		}
+---------------------------------------------------------------------------------------------------- helpers
+local function notifyChanged(session: TableSession)
+	for _, cb in ipairs(changeListeners) do
+		task.spawn(cb, session.TableId)
 	end
-	local profile = DataService.GetProfile(player)
-	return {
-		Has2xLuckPass = DataService.HasPass(player, "MythicLuck2x"),
-		HasCollectorBonus = if profile then profile.HasCollectorLuck else false,
-		ComebackPityActive = if profile
-			then (profile.LossStreak >= GameConfig.PITY.ConsecutiveLossesForComeback)
-			else false,
-		FirstMatchPityActive = if profile then (profile.MatchesPlayed == 0) else false,
-	}
 end
 
-local function rollStreamerForSeat(seat: SeatState, roundNum: number, excludeId: string?): string
-	local ctx = buildLuckContext(seat.Player)
-	local isFirstMatchMythic = ctx.FirstMatchPityActive
-		and (roundNum == GameConfig.PITY.FirstMatchGuaranteedMythicRound)
-	local isComebackRound = not isFirstMatchMythic
-		and ctx.ComebackPityActive
-		and (roundNum == GameConfig.PITY.ComebackGuaranteedRound)
-
-	local rarity = OddsCalculator.RollRarity(rng, ctx, isComebackRound, isFirstMatchMythic)
-	local pool = StreamerPublicConfig.GetIdsByRarity(rarity)
-	if #pool == 0 then
-		pool = StreamerPublicConfig.GetIdsByRarity("Common")
-	end
-
-	local chosen = pool[rng:NextInteger(1, #pool)]
-	if excludeId and #pool > 1 and chosen == excludeId then
-		for _, candidate in ipairs(pool) do
-			if candidate ~= excludeId then
-				chosen = candidate
-				break
-			end
-		end
-	end
-	return chosen
+local function slotValue(seat: SeatState, stat: string): number
+	local card = seat.SlotCards[stat]
+	return if card then (card.Stats[stat] or 0) else 0
 end
 
-local function getOpenSlots(seat: SeatState): { GameConfig.StatKey }
+local function slotIds(seat: SeatState): { [string]: string }
+	local out = {}
+	for stat, card in pairs(seat.SlotCards) do
+		out[stat] = card.Id
+	end
+	return out
+end
+
+local function slotValues(seat: SeatState): { [string]: number }
+	local out = {}
+	for stat in pairs(seat.SlotCards) do
+		out[stat] = slotValue(seat, stat)
+	end
+	return out
+end
+
+local function getOpenSlots(seat: SeatState): { string }
 	local open = {}
-	for _, key in ipairs(GameConfig.STAT_ORDER) do
-		if not seat.Slots[key] then
-			table.insert(open, key)
+	for _, stat in ipairs(GameConfig.STAT_ORDER) do
+		if not seat.SlotCards[stat] then
+			table.insert(open, stat)
 		end
 	end
 	return open
 end
 
--- Roster-wide mean per stat, used by Hard bots to judge comparative advantage ("this card is unusually good at X").
-local ROSTER_STAT_MEAN: { [string]: number } = {}
-do
-	local n = 0
-	for _, stats in pairs(StreamerSecretStats.STATS) do
-		n += 1
-		for _, key in ipairs(GameConfig.STAT_ORDER) do
-			ROSTER_STAT_MEAN[key] = (ROSTER_STAT_MEAN[key] or 0) + (stats :: any)[key]
-		end
-	end
-	for _, key in ipairs(GameConfig.STAT_ORDER) do
-		ROSTER_STAT_MEAN[key] /= math.max(n, 1)
-	end
-end
-
--- Best open slot for a card. `useAdvantage` scores (value - roster mean) instead of raw value.
-local function bestOpenSlot(
-	seat: SeatState,
-	streamerId: string,
-	trending: GameConfig.StatKey,
-	useAdvantage: boolean
-): GameConfig.StatKey
+-- Best empty slot for a card: the biggest value, with a small boost for the trending stat.
+local function bestOpenSlot(seat: SeatState, card: SlotCard, trending: string): string
 	local open = getOpenSlots(seat)
-	local stats = StreamerSecretStats.GetStats(streamerId)
-	local bestSlot = open[1]
-	local bestVal = -math.huge
-	for _, slotKey in ipairs(open) do
-		local v = (stats :: any)[slotKey] :: number
-		if useAdvantage then
-			v -= ROSTER_STAT_MEAN[slotKey]
-		end
-		if slotKey == trending then
-			v += 8
-		end
-		if v > bestVal then
-			bestVal = v
-			bestSlot = slotKey
+	local best = open[1]
+	local bestScore = -math.huge
+	for _, stat in ipairs(open) do
+		local score = (card.Stats[stat] or 0) + (if stat == trending then 6 else 0)
+		if score > bestScore then
+			bestScore = score
+			best = stat
 		end
 	end
-	return bestSlot
+	return best
 end
 
--- Bot slot choice by skill level (GameConfig.BOT_SKILL): Easy / Normal / Hard.
-local function chooseSmartBotSlot(seat: SeatState, streamerId: string, trending: GameConfig.StatKey): GameConfig.StatKey
+local function chooseBotSlot(seat: SeatState, card: SlotCard, trending: string): string
 	local skill = (GameConfig.BOT_SKILL :: any)[seat.BotSkill or GameConfig.BOT_SKILL.DefaultSkill]
-		or GameConfig.BOT_SKILL.Normal
 	if rng:NextNumber() < skill.BestPickChance then
-		return bestOpenSlot(seat, streamerId, trending, skill.UsesBattleWeights)
+		return bestOpenSlot(seat, card, trending)
 	end
 	local open = getOpenSlots(seat)
 	return open[rng:NextInteger(1, #open)]
 end
 
-local function broadcastTableState(session: TableSession)
-	for _, recipientSeat in ipairs(session.Seats) do
-		if recipientSeat.Player then
-			local publicSeats = {}
-			for _, s in ipairs(session.Seats) do
-				local isSelf = (s.SeatId == recipientSeat.SeatId)
-				table.insert(publicSeats, {
-					SeatId = s.SeatId,
-					DisplayName = s.DisplayName,
-					IsBot = s.IsBot,
-					Slots = s.Slots,
-					StealShielded = s.StealShielded,
-					CurrentCardId = s.CurrentCardId,
-					IsCurrentCardNew = if isSelf then s.IsCurrentCardNew else false,
-					-- Top-2 Tells are sent ONLY to the card owner
-					CurrentTopTwo = if isSelf then s.CurrentTopTwo else nil,
-					SelectedSlotThisRound = if isSelf then s.SelectedSlotThisRound else nil,
-					ShuffleUnlocked = if isSelf then s.ShuffleUnlocked else false,
-					ExtraSpinCardId = if isSelf then s.ExtraSpinCardId else nil,
-					ReadyForShowdown = s.ReadyForShowdown,
-				})
-			end
-
-			Remotes.GetEvent("DraftStateUpdate"):FireClient(recipientSeat.Player, {
-				TableId = session.TableId,
-				MaxSeats = session.MaxSeats,
-				Phase = session.Phase,
-				Round = session.Round,
-				TimeRemaining = session.TimeRemaining,
-				TrendingCategory = session.TrendingCategory,
-				Seats = publicSeats,
-			})
-
-			-- If player bought RevealAll for this match, privately send exact numbers for their current card
-			if recipientSeat.RevealAllActive and recipientSeat.CurrentCardId then
-				Remotes.GetEvent("PrivateStatReveal"):FireClient(recipientSeat.Player, {
-					Type = "RevealAll",
-					StreamerId = recipientSeat.CurrentCardId,
-					Stats = StreamerSecretStats.GetStats(recipientSeat.CurrentCardId),
-				})
-			end
-		end
+local function newSeat(player: Player?, seatId: string, displayName: string, botSkill: string?): SeatState
+	local main = ""
+	if player then
+		local profile = DataService.GetProfile(player)
+		main = if profile then profile.EquippedMain else ""
+	else
+		local ids = StreamerPublicConfig.GetIdsByRarity("Common")
+		main = ids[rng:NextInteger(1, #ids)]
 	end
+	return {
+		SeatId = seatId,
+		Player = player,
+		UserId = if player then player.UserId else 0,
+		DisplayName = displayName,
+		IsBot = player == nil,
+		MainId = main,
+		SlotCards = {},
+		CurrentCard = nil,
+		IsCurrentCardNew = false,
+		SelectedSlotThisRound = nil,
+		StealShielded = false,
+		FreeRerollsLeft = GameConfig.POWERUPS.Reroll.FreePerMatch,
+		FreeSwapsLeft = GameConfig.POWERUPS.Swap.FreePerMatch,
+		ReadyForShowdown = false,
+		BotSkill = botSkill,
+		Forfeited = false,
+	}
 end
 
 local function findSeatForPlayer(player: Player): (TableSession?, SeatState?)
 	local tableId = playerTableMap[player.UserId]
-	if not tableId then
-		return nil, nil
-	end
-	local session = tables[tableId]
+	local session = if tableId then tables[tableId] else nil
 	if not session then
 		return nil, nil
 	end
@@ -235,179 +185,515 @@ local function findSeatForPlayer(player: Player): (TableSession?, SeatState?)
 	return session, nil
 end
 
--- Executes a STEAL (Swap + Steal Shield + Victim +1 Free Reroll Next Match) inside session mutex
-local function executeStealSwap(
-	session: TableSession,
-	thiefSeat: SeatState,
-	targetSeatId: string,
-	statKey: GameConfig.StatKey
-): boolean
-	if session.MutexLocked or (session.Phase ~= "Drafting" and session.Phase ~= "LastChance") then
-		return false
-	end
-	session.MutexLocked = true
-
-	local targetSeat: SeatState? = nil
-	for _, s in ipairs(session.Seats) do
-		if s.SeatId == targetSeatId then
-			targetSeat = s
-			break
-		end
-	end
-
-	if not targetSeat or targetSeat == thiefSeat or targetSeat.StealShielded then
-		session.MutexLocked = false
-		return false
-	end
-
-	local targetCard = targetSeat.Slots[statKey]
-	if not targetCard then
-		session.MutexLocked = false
-		return false
-	end
-
-	-- Determine swap card from thief: either thief's existing locked card in statKey, or thief's current rolled card
-	local thiefExisting = thiefSeat.Slots[statKey]
-	if thiefExisting then
-		thiefSeat.Slots[statKey] = targetCard
-		targetSeat.Slots[statKey] = thiefExisting
-	elseif thiefSeat.CurrentCardId then
-		local givenCard = thiefSeat.CurrentCardId
-		thiefSeat.Slots[statKey] = targetCard
-		targetSeat.Slots[statKey] = givenCard
-		thiefSeat.CurrentCardId = nil
-		thiefSeat.SelectedSlotThisRound = statKey
-	else
-		session.MutexLocked = false
-		return false
-	end
-
-	targetSeat.StealShielded = true
-	thiefSeat.StealsUsedThisMatch += 1
-
-	-- Victim Consolation: +1 Free Reroll Token for next match!
-	if targetSeat.Player then
-		local victimProfile = DataService.GetProfile(targetSeat.Player)
-		if victimProfile then
-			victimProfile.FreeTokens.Reroll += 1
-			DataService.SyncToClient(targetSeat.Player)
-		end
-		Remotes.GetEvent("ToastNotification"):FireClient(targetSeat.Player, {
-			Message = "🛡️ ROBBED by " .. thiefSeat.DisplayName .. "! Steal Shield Active + 1 FREE Reroll!",
-		})
-	end
-
-	if thiefSeat.Player then
-		DataService.MarkStreamerDiscovered(thiefSeat.Player, targetCard)
-		DataService.SyncToClient(thiefSeat.Player)
-	end
-
-	session.MutexLocked = false
-	broadcastTableState(session)
-	return true
+local function powerupCounts(seat: SeatState): { [string]: number }
+	local profile = if seat.Player then DataService.GetProfile(seat.Player) else nil
+	local tokens = if profile then profile.FreeTokens else { Reroll = 0, Steal = 0 }
+	return {
+		Reroll = seat.FreeRerollsLeft + tokens.Reroll,
+		Swap = seat.FreeSwapsLeft,
+		Steal = tokens.Steal,
+	}
 end
 
--- Consumes Free Token or Paid Credit first; otherwise returns false so caller prompts Robux purchase
-local function tryConsumeFreeOrCredit(player: Player, powerupKey: string): boolean
+---------------------------------------------------------------------------------------------------- chairs
+-- Equipped chair cosmetics restyle the table chair you sit in; restored when the table resets.
+local function styleChair(chair: Seat, styleId: string?)
+	local style = if styleId then (GameConfig.CHAIR_STYLES :: any)[styleId] else nil
+	local parts: { BasePart } = { chair }
+	for _, d in ipairs(chair:GetDescendants()) do
+		if d:IsA("BasePart") then
+			table.insert(parts, d)
+		end
+	end
+	for _, p in ipairs(parts) do
+		if p:GetAttribute("OrigColor") == nil then
+			p:SetAttribute("OrigColor", p.Color)
+			p:SetAttribute("OrigMaterial", p.Material.Name)
+		end
+		if style then
+			if p.Name == "BackStripe" then
+				p.Color = style.Accent
+			else
+				p.Color = style.Color
+				p.Material = style.Material
+			end
+		else
+			p.Color = p:GetAttribute("OrigColor") :: Color3
+			p.Material = (Enum.Material :: any)[p:GetAttribute("OrigMaterial")]
+		end
+	end
+end
+
+local function sitInChair(session: TableSession, player: Player)
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not hum then
+		return
+	end
 	local profile = DataService.GetProfile(player)
-	if not profile then
-		return false
+	local styleId = if profile then profile.EquippedChair else nil
+	if hum.SeatPart and table.find(session.Chairs, hum.SeatPart :: Seat) then
+		styleChair(hum.SeatPart :: Seat, styleId) -- walked into the chair themselves
+		return
 	end
-	if powerupKey == "Reroll" and profile.FreeTokens.Reroll > 0 then
-		profile.FreeTokens.Reroll -= 1
-		DataService.SyncToClient(player)
-		return true
-	elseif powerupKey == "Steal" and profile.FreeTokens.Steal > 0 then
-		profile.FreeTokens.Steal -= 1
-		DataService.SyncToClient(player)
-		return true
+	if hum.Sit then
+		return
 	end
-
-	local credits: any = profile.PaidCredits
-	if credits[powerupKey] and credits[powerupKey] > 0 then
-		credits[powerupKey] -= 1
-		DataService.SyncToClient(player)
-		return true
+	for _, chair in ipairs(session.Chairs) do
+		if not chair.Occupant and not chair.Disabled then
+			chair:Sit(hum)
+			styleChair(chair, styleId)
+			return
+		end
 	end
-	return false
 end
 
-local function applyPowerupInMatch(player: Player, productKey: string): boolean
-	local session, seat = findSeatForPlayer(player)
-	if not session or not seat then
-		return false
+-- Humanoids are client-owned, so `Sit = false` alone can bounce back. Destroy the weld, step the avatar off the
+-- chair (seats re-sit on touch) and remember when, so a bounce-back sit doesn't auto-queue a new match.
+local recentlyStood: { [number]: number } = {}
+local function standUp(player: Player)
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local seatPart = hum and hum.SeatPart
+	recentlyStood[player.UserId] = os.clock()
+	if hum and seatPart then
+		local weld = seatPart:FindFirstChild("SeatWeld")
+		if weld then
+			weld:Destroy()
+		end
+		hum.Sit = false
+		if char then
+			char:PivotTo(seatPart.CFrame * CFrame.new(0, 3, 4.5))
+		end
 	end
+end
 
-	if productKey == "SeeBest" then
-		if session.Phase ~= "Drafting" or not seat.CurrentCardId then
-			return false
+---------------------------------------------------------------------------------------------------- broadcast
+local function publicCard(card: SlotCard?): any
+	if not card then
+		return nil
+	end
+	return { Id = card.Id, Stats = card.Stats }
+end
+
+local function broadcastTableState(session: TableSession)
+	local publicSeats = {}
+	for _, s in ipairs(session.Seats) do
+		local slots = {}
+		for stat, card in pairs(s.SlotCards) do
+			slots[stat] = { Id = card.Id, Value = card.Stats[stat] or 0 }
 		end
-		local bestCat = StreamerSecretStats.GetBestCategory(seat.CurrentCardId)
-		Remotes.GetEvent("PrivateStatReveal"):FireClient(player, {
-			Type = "SeeBest",
-			StreamerId = seat.CurrentCardId,
-			BestCategory = bestCat,
+		table.insert(publicSeats, {
+			SeatId = s.SeatId,
+			UserId = s.UserId,
+			DisplayName = s.DisplayName,
+			IsBot = s.IsBot,
+			MainId = s.MainId,
+			Slots = slots,
+			CurrentCard = publicCard(s.CurrentCard),
+			HasPicked = s.SelectedSlotThisRound ~= nil,
+			StealShielded = s.StealShielded,
+			Ready = s.ReadyForShowdown,
 		})
-		return true
-	elseif productKey == "RevealAll" then
-		if session.Phase ~= "Drafting" then
-			return false
-		end
-		seat.RevealAllActive = true
-		if seat.CurrentCardId then
-			Remotes.GetEvent("PrivateStatReveal"):FireClient(player, {
-				Type = "RevealAll",
-				StreamerId = seat.CurrentCardId,
-				Stats = StreamerSecretStats.GetStats(seat.CurrentCardId),
+	end
+	for _, recipient in ipairs(session.Seats) do
+		if recipient.Player then
+			Remotes.GetEvent("DraftStateUpdate"):FireClient(recipient.Player, {
+				TableId = session.TableId,
+				Mode = session.Mode,
+				MaxSeats = session.MaxSeats,
+				Phase = session.Phase,
+				Round = session.Round,
+				TimeRemaining = session.TimeRemaining,
+				TrendingCategory = session.TrendingCategory,
+				IsRedemption = session.IsRedemptionMatch,
+				MySeatId = recipient.SeatId,
+				IsCurrentCardNew = recipient.IsCurrentCardNew,
+				SelectedSlot = recipient.SelectedSlotThisRound,
+				Powerups = powerupCounts(recipient),
+				Seats = publicSeats,
 			})
 		end
-		return true
-	elseif productKey == "Reroll" then
-		if session.Phase ~= "Drafting" or not seat.CurrentCardId then
-			return false
-		end
-		local newId = rollStreamerForSeat(seat, session.Round, seat.CurrentCardId)
-		seat.CurrentCardId = newId
-		seat.CurrentTopTwo = StreamerSecretStats.GetTopTwoTells(newId, rng)
-		local isNew = DataService.MarkStreamerDiscovered(player, newId)
-		seat.IsCurrentCardNew = isNew
-		if isNew then
-			DataService.SyncToClient(player)
-		end
-		broadcastTableState(session)
-		return true
-	elseif productKey == "Shuffle" then
-		if session.Phase ~= "LastChance" and session.Phase ~= "Drafting" then
-			return false
-		end
-		seat.ShuffleUnlocked = true
-		broadcastTableState(session)
-		return true
-	elseif productKey == "ExtraSpin" then
-		if session.Phase ~= "LastChance" or seat.ExtraSpinCardId ~= nil then
-			return false
-		end
-		local bonusId = rollStreamerForSeat(seat, 7, nil)
-		seat.ExtraSpinCardId = bonusId
-		session.TimeRemaining = math.max(session.TimeRemaining, GameConfig.TIMING.ExtraSpinPickSeconds)
-		DataService.MarkStreamerDiscovered(player, bonusId)
-		DataService.SyncToClient(player)
-		broadcastTableState(session)
-		return true
-	elseif productKey == "Steal" then
-		local intent = session.PendingStealIntent[player.UserId]
-		if not intent then
-			return false
-		end
-		session.PendingStealIntent[player.UserId] = nil
-		return executeStealSwap(session, seat, intent.TargetSeatId, intent.StatKey)
 	end
+	notifyChanged(session)
+end
 
+local function sendLeftTable(player: Player)
+	Remotes.GetEvent("DraftStateUpdate"):FireClient(player, { Phase = "Idle", Left = true })
+end
+
+---------------------------------------------------------------------------------------------------- rolling
+local function rollCardForSeat(seat: SeatState, roundNum: number, excludeId: string?): SlotCard
+	local ctx = RosterService.LuckContext(seat.Player)
+	local isFirstMatchMythic = ctx.FirstMatchPityActive and roundNum == GameConfig.PITY.FirstMatchGuaranteedMythicRound
+	local isComebackRound = not isFirstMatchMythic
+		and ctx.ComebackPityActive
+		and roundNum == GameConfig.PITY.ComebackGuaranteedRound
+	local rarity = OddsCalculator.RollRarity(rng, ctx, isComebackRound, isFirstMatchMythic)
+	local id = RosterService.RollCharacterId(rng, rarity, excludeId)
+	local stats = StreamerSecretStats.RollStats(id, rng)
+	return { Id = id, Stats = stats :: any }
+end
+
+local function giveCard(seat: SeatState, card: SlotCard)
+	seat.CurrentCard = card
+	seat.SelectedSlotThisRound = nil
+	seat.IsCurrentCardNew = false
+	if seat.Player then
+		seat.IsCurrentCardNew = RosterService.RecordRoll(seat.Player, card.Id, card.Stats)
+		DataService.SyncToClient(seat.Player)
+	end
+end
+
+local function lockCurrentCard(session: TableSession, seat: SeatState)
+	local card = seat.CurrentCard
+	if not card then
+		return
+	end
+	local chosen = seat.SelectedSlotThisRound
+	local finalSlot = if chosen and not seat.SlotCards[chosen]
+		then chosen
+		else bestOpenSlot(seat, card, session.TrendingCategory)
+	seat.SlotCards[finalSlot] = card
+	seat.CurrentCard = nil
+	seat.SelectedSlotThisRound = nil
+	if seat.Player and (card.Stats[finalSlot] or 0) >= 90 then
+		ProgressionService.Track(seat.Player, "Locked90", 1)
+	end
+end
+
+---------------------------------------------------------------------------------------------------- powerups
+local function consumePowerup(seat: SeatState, key: string): boolean
+	local profile = if seat.Player then DataService.GetProfile(seat.Player) else nil
+	if key == "Reroll" then
+		if seat.FreeRerollsLeft > 0 then
+			seat.FreeRerollsLeft -= 1
+			return true
+		elseif profile and profile.FreeTokens.Reroll > 0 then
+			profile.FreeTokens.Reroll -= 1
+			return true
+		end
+	elseif key == "Swap" then
+		if seat.FreeSwapsLeft > 0 then
+			seat.FreeSwapsLeft -= 1
+			return true
+		end
+	elseif key == "Steal" then
+		if profile and profile.FreeTokens.Steal > 0 then
+			profile.FreeTokens.Steal -= 1
+			return true
+		end
+	end
 	return false
 end
 
-local function runMatchLoop(session: TableSession)
-	-- Fill remaining open seats with AI Bots. Skill: Hard for Redemption, Easy if any human is on match 1.
+local function refundPowerup(seat: SeatState, key: string)
+	local profile = if seat.Player then DataService.GetProfile(seat.Player) else nil
+	if key == "Reroll" and profile then
+		profile.FreeTokens.Reroll += 1
+	elseif key == "Swap" then
+		seat.FreeSwapsLeft += 1
+	elseif key == "Steal" and profile then
+		profile.FreeTokens.Steal += 1
+	end
+end
+
+local function handlePowerup(player: Player, payload: any)
+	local session, seat = findSeatForPlayer(player)
+	if not session or not seat then
+		return
+	end
+	local key = payload.Powerup
+	if key == "Reroll" then
+		if session.Phase ~= "Drafting" or not seat.CurrentCard or seat.SelectedSlotThisRound then
+			return
+		end
+		if not consumePowerup(seat, "Reroll") then
+			DataService.Toast(player, "No rerolls left. Earn more from Quests and the Win Road!", "Deny")
+			return
+		end
+		giveCard(seat, rollCardForSeat(seat, session.Round, seat.CurrentCard.Id))
+		broadcastTableState(session)
+	elseif key == "Swap" then
+		local a, b = payload.SlotA, payload.SlotB
+		if session.Phase ~= "LastChance" and session.Phase ~= "Drafting" then
+			return
+		end
+		if not table.find(GameConfig.STAT_ORDER, a) or not table.find(GameConfig.STAT_ORDER, b) or a == b then
+			return
+		end
+		if not seat.SlotCards[a] or not seat.SlotCards[b] then
+			return
+		end
+		if not consumePowerup(seat, "Swap") then
+			DataService.Toast(player, "Your free swap is used up this match.", "Deny")
+			return
+		end
+		seat.SlotCards[a], seat.SlotCards[b] = seat.SlotCards[b], seat.SlotCards[a]
+		broadcastTableState(session)
+	elseif key == "Steal" then
+		local stat = payload.StatKey
+		if session.Phase ~= "LastChance" or not table.find(GameConfig.STAT_ORDER, stat) then
+			return
+		end
+		local target: SeatState? = nil
+		for _, s in ipairs(session.Seats) do
+			if s.SeatId == payload.TargetSeatId and s ~= seat then
+				target = s
+			end
+		end
+		if not target or not target.SlotCards[stat] or not seat.SlotCards[stat] then
+			return
+		end
+		if target.StealShielded then
+			DataService.Toast(player, "🛡️ That rival is shielded!", "Deny")
+			return
+		end
+		if not consumePowerup(seat, "Steal") then
+			DataService.Toast(player, "No Steal tokens. Win streaks and the Win Road give them!", "Deny")
+			return
+		end
+		seat.SlotCards[stat], target.SlotCards[stat] = target.SlotCards[stat], seat.SlotCards[stat]
+		target.StealShielded = true
+		if target.Player then
+			local victim = DataService.GetProfile(target.Player)
+			if victim then
+				victim.FreeTokens.Reroll += 1
+			end
+			DataService.Toast(target.Player, "🦹 " .. seat.DisplayName .. " stole your " .. stat .. "! +1 Reroll for you.", "Deny")
+			DataService.SyncToClient(target.Player)
+		end
+		local _ = refundPowerup
+		broadcastTableState(session)
+	end
+	DataService.SyncToClient(player)
+end
+
+---------------------------------------------------------------------------------------------------- showdown
+local function broadcastShowdown(session: TableSession, extra: { [string]: any })
+	local st = session.Showdown
+	if not st then
+		return
+	end
+	local payload: { [string]: any } = {
+		TableId = session.TableId,
+		Trending = st.Trending,
+		Points = st.Points,
+		Used = st.Used,
+		Picker = st.Picker,
+		Round = st.Round,
+		PointsToWin = st.PointsToWin,
+		Values = st.Values,
+		SeatIds = st.SeatIds,
+	}
+	for k, v in pairs(extra) do
+		payload[k] = v
+	end
+	for _, seat in ipairs(session.Seats) do
+		if seat.Player then
+			payload.MySeatId = seat.SeatId
+			Remotes.GetEvent("ShowdownState"):FireClient(seat.Player, payload)
+		end
+	end
+end
+
+local function seatById(session: TableSession, seatId: string): SeatState?
+	for _, s in ipairs(session.Seats) do
+		if s.SeatId == seatId then
+			return s
+		end
+	end
+	return nil
+end
+
+local function botShowdownPick(session: TableSession, seat: SeatState): string
+	local st = session.Showdown :: ShowdownRules.State
+	local skill = (GameConfig.BOT_SKILL :: any)[seat.BotSkill or GameConfig.BOT_SKILL.DefaultSkill]
+	if rng:NextNumber() < skill.ShowdownSmartChance then
+		return ShowdownRules.BestPickFor(st, seat.SeatId)
+	end
+	local avail = ShowdownRules.AvailableStats(st)
+	return avail[rng:NextInteger(1, #avail)]
+end
+
+-- Runs the interactive Stat Showdown. Returns placements (SeatIds) and the effective-stat clash result.
+local function runStatShowdown(session: TableSession, boards: { any }): ({ string }, any)
+	local clash = ShowdownService.ResolveMatch(boards, session.TrendingCategory) -- synergies → effective values
+	local values: { [string]: { [string]: number } } = {}
+	local seatIds = {}
+	for _, s in ipairs(session.Seats) do
+		values[s.SeatId] = {}
+		table.insert(seatIds, s.SeatId)
+	end
+	for _, step in ipairs(clash.Steps) do
+		for _, e in ipairs(step.Entries) do
+			values[e.SeatId][step.Category] = e.EffectiveStat
+		end
+	end
+
+	local firstPicker = seatIds[rng:NextInteger(1, #seatIds)]
+	local cfg = GameConfig.SHOWDOWN
+	local st = ShowdownRules.New(seatIds, values, GameConfig.STAT_ORDER, session.TrendingCategory, firstPicker, {
+		PointsToWin = cfg.PointsToWin,
+		TrendingPoints = cfg.TrendingPoints,
+		NormalPoints = cfg.NormalPoints,
+	})
+	session.Showdown = st
+
+	-- Synergy banners for the intro
+	local synergies = {}
+	for _, step in ipairs(clash.Steps) do
+		for _, e in ipairs(step.Entries) do
+			for _, tag in ipairs(e.SynergyTags) do
+				table.insert(synergies, { SeatId = e.SeatId, Category = step.Category, Tag = tag })
+			end
+		end
+	end
+	broadcastShowdown(session, { Phase = "Intro", Synergies = synergies, Steps = clash.Steps })
+	task.wait(cfg.IntroSeconds)
+
+	local coin = function(n: number): number
+		return rng:NextInteger(1, n)
+	end
+
+	while not st.Winner do
+		local pickerSeat = seatById(session, st.Picker)
+		session.PendingPick = nil
+		session.PickDeadline = os.clock() + cfg.PickSeconds
+		broadcastShowdown(session, {
+			Phase = "Pick",
+			Available = ShowdownRules.AvailableStats(st),
+			PickSeconds = cfg.PickSeconds,
+		})
+
+		local botDelay = rng:NextNumber(1.1, 2.4)
+		local started = os.clock()
+		while os.clock() < session.PickDeadline do
+			if session.PendingPick and ShowdownRules.IsValidPick(st, session.PendingPick) then
+				break
+			end
+			if pickerSeat and pickerSeat.IsBot and os.clock() - started >= botDelay then
+				session.PendingPick = botShowdownPick(session, pickerSeat)
+				break
+			end
+			task.wait(0.1)
+		end
+		local stat = session.PendingPick
+		if not stat or not ShowdownRules.IsValidPick(st, stat) then
+			stat = ShowdownRules.BestPickFor(st, st.Picker) -- timeout: the picker's strongest option
+		end
+		assert(stat, "showdown pick")
+		local round = ShowdownRules.ResolveRound(st, stat, coin)
+
+		-- Quest + lifetime tracking
+		for _, winnerId in ipairs(round.Winners) do
+			local ws = seatById(session, winnerId)
+			if ws and ws.Player then
+				local profile = DataService.GetProfile(ws.Player)
+				if profile then
+					profile.Lifetime.RoundsWon += 1
+					if round.IsTrending then
+						profile.Lifetime.TrendingRoundsWon += 1
+						ProgressionService.Track(ws.Player, "TrendingRoundWon", 1)
+					end
+				end
+				if round.Picker == winnerId then
+					ProgressionService.Track(ws.Player, "PickedRoundWon", 1)
+				end
+			end
+		end
+
+		broadcastShowdown(session, { Phase = "Reveal", Result = round })
+		task.wait(cfg.RevealSeconds)
+	end
+	session.PendingPick = nil
+	return ShowdownRules.Placements(st), clash
+end
+
+---------------------------------------------------------------------------------------------------- payouts
+local function payOut(session: TableSession, placements: { string })
+	local isFFA = session.MaxSeats >= 4
+	local humans = 0
+	for _, s in ipairs(session.Seats) do
+		if s.Player then
+			humans += 1
+		end
+	end
+	for place, seatId in ipairs(placements) do
+		local seat = seatById(session, seatId)
+		local player = seat and seat.Player
+		local profile = if player then DataService.GetProfile(player) else nil
+		if seat and player and profile and not seat.Forfeited then
+			profile.MatchesPlayed += 1
+			ComplianceAndAnalytics.LogOnboardingStep(player, "3_FirstMatchCompleted")
+			local mult = DataService.GetCashMultiplier(player, profile)
+			local cash, trophies
+			if isFFA then
+				cash = GameConfig.REWARDS.Match4P_CashByPlace[place] or 40
+				trophies = GameConfig.REWARDS.Match4P_TrophiesByPlace[place] or 0
+			else
+				cash = if place == 1 then GameConfig.REWARDS.Match1v1WinCash else GameConfig.REWARDS.Match1v1LossCash
+				trophies = if place == 1
+					then GameConfig.REWARDS.Match1v1WinTrophies
+					else GameConfig.REWARDS.Match1v1LossTrophies
+			end
+			cash = math.round(cash * mult)
+			profile.Cash += cash
+			profile.Trophies += trophies
+
+			if place == 1 then
+				profile.Wins += 1
+				profile.LossStreak = 0
+				if session.IsRedemptionMatch and profile.PendingBrokenStreak > 0 then
+					profile.WinStreak = profile.PendingBrokenStreak
+					profile.PendingBrokenStreak = 0
+					profile.RedemptionUsedThisRun = true
+				else
+					profile.WinStreak += 1
+				end
+				profile.BestStreak = math.max(profile.BestStreak, profile.WinStreak)
+				if profile.WinStreak % GameConfig.PITY.FreeStealEveryNStreak == 0 then
+					if profile.FreeTokens.Steal < GameConfig.PITY.MaxHeldFreeStealTokens then
+						profile.FreeTokens.Steal += 1
+						DataService.Toast(player, "🔥 " .. profile.WinStreak .. "-win streak! +1 STEAL token", "Trophy")
+					end
+				end
+				if profile.Wins == 1 then
+					ComplianceAndAnalytics.LogOnboardingStep(player, "4_FirstMatchWon")
+				end
+			elseif isFFA and place == 2 then
+				profile.LossStreak = 0 -- 2nd in FFA keeps the streak
+			else
+				profile.LossStreak += 1
+				if profile.WinStreak >= 5 then
+					profile.PendingBrokenStreak = profile.WinStreak
+					DataService.Toast(
+						player,
+						"💔 Streak of " .. profile.WinStreak .. " broken! Beat the Redemption Bot to restore it (free).",
+						"Defeat"
+					)
+				else
+					profile.PendingBrokenStreak = 0
+					profile.RedemptionUsedThisRun = false
+				end
+				profile.WinStreak = 0
+			end
+
+			ProgressionService.OnMatchFinished(player, place, humans >= 2)
+			DataService.SyncToClient(player) -- profile first, so the results screen reads fresh trophies
+			Remotes.GetEvent("RewardPopup"):FireClient(player, {
+				Kind = "MatchRewards",
+				Placement = place,
+				Cash = cash,
+				Trophies = trophies,
+				XP = if place == 1 then GameConfig.REWARDS.WinXP else GameConfig.REWARDS.LossXP,
+			})
+		end
+	end
+end
+
+---------------------------------------------------------------------------------------------------- match loop
+local function fillBots(session: TableSession)
 	local botSkill = GameConfig.BOT_SKILL.DefaultSkill
 	if session.IsRedemptionMatch then
 		botSkill = GameConfig.BOT_SKILL.RedemptionSkill
@@ -422,100 +708,102 @@ local function runMatchLoop(session: TableSession)
 	end
 	local botIndex = 1
 	while #session.Seats < session.MaxSeats do
-		local botName = if session.IsRedemptionMatch
+		local name = if session.IsRedemptionMatch
 			then "RedemptionBoss_AI"
-			else BOT_NAMES[((botIndex - 1) % #BOT_NAMES) + 1]
-		table.insert(session.Seats, {
-			SeatId = "BOT_" .. tostring(botIndex),
-			Player = nil,
-			DisplayName = botName,
-			IsBot = true,
-			Slots = {},
-			CurrentCardId = nil,
-			IsCurrentCardNew = false,
-			CurrentTopTwo = nil,
-			SelectedSlotThisRound = nil,
-			StealShielded = false,
-			StealsUsedThisMatch = 0,
-			RevealAllActive = false,
-			ShuffleUnlocked = false,
-			ExtraSpinCardId = nil,
-			ReadyForShowdown = false,
-			BotSkill = botSkill,
-		})
+			else BOT_NAMES[rng:NextInteger(1, #BOT_NAMES)]
+		table.insert(session.Seats, newSeat(nil, "BOT_" .. tostring(botIndex), name, botSkill))
 		botIndex += 1
 	end
+end
 
-	-- Phase 1: Announce 2x TRENDING Category (2s)
+local function resetSession(session: TableSession)
+	for _, seat in ipairs(session.Seats) do
+		if seat.Player then
+			playerTableMap[seat.Player.UserId] = nil
+			standUp(seat.Player)
+		end
+	end
+	for _, chair in ipairs(session.Chairs) do
+		styleChair(chair, nil)
+	end
+	session.Seats = {}
+	session.Phase = "Idle"
+	session.Round = 0
+	session.TimeRemaining = 0
+	session.IsRedemptionMatch = false
+	session.Showdown = nil
+	session.PendingPick = nil
+	notifyChanged(session)
+	if session.Area == "Virtual" then
+		tables[session.TableId] = nil
+	end
+end
+
+local function anyHumans(session: TableSession): boolean
+	for _, s in ipairs(session.Seats) do
+		if s.Player then
+			return true
+		end
+	end
+	return false
+end
+
+local function runMatchLoop(session: TableSession)
+	session.MatchToken += 1
+	fillBots(session)
+
+	-- 1. Trending stat (x2 points in the showdown)
 	session.Phase = "Trending"
 	session.TrendingCategory = GameConfig.STAT_ORDER[rng:NextInteger(1, #GameConfig.STAT_ORDER)]
 	session.TimeRemaining = GameConfig.TIMING.TrendingRevealSeconds
 	broadcastTableState(session)
 	task.wait(GameConfig.TIMING.TrendingRevealSeconds)
 
-	-- Phase 2: 6 Simultaneous Spin Rounds (15s shared clock, auto-advances early when all humans pick)
+	-- 2. Draft: 6 spins
 	session.Phase = "Drafting"
-	for roundNum = 1, 6 do
+	for roundNum = 1, #GameConfig.STAT_ORDER do
 		session.Round = roundNum
 		session.TimeRemaining = GameConfig.TIMING.RoundDraftSeconds
-
 		for _, seat in ipairs(session.Seats) do
-			-- Only roll if seat hasn't already filled a slot via swap
-			if #getOpenSlots(seat) > (6 - roundNum) then
-				local rolled = rollStreamerForSeat(seat, roundNum, nil)
-				seat.CurrentCardId = rolled
-				seat.IsCurrentCardNew = false
-				seat.CurrentTopTwo = StreamerSecretStats.GetTopTwoTells(rolled, rng)
-				seat.SelectedSlotThisRound = nil
-				if seat.Player then
-					local isNew = DataService.MarkStreamerDiscovered(seat.Player, rolled)
-					seat.IsCurrentCardNew = isNew
-					DataService.SyncToClient(seat.Player)
-				else
-					seat.SelectedSlotThisRound = chooseSmartBotSlot(seat, rolled, session.TrendingCategory)
+			if #getOpenSlots(seat) > 0 then
+				giveCard(seat, rollCardForSeat(seat, roundNum, nil))
+				if seat.IsBot and seat.CurrentCard then
+					seat.SelectedSlotThisRound = chooseBotSlot(seat, seat.CurrentCard, session.TrendingCategory)
 				end
 			end
 		end
-
 		broadcastTableState(session)
 
 		while session.TimeRemaining > 0 do
-			local allHumansSelected = true
+			local allPicked = true
 			for _, seat in ipairs(session.Seats) do
-				if not seat.IsBot and seat.CurrentCardId and not seat.SelectedSlotThisRound then
-					allHumansSelected = false
+				if not seat.IsBot and seat.CurrentCard and not seat.SelectedSlotThisRound then
+					allPicked = false
 					break
 				end
 			end
-			if allHumansSelected then
+			if allPicked then
+				task.wait(0.6) -- let the lock animation land
 				break
 			end
 			task.wait(1)
 			session.TimeRemaining -= 1
 			broadcastTableState(session)
 		end
-
-		-- Lock slots. Timeout / AFK auto-picks the card's best open slot so the table never stalls
-		-- and an AFK player is not punished with a random placement.
 		for _, seat in ipairs(session.Seats) do
-			if seat.CurrentCardId then
-				local chosen = seat.SelectedSlotThisRound
-				local finalSlot: string = if chosen and not seat.Slots[chosen]
-					then chosen
-					else bestOpenSlot(seat, seat.CurrentCardId, session.TrendingCategory, false)
-				seat.Slots[finalSlot] = seat.CurrentCardId
-				seat.CurrentCardId = nil
-				seat.CurrentTopTwo = nil
-				seat.SelectedSlotThisRound = nil
-			end
+			lockCurrentCard(session, seat)
+		end
+		broadcastTableState(session)
+		if not anyHumans(session) then
+			resetSession(session)
+			return
 		end
 	end
 
-	-- Phase 3: 6-Second "Last Chance" Window (Shuffle & +1 Extra Spin)
+	-- 3. Last chance: free swap + steal tokens, READY to skip
 	session.Phase = "LastChance"
 	session.TimeRemaining = GameConfig.TIMING.LastChanceWindowSeconds
 	broadcastTableState(session)
-
 	while session.TimeRemaining > 0 do
 		local allReady = true
 		for _, seat in ipairs(session.Seats) do
@@ -532,206 +820,207 @@ local function runMatchLoop(session: TableSession)
 		broadcastTableState(session)
 	end
 
-	-- Phase 4: Hybrid Clash Showdown & Scoring
-	session.Phase = "Showdown"
-	local boardInputs: { BattleService.BattleBoardInput } = {}
+	-- 4. Battle
+	session.Phase = "Battle"
+	session.TimeRemaining = 0
+	broadcastTableState(session)
+
+	local boards = {}
 	for _, seat in ipairs(session.Seats) do
-		table.insert(boardInputs, {
+		table.insert(boards, {
 			SeatId = seat.SeatId,
 			DisplayName = seat.DisplayName,
 			IsBot = seat.IsBot,
-			Slots = seat.Slots,
+			Slots = slotIds(seat),
+			SlotValues = slotValues(seat),
 			StealShielded = seat.StealShielded,
 		})
 	end
 
+	local placements: { string }
 	local result: any
-	local showdownSeconds: number
-	if GameConfig.BATTLE_MODE == "ArenaAutoBattle" then
-		result = BattleService.ResolveMatch(boardInputs, session.TrendingCategory)
-		local anim = GameConfig.ANIM
-		local eventSeconds = math.min(#result.Battle.Events * anim.BattleEventSeconds, anim.BattleMaxPlaybackSeconds)
-		showdownSeconds = anim.BattleIntroSeconds
-			+ #GameConfig.STAT_ORDER * anim.BattleStatRevealSeconds
-			+ eventSeconds
-			+ 2.5
-	else
-		result = ShowdownService.ResolveMatch(boardInputs, session.TrendingCategory)
-		showdownSeconds = #GameConfig.STAT_ORDER * GameConfig.TIMING.ClashCategorySeconds + 1.5
-	end
-
-	for _, seat in ipairs(session.Seats) do
-		if seat.Player then
-			Remotes.GetEvent("ShowdownSequence"):FireClient(seat.Player, result)
+	if session.Mode == "ArenaAutoBattle" then
+		result = BattleService.ResolveMatch(boards, session.TrendingCategory)
+		placements = {}
+		for _, row in ipairs(result.Standings) do
+			table.insert(placements, row.SeatId)
 		end
-	end
-
-	task.wait(showdownSeconds)
-
-	-- Phase 5: Payouts, Trophies, Free Steal Milestones & Streak Redemption Check
-	local isFFA = (session.MaxSeats == 4)
-	for _, standing in ipairs(result.Standings) do
 		for _, seat in ipairs(session.Seats) do
-			if seat.SeatId == standing.SeatId and seat.Player then
-				local player = seat.Player
-				local profile = DataService.GetProfile(player)
-				if profile then
-					profile.MatchesPlayed += 1
-					ComplianceAndAnalytics.LogOnboardingStep(player, "3_FirstMatchCompleted")
-
-					local mult = DataService.GetCashMultiplier(player, profile)
-					if standing.Placement == 1 then
-						local baseCash = if isFFA
-							then GameConfig.REWARDS.Match4P_CashByPlace[1]
-							else GameConfig.REWARDS.Match1v1WinCash
-						local trophies = if isFFA
-							then GameConfig.REWARDS.Match4P_TrophiesByPlace[1]
-							else GameConfig.REWARDS.Match1v1WinTrophies
-						profile.Cash += math.round(baseCash * mult)
-						profile.Trophies += trophies
-						profile.Wins += 1
-						profile.LossStreak = 0
-
-						if session.IsRedemptionMatch and profile.PendingBrokenStreak > 0 then
-							profile.WinStreak = profile.PendingBrokenStreak
-							profile.PendingBrokenStreak = 0
-							profile.RedemptionUsedThisRun = true
-						else
-							profile.WinStreak += 1
-						end
-
-						if profile.WinStreak > profile.BestStreak then
-							profile.BestStreak = profile.WinStreak
-						end
-
-						-- Earnable Free Steal Token every 3-win streak!
-						if
-							profile.WinStreak > 0 and (profile.WinStreak % GameConfig.PITY.FreeStealEveryNStreak == 0)
-						then
-							if profile.FreeTokens.Steal < GameConfig.PITY.MaxHeldFreeStealTokens then
-								profile.FreeTokens.Steal += 1
-								Remotes.GetEvent("ToastNotification"):FireClient(player, {
-									Message = "🔥 "
-										.. tostring(profile.WinStreak)
-										.. "-Streak! Earned +1 FREE STEAL Token!",
-								})
-							end
-						end
-
-						if profile.Wins == 1 then
-							ComplianceAndAnalytics.LogOnboardingStep(player, "4_FirstMatchWon")
-						elseif profile.Wins == 10 then
-							ComplianceAndAnalytics.LogOnboardingStep(player, "5_Reached10Wins")
-						end
-					elseif isFFA and standing.Placement == 2 then
-						-- 2nd Place in 4P FFA preserves WinStreak!
-						profile.Cash += math.round(GameConfig.REWARDS.Match4P_CashByPlace[2] * mult)
-						profile.Trophies += GameConfig.REWARDS.Match4P_TrophiesByPlace[2]
-						profile.LossStreak = 0
-					else
-						-- Loss handling & softer Save Streak / Free Bot Redemption offer
-						local baseCash = if isFFA
-							then (GameConfig.REWARDS.Match4P_CashByPlace[standing.Placement] or 40)
-							else GameConfig.REWARDS.Match1v1LossCash
-						profile.Cash += math.round(baseCash * mult)
-						profile.LossStreak += 1
-
-						if profile.WinStreak >= 5 then
-							profile.PendingBrokenStreak = profile.WinStreak
-							profile.WinStreak = 0
-							Remotes.GetEvent("ToastNotification"):FireClient(player, {
-								Message = "💔 Streak at risk ("
-									.. tostring(profile.PendingBrokenStreak)
-									.. ")! Beat Redemption Bot FREE or Instant Restore!",
-							})
-						else
-							profile.WinStreak = 0
-							profile.RedemptionUsedThisRun = false
-							profile.PendingBrokenStreak = 0
-						end
-					end
-
-					DataService.SyncToClient(player)
-				end
+			if seat.Player then
+				Remotes.GetEvent("ShowdownSequence"):FireClient(seat.Player, result)
 			end
 		end
+		local anim = GameConfig.ANIM
+		task.wait(
+			anim.BattleIntroSeconds
+				+ #GameConfig.STAT_ORDER * anim.BattleStatRevealSeconds
+				+ math.min(#result.Battle.Events * anim.BattleEventSeconds, anim.BattleMaxPlaybackSeconds)
+				+ 2.5
+		)
+	else
+		local clash
+		placements, clash = runStatShowdown(session, boards)
+		local st = session.Showdown :: ShowdownRules.State
+		result = {
+			Mode = "StatShowdown",
+			TrendingCategory = session.TrendingCategory,
+			Steps = clash.Steps,
+			Rounds = st.Rounds,
+			Points = st.Points,
+			Winner = st.Winner,
+			WinReason = st.WinReason,
+			Placements = placements,
+			Names = {},
+		}
+		for _, seat in ipairs(session.Seats) do
+			result.Names[seat.SeatId] = seat.DisplayName
+		end
+		for _, seat in ipairs(session.Seats) do
+			if seat.Player then
+				Remotes.GetEvent("ShowdownSequence"):FireClient(seat.Player, result)
+			end
+		end
+		task.wait(GameConfig.SHOWDOWN.OutroSeconds)
 	end
 
-	-- Cleanup table session
-	for _, seat in ipairs(session.Seats) do
-		if seat.Player then
-			playerTableMap[seat.Player.UserId] = nil
-		end
-	end
-	session.Seats = {}
-	session.Phase = "Idle"
-	session.Round = 0
-	session.IsRedemptionMatch = false
+	-- 5. Rewards + reset
+	session.Phase = "Results"
+	payOut(session, placements)
+	task.wait(0.25)
+	resetSession(session)
 end
 
-function DraftAndTableService.CreateTable(tableId: string, maxSeats: number)
+---------------------------------------------------------------------------------------------------- public API
+function DraftAndTableService.CreateTable(tableId: string, maxSeats: number, mode: string?, area: string?)
 	tables[tableId] = {
 		TableId = tableId,
 		MaxSeats = maxSeats,
+		Mode = mode or GameConfig.BATTLE_MODE,
+		Area = area or "Plaza",
 		Phase = "Idle",
 		Round = 0,
 		TimeRemaining = 0,
 		TrendingCategory = "Popularity",
 		IsRedemptionMatch = false,
 		Seats = {},
-		PendingStealIntent = {},
-		MutexLocked = false,
+		Chairs = {},
+		Showdown = nil,
+		PickDeadline = 0,
+		PendingPick = nil,
+		MatchToken = 0,
+	}
+	if area ~= "Virtual" then
+		table.insert(tableOrder, tableId)
+	end
+end
+
+function DraftAndTableService.RegisterChairs(tableId: string, chairs: { Seat })
+	local session = tables[tableId]
+	if session then
+		session.Chairs = chairs
+	end
+end
+
+function DraftAndTableService.OnTableChanged(cb: (tableId: string) -> ())
+	table.insert(changeListeners, cb)
+end
+
+function DraftAndTableService.GetTableStatus(tableId: string): any
+	local s = tables[tableId]
+	if not s then
+		return nil
+	end
+	local humans = {}
+	for _, seat in ipairs(s.Seats) do
+		table.insert(humans, seat.DisplayName)
+	end
+	return {
+		TableId = s.TableId,
+		Mode = s.Mode,
+		Area = s.Area,
+		MaxSeats = s.MaxSeats,
+		Phase = s.Phase,
+		Seated = #s.Seats,
+		Names = humans,
+		TimeRemaining = s.TimeRemaining,
 	}
 end
 
-function DraftAndTableService.SeatPlayer(player: Player, tableId: string, isRedemptionMatch: boolean?)
+function DraftAndTableService.GetTableIds(): { string }
+	return table.clone(tableOrder)
+end
+
+function DraftAndTableService.IsSeated(player: Player): boolean
+	return playerTableMap[player.UserId] ~= nil
+end
+
+-- True for a few seconds after the server stood this player up (chair bounce-back guard).
+function DraftAndTableService.RecentlyStood(player: Player): boolean
+	local t = recentlyStood[player.UserId]
+	return t ~= nil and os.clock() - t < 4
+end
+
+local function canUseTable(player: Player, session: TableSession): (boolean, string?)
+	local profile = DataService.GetProfile(player)
+	if not profile then
+		return false, "Still loading your profile…"
+	end
+	if session.Area == "Rooftop" and not DataService.HasRooftopAccess(player, profile) then
+		return false, "🔒 Pro Rooftop: win 10 battles or reach 250 trophies"
+	end
+	if session.Mode == "ArenaAutoBattle" and not (profile.Unlocks.Arena or profile.Wins >= GameConfig.ARENA_UNLOCK_WINS) then
+		return false, "🔒 Arena mode unlocks at " .. GameConfig.ARENA_UNLOCK_WINS .. " wins"
+	end
+	return true, nil
+end
+
+function DraftAndTableService.SeatPlayer(player: Player, tableId: string, isRedemptionMatch: boolean?): boolean
 	if playerTableMap[player.UserId] then
-		return
+		return false
 	end
 	local session = tables[tableId]
 	if not session or (session.Phase ~= "Idle" and session.Phase ~= "Queueing") then
-		return
+		return false
 	end
 	if #session.Seats >= session.MaxSeats then
-		return
+		return false
+	end
+	local ok, reason = canUseTable(player, session)
+	if not ok then
+		DataService.Toast(player, reason or "Can't join that table", "Deny")
+		return false
 	end
 
 	playerTableMap[player.UserId] = tableId
 	ComplianceAndAnalytics.LogOnboardingStep(player, "2_SeatedAtTable")
-
-	table.insert(session.Seats, {
-		SeatId = tostring(player.UserId),
-		Player = player,
-		DisplayName = player.DisplayName,
-		IsBot = false,
-		Slots = {},
-		CurrentCardId = nil,
-		IsCurrentCardNew = false,
-		CurrentTopTwo = nil,
-		SelectedSlotThisRound = nil,
-		StealShielded = false,
-		StealsUsedThisMatch = 0,
-		RevealAllActive = false,
-		ShuffleUnlocked = false,
-		ExtraSpinCardId = nil,
-		ReadyForShowdown = false,
-	})
+	table.insert(session.Seats, newSeat(player, tostring(player.UserId), player.DisplayName, nil))
+	sitInChair(session, player)
 
 	if isRedemptionMatch then
 		session.IsRedemptionMatch = true
 		session.Phase = "Queueing"
 		task.spawn(runMatchLoop, session)
-		return
+		return true
 	end
 
 	if session.Phase == "Idle" then
 		session.Phase = "Queueing"
-		local waitSecs = if session.MaxSeats == 2
+		session.TimeRemaining = if session.MaxSeats == 2
 			then GameConfig.TIMING.BotBackfill1v1Seconds
 			else GameConfig.TIMING.BotBackfill4PSeconds
-		session.TimeRemaining = waitSecs
 		broadcastTableState(session)
-
+		-- Invite everyone else in the lobby ("X needs an opponent…")
+		for _, other in ipairs(Players:GetPlayers()) do
+			if other ~= player and not playerTableMap[other.UserId] then
+				Remotes.GetEvent("OpponentWanted"):FireClient(other, {
+					TableId = tableId,
+					DisplayName = player.DisplayName,
+					UserId = player.UserId,
+					Mode = session.Mode,
+					MaxSeats = session.MaxSeats,
+				})
+			end
+		end
 		task.spawn(function()
 			while
 				(session.Phase :: string) == "Queueing"
@@ -749,6 +1038,78 @@ function DraftAndTableService.SeatPlayer(player: Player, tableId: string, isRede
 	else
 		broadcastTableState(session)
 	end
+	return true
+end
+
+-- Quick Match: an open table in the lobby with someone waiting first, else an empty one.
+local function quickJoin(player: Player, maxSeats: number, mode: string?)
+	local best: string? = nil
+	for _, id in ipairs(tableOrder) do
+		local s = tables[id]
+		local ok = canUseTable(player, s)
+		if ok and s.MaxSeats == maxSeats and (mode == nil or s.Mode == mode) and #s.Seats < s.MaxSeats then
+			if s.Phase == "Queueing" then
+				best = id
+				break
+			elseif s.Phase == "Idle" and not best then
+				best = id
+			end
+		end
+	end
+	if best then
+		DraftAndTableService.SeatPlayer(player, best, false)
+	else
+		DataService.Toast(player, "All tables are busy. Try again in a moment!", "Deny")
+	end
+end
+
+local function restoreEmptyChairs(session: TableSession)
+	task.delay(0.4, function()
+		for _, chair in ipairs(session.Chairs) do
+			if not chair.Occupant then
+				styleChair(chair, nil)
+			end
+		end
+	end)
+end
+
+local function leaveTable(player: Player)
+	local session, seat = findSeatForPlayer(player)
+	if not session or not seat then
+		playerTableMap[player.UserId] = nil
+		return
+	end
+	if session.Phase == "Queueing" then
+		local idx = table.find(session.Seats, seat)
+		if idx then
+			table.remove(session.Seats, idx)
+		end
+		playerTableMap[player.UserId] = nil
+		standUp(player)
+		restoreEmptyChairs(session)
+		if #session.Seats == 0 then
+			session.Phase = "Idle"
+			session.TimeRemaining = 0
+		end
+		broadcastTableState(session)
+		sendLeftTable(player)
+	elseif session.Phase ~= "Idle" and session.Phase ~= "Results" then
+		-- Forfeit: a bot finishes the match in your seat, no rewards.
+		seat.Forfeited = true
+		seat.Player = nil
+		seat.IsBot = true
+		seat.DisplayName = seat.DisplayName .. " (left)"
+		seat.ReadyForShowdown = true
+		if seat.CurrentCard and not seat.SelectedSlotThisRound then
+			seat.SelectedSlotThisRound = chooseBotSlot(seat, seat.CurrentCard, session.TrendingCategory)
+		end
+		playerTableMap[player.UserId] = nil
+		standUp(player)
+		restoreEmptyChairs(session)
+		sendLeftTable(player)
+		DataService.Toast(player, "You left the battle (no rewards).", "Close")
+		broadcastTableState(session)
+	end
 end
 
 function DraftAndTableService.HandleMidMatchDisconnect(player: Player)
@@ -757,42 +1118,32 @@ function DraftAndTableService.HandleMidMatchDisconnect(player: Player)
 	if not session or not seat then
 		return
 	end
-
 	if session.Phase == "Queueing" then
-		for idx, s in ipairs(session.Seats) do
-			if s == seat then
-				table.remove(session.Seats, idx)
-				break
-			end
+		local idx = table.find(session.Seats, seat)
+		if idx then
+			table.remove(session.Seats, idx)
 		end
 		if #session.Seats == 0 then
 			session.Phase = "Idle"
 		end
+		notifyChanged(session)
 	else
-		-- Seamless AI Bot takeover so remaining human players finish the match cleanly
 		seat.Player = nil
 		seat.IsBot = true
-		seat.DisplayName = seat.DisplayName .. " (Bot)"
+		seat.Forfeited = true
+		seat.DisplayName = seat.DisplayName .. " (bot)"
 		seat.ReadyForShowdown = true
-		if seat.CurrentCardId and not seat.SelectedSlotThisRound then
-			seat.SelectedSlotThisRound = chooseSmartBotSlot(seat, seat.CurrentCardId, session.TrendingCategory)
+		if seat.CurrentCard and not seat.SelectedSlotThisRound then
+			seat.SelectedSlotThisRound = chooseBotSlot(seat, seat.CurrentCard, session.TrendingCategory)
 		end
 	end
 end
 
 function DraftAndTableService.Init()
-	MonetizationService.RegisterMatchHandler(applyPowerupInMatch)
-	local actionLimiter = RateLimiter.New(12, 1.5)
+	local actionLimiter = RateLimiter.New(14, 1.5)
 	local powerupLimiter = RateLimiter.New(6, 1.5)
 
-	-- Create 6 default 1v1 tables + 3 default 4P FFA tables + virtual Redemption tables
-	for i = 1, 6 do
-		DraftAndTableService.CreateTable("Table_1v1_" .. tostring(i), 2)
-	end
-	for i = 1, 3 do
-		DraftAndTableService.CreateTable("Table_4P_" .. tostring(i), 4)
-	end
-
+	-- Virtual tables (no chairs) back the Quick Match buttons when every physical table is busy.
 	Remotes.GetEvent("TableAction").OnServerEvent:Connect(function(player, payload)
 		if not actionLimiter:Allow(player) or type(payload) ~= "table" then
 			return
@@ -800,47 +1151,32 @@ function DraftAndTableService.Init()
 		local action = payload.Action
 
 		if action == "QuickJoin1v1" then
-			for i = 1, 6 do
-				local id = "Table_1v1_" .. tostring(i)
-				if tables[id].Phase == "Queueing" or tables[id].Phase == "Idle" then
-					DraftAndTableService.SeatPlayer(player, id, false)
-					break
-				end
-			end
+			quickJoin(player, 2, nil)
 		elseif action == "QuickJoin4P" then
-			for i = 1, 3 do
-				local id = "Table_4P_" .. tostring(i)
-				if tables[id].Phase == "Queueing" or tables[id].Phase == "Idle" then
-					DraftAndTableService.SeatPlayer(player, id, false)
-					break
-				end
+			quickJoin(player, 4, nil)
+		elseif action == "Practice" then
+			quickJoin(player, 2, GameConfig.BATTLE_MODE)
+			local session = findSeatForPlayer(player)
+			if session and session.Phase == "Queueing" then
+				session.TimeRemaining = 0
 			end
+		elseif action == "JoinTable" and type(payload.TableId) == "string" then
+			DraftAndTableService.SeatPlayer(player, payload.TableId, false)
 		elseif action == "PlayAINow" then
 			local session = findSeatForPlayer(player)
 			if session and session.Phase == "Queueing" then
 				session.TimeRemaining = 0
 			end
+		elseif action == "LeaveTable" then
+			leaveTable(player)
 		elseif action == "SelectSlot" then
 			local session, seat = findSeatForPlayer(player)
-			local slotKey = payload.StatKey :: GameConfig.StatKey
-			if not session or not seat or not table.find(GameConfig.STAT_ORDER, slotKey) then
+			local slotKey = payload.StatKey
+			if not session or not seat or type(slotKey) ~= "string" or not table.find(GameConfig.STAT_ORDER, slotKey) then
 				return
 			end
-			if session.Phase == "Drafting" and seat.CurrentCardId and not seat.Slots[slotKey] then
+			if session.Phase == "Drafting" and seat.CurrentCard and not seat.SlotCards[slotKey] then
 				seat.SelectedSlotThisRound = slotKey
-				broadcastTableState(session)
-			elseif session.Phase == "LastChance" and seat.ExtraSpinCardId then
-				-- Overwrite chosen slot with +1 Extra Spin bonus streamer
-				seat.Slots[slotKey] = seat.ExtraSpinCardId
-				seat.ExtraSpinCardId = nil
-				broadcastTableState(session)
-			end
-		elseif action == "SwapSlots" then
-			local session, seat = findSeatForPlayer(player)
-			local slotA = payload.SlotA :: GameConfig.StatKey
-			local slotB = payload.SlotB :: GameConfig.StatKey
-			if session and seat and seat.ShuffleUnlocked and seat.Slots[slotA] and seat.Slots[slotB] then
-				seat.Slots[slotA], seat.Slots[slotB] = seat.Slots[slotB], seat.Slots[slotA]
 				broadcastTableState(session)
 			end
 		elseif action == "ReadyShowdown" then
@@ -849,22 +1185,21 @@ function DraftAndTableService.Init()
 				seat.ReadyForShowdown = true
 				broadcastTableState(session)
 			end
+		elseif action == "PickStat" then
+			local session, seat = findSeatForPlayer(player)
+			local st = session and session.Showdown
+			if session and seat and st and st.Picker == seat.SeatId and ShowdownRules.IsValidPick(st, payload.StatKey) then
+				session.PendingPick = payload.StatKey
+			end
 		elseif action == "StreakChoice" then
 			local profile = DataService.GetProfile(player)
-			if not profile or profile.PendingBrokenStreak < 5 then
+			if not profile or profile.PendingBrokenStreak < 5 or playerTableMap[player.UserId] then
 				return
 			end
 			if payload.Choice == "FreeBotRedemption" and not profile.RedemptionUsedThisRun then
-				local redId = "Redemption_" .. tostring(player.UserId)
-				DraftAndTableService.CreateTable(redId, 2)
+				local redId = "Redemption_" .. tostring(player.UserId) .. "_" .. tostring(os.time())
+				DraftAndTableService.CreateTable(redId, 2, GameConfig.BATTLE_MODE, "Virtual")
 				DraftAndTableService.SeatPlayer(player, redId, true)
-			elseif payload.Choice == "PaidRestore" then
-				local s = profile.PendingBrokenStreak
-				local tier = if s >= 25
-					then "SaveStreakTier3"
-					elseif s >= 10 then "SaveStreakTier2"
-					else "SaveStreakTier1"
-				MonetizationService.PromptPowerupPurchase(player, tier)
 			end
 		end
 	end)
@@ -873,38 +1208,18 @@ function DraftAndTableService.Init()
 		if not powerupLimiter:Allow(player) or type(payload) ~= "table" or type(payload.Powerup) ~= "string" then
 			return
 		end
-		local powerup = payload.Powerup
-		local session, seat = findSeatForPlayer(player)
-		if not session or not seat then
-			return
-		end
-
-		if powerup == "Steal" then
-			if type(payload.TargetSeatId) ~= "string" or not table.find(GameConfig.STAT_ORDER, payload.StatKey) then
-				return
-			end
-			session.PendingStealIntent[player.UserId] = {
-				TargetSeatId = payload.TargetSeatId,
-				StatKey = payload.StatKey,
-			}
-		end
-
-		if tryConsumeFreeOrCredit(player, powerup) then
-			local ok = applyPowerupInMatch(player, powerup)
-			if not ok then
-				-- Refund token/credit if state shifted before execution
-				local p = DataService.GetProfile(player)
-				if p and (p.PaidCredits :: any)[powerup] ~= nil then
-					(p.PaidCredits :: any)[powerup] += 1
-					DataService.SyncToClient(player)
-				end
-			end
-		else
-			MonetizationService.PromptPowerupPurchase(player, powerup)
-		end
+		handlePowerup(player, payload)
 	end)
 
 	Players.PlayerRemoving:Connect(DraftAndTableService.HandleMidMatchDisconnect)
+end
+
+-- Jumping out of a chair while still queueing = leave the queue. (Mid-match the seat is kept.)
+function DraftAndTableService.ChairVacated(player: Player)
+	local session = findSeatForPlayer(player)
+	if session and session.Phase == "Queueing" then
+		leaveTable(player)
+	end
 end
 
 return DraftAndTableService

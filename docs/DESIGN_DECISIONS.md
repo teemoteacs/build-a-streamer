@@ -72,3 +72,24 @@ Turn order: higher (dodge + multi-hit), so Comedy/Influence act first. Ties go t
 
 - Unit tests: `ServerStorage/Tests/*.spec` with a dependency-free runner (`require(game.ServerStorage.Tests.TestRunner).RunAll()`).
 - Balance: `ServerStorage/Tools/BalanceSim.luau` simulates N headless matches through the live `BuildFighters` path. It reports P(win | higher stat) per stat (target ≤ 60%), card-owner win rate per rarity, seat bias, timeouts and rounds. Results go in `docs/balance/`.
+
+---
+
+# Influencer Battle v1 (2026-11-28)
+
+The new master brief renamed the game and changed several rules. This section records how it was merged.
+
+| Decision | Why |
+| :-- | :-- |
+| **Extended the existing codebase** instead of starting over | The table state machine, saving, roster, UI kit and lobby builder already worked. The place file holds only Rojo scripts, so nothing in Studio was lost. |
+| **Default battle = Stat Showdown** (pick a stat, compare, loser picks next, trending ×2, first to 3). `ShowdownRules.luau` is pure and unit-tested | The brief's battle flow: "players choose one of the six stats, the selected stat is compared, the winner receives a point". "Loser picks next" removes the first-picker advantage that alternating picks would create. |
+| Arena auto-battle kept as a **table mode** that unlocks at 5 wins | `blueprint.txt` asks for an auto-battle, and it is fully built and balance-tested. |
+| **All six stats are visible** on every roll. The server adds ±6 variance per roll | The brief bans hidden mechanics ("what they are rolling / why it's strong / how the opponent compares"). Variance keeps rolls exciting and makes "best roll" in the collection meaningful. |
+| **Every paid advantage removed** (paid reroll, See Best, Reveal All, Shuffle, Extra Spin, 2x Mythic Luck, Save Streak) | The brief forbids paid random rolls and pay-to-win. This overrides the blueprint's monetization list. Testers' paid credits were migrated to free tokens or cash (data v3 migration). |
+| Monetization = Creator Bundle (cosmetic), Rooftop VIP (area access only, same rules), Confetti Clip Cannon (cosmetic) | These are optional and clearly described. |
+| **Roster likeness pass**: 75 parodic names, taglines with real controversies rewritten, real creator account IDs and real photos deleted from the repo | "No exact creator photographs", "no real accusations about real people". A character based on a deceased creator was replaced with a fully fictional one (Pixel Paladin). |
+| **Original art without uploads**: `CharacterLook` drives both the 3D rig and the 2D `CharacterArt` card | Blender isn't installed. This gives 75 distinct, consistent portraits today, and illustrated art can replace them later via `PortraitAssetId`. |
+| Kept 6 rarity tiers (Common · Rare · Epic · Legendary · Mythic · **Secret**) instead of adding Uncommon | The brief says "such as". Keeping them preserves save data, odds tests and the balance sim. |
+| Fan Mail crates are **earned only** and use the same odds as the draft | Satisfies "collection rolls" without paid gambling. |
+| Physical chairs: joining seats your avatar. On the match end the server destroys the seat weld and steps you off, with a 4 s re-sit guard | Humanoids are client-owned, so `Sit = false` alone bounced back and auto-queued a new match (found in play-testing). |
+| Studio-only `ServerStorage.IB_DebugStudioOnly` BindableFunction | Lets play-test tooling grant unlocks. It's created only when `RunService:IsStudio()`, so it never exists live. |

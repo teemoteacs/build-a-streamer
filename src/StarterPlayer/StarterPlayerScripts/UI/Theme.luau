@@ -9,12 +9,13 @@ local function hex(h: string): Color3
 end
 
 -- Primitives (Figma: Primitives collection)
-Theme.Ink900 = hex("#140F2B")
-Theme.Ink800 = hex("#1E1840")
-Theme.Ink700 = hex("#2A2257")
-Theme.Ink600 = hex("#3A3070")
-Theme.Ink400 = hex("#6E64A8")
-Theme.Ink200 = hex("#B9B3DE")
+-- Studs-style neutral slate (was purple ink): dark slate panels, lighter slate rows, near-black outlines.
+Theme.Ink900 = hex("#111217")
+Theme.Ink800 = hex("#2C2F38")
+Theme.Ink700 = hex("#3C404B")
+Theme.Ink600 = hex("#4E5361")
+Theme.Ink400 = hex("#7D8394")
+Theme.Ink200 = hex("#C3C8D4")
 Theme.White = hex("#FFFFFF")
 
 -- Semantic colors (Figma: Color collection)

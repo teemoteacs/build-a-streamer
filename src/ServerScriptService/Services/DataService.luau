@@ -1,9 +1,10 @@
 --!strict
--- Hardened Player Profile & Persistence Service:
--- - SE-1: Session-locked UpdateAsync (prevents server-hop overwrite race conditions)
--- - SE-3: ProcessedReceipts ring buffer + synchronous SavePlayer() for idempotent ProcessReceipt
--- - SE-5: Rate-limited RemoteEvents
--- - SE-6: Parallel game:BindToClose flush with deadline guard
+-- Player data (server authority).
+-- - Session-locked UpdateAsync: a second server can't overwrite a profile another server is still using.
+-- - Versioned schema + migrations (GameConfig.DATA_VERSION). reconcile() fills new fields without touching old ones.
+-- - Autosave every GameConfig.AUTOSAVE_SECONDS, save + release on PlayerRemoving, parallel BindToClose flush.
+-- - A failed load NEVER falls back to defaults on a live server (that would wipe progress on the next save):
+--   the player is kicked with a retry message instead. Unpublished Studio places run in memory-only mode.
 
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
@@ -16,12 +17,20 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local ComplianceAndAnalytics = require(script.Parent.ComplianceAndAnalytics)
 local RateLimiter = require(script.Parent.RateLimiter)
 
-local SESSION_LOCK_EXPIRY_SECONDS = 180 -- Auto-expire stale lock if a server crashed
+local SESSION_LOCK_EXPIRY_SECONDS = 180
 local SERVER_SESSION_ID = HttpService:GenerateGUID(false)
+local STORE_NAME = "InfluencerBattle_Profiles_v3"
+local LEGACY_STORE_NAME = "BuildAStreamer_Profiles_v2"
+
+export type CollectionEntry = { Count: number, Best: { [string]: number }, FirstAt: number }
+export type QuestProgress = { Id: string, Progress: number, Claimed: boolean }
 
 export type PlayerProfileData = {
+	Version: number,
 	Cash: number,
 	Trophies: number,
+	XP: number,
+	Level: number,
 	Wins: number,
 	MatchesPlayed: number,
 	WinStreak: number,
@@ -30,29 +39,34 @@ export type PlayerProfileData = {
 	RedemptionUsedThisRun: boolean,
 	PendingBrokenStreak: number,
 	DiscoveredStreamers: { [string]: boolean },
+	Collection: { [string]: CollectionEntry },
+	EquippedMain: string,
+	Crates: number,
 	ClaimedMilestones: { [string]: boolean },
 	OwnedCosmetics: { [string]: boolean },
 	EquippedChair: string,
 	EquippedTitle: string,
+	EquippedFinisher: string,
 	HasCollectorLuck: boolean,
-	FreeTokens: {
-		Steal: number,
-		Reroll: number,
-	},
-	PaidCredits: {
-		SeeBest: number,
-		Reroll: number,
-		Shuffle: number,
-		RevealAll: number,
-		Steal: number,
-		ExtraSpin: number,
-	},
+	FreeTokens: { Steal: number, Reroll: number },
+	Daily: { Streak: number, LastClaimDay: number, TotalClaims: number },
+	Quests: { Day: number, Daily: { QuestProgress }, Long: { [string]: QuestProgress } },
+	WinRoadClaimed: { [string]: boolean },
+	Unlocks: { Rooftop: boolean, Arena: boolean },
+	Settings: { Music: number, SFX: number, ReduceMotion: boolean, TextScale: number },
+	Tutorial: { Done: boolean, Step: number },
+	Lifetime: { Rolls: number, CratesOpened: number, RoundsWon: number, TrendingRoundsWon: number },
 	ProcessedReceipts: { string },
+	-- Session-only (reset on every load, never trusted from storage)
+	Session: { JoinedAt: number, PlaytimeClaimed: { [string]: boolean } },
 }
 
 local DEFAULT_PROFILE: PlayerProfileData = {
-	Cash = 100,
+	Version = GameConfig.DATA_VERSION,
+	Cash = 250,
 	Trophies = 0,
+	XP = 0,
+	Level = 1,
 	Wins = 0,
 	MatchesPlayed = 0,
 	WinStreak = 0,
@@ -61,35 +75,41 @@ local DEFAULT_PROFILE: PlayerProfileData = {
 	RedemptionUsedThisRun = false,
 	PendingBrokenStreak = 0,
 	DiscoveredStreamers = {},
+	Collection = {},
+	EquippedMain = "",
+	Crates = 1,
 	ClaimedMilestones = {},
 	OwnedCosmetics = { Chair_PlasticLawn = true },
 	EquippedChair = "Chair_PlasticLawn",
 	EquippedTitle = "",
+	EquippedFinisher = "",
 	HasCollectorLuck = false,
-	FreeTokens = {
-		Steal = 0,
-		Reroll = 1,
-	},
-	PaidCredits = {
-		SeeBest = 0,
-		Reroll = 0,
-		Shuffle = 0,
-		RevealAll = 0,
-		Steal = 0,
-		ExtraSpin = 0,
-	},
+	FreeTokens = { Steal = 0, Reroll = 1 },
+	Daily = { Streak = 0, LastClaimDay = -1, TotalClaims = 0 },
+	Quests = { Day = -1, Daily = {}, Long = {} },
+	WinRoadClaimed = {},
+	Unlocks = { Rooftop = false, Arena = false },
+	Settings = { Music = 0.5, SFX = 0.8, ReduceMotion = false, TextScale = 1 },
+	Tutorial = { Done = false, Step = 1 },
+	Lifetime = { Rolls = 0, CratesOpened = 0, RoundsWon = 0, TrendingRoundsWon = 0 },
 	ProcessedReceipts = {},
+	Session = { JoinedAt = 0, PlaytimeClaimed = {} },
 }
 
 local DataService = {}
 local profiles: { [number]: PlayerProfileData } = {}
+local dirty: { [number]: boolean } = {}
 local passOwnershipCache: { [number]: { [string]: boolean } } = {}
+local loadedCallbacks: { (player: Player, data: PlayerProfileData) -> () } = {}
+local snapshotHooks: { (player: Player, data: PlayerProfileData, snapshot: { [string]: any }) -> () } = {}
 local isShuttingDown = false
 
-local store = nil
+local store: DataStore? = nil
+local legacyStore: DataStore? = nil
 pcall(function()
 	if not RunService:IsStudio() or game.PlaceId ~= 0 then
-		store = DataStoreService:GetDataStore("BuildAStreamer_Profiles_v2")
+		store = DataStoreService:GetDataStore(STORE_NAME)
+		legacyStore = DataStoreService:GetDataStore(LEGACY_STORE_NAME)
 	end
 end)
 
@@ -108,10 +128,52 @@ local function reconcile(target: any, template: any)
 	for k, v in pairs(template) do
 		if target[k] == nil then
 			target[k] = deepCopy(v)
-		elseif type(v) == "table" and type(target[k]) == "table" then
+		elseif type(v) == "table" and type(target[k]) == "table" and next(v) ~= nil then
+			-- Only recurse into template tables that define keys (record shapes). Empty templates are maps/lists.
 			reconcile(target[k], v)
 		end
 	end
+end
+
+-- Schema migrations. Each step upgrades from version N-1 to N.
+local function migrate(data: any)
+	local v = tonumber(data.Version) or 2
+	if v < 3 then
+		-- v2 (Build a Streamer) -> v3 (Influencer Battle)
+		-- Paid credits no longer exist; convert anything a tester owned into free tokens so nothing is lost.
+		local paid = data.PaidCredits
+		if type(paid) == "table" then
+			data.FreeTokens = data.FreeTokens or { Steal = 0, Reroll = 0 }
+			data.FreeTokens.Reroll = (data.FreeTokens.Reroll or 0) + (tonumber(paid.Reroll) or 0)
+			data.FreeTokens.Steal = (data.FreeTokens.Steal or 0) + (tonumber(paid.Steal) or 0)
+			data.Cash = (tonumber(data.Cash) or 0)
+				+ 50 * ((tonumber(paid.SeeBest) or 0) + (tonumber(paid.RevealAll) or 0) + (tonumber(paid.Shuffle) or 0))
+		end
+		data.PaidCredits = nil
+		-- Discovered characters become collection entries (best stats unknown -> 0 until rolled again).
+		data.Collection = data.Collection or {}
+		if type(data.DiscoveredStreamers) == "table" then
+			for id, seen in pairs(data.DiscoveredStreamers) do
+				if seen and data.Collection[id] == nil then
+					data.Collection[id] = { Count = 1, Best = {}, FirstAt = os.time() }
+				end
+			end
+		end
+		data.Version = 3
+	end
+end
+
+local function sanitize(data: PlayerProfileData)
+	-- Clamp numbers so a corrupted entry can't break the economy.
+	data.Cash = math.max(0, math.floor(tonumber(data.Cash) or 0))
+	data.Trophies = math.max(0, math.floor(tonumber(data.Trophies) or 0))
+	data.Crates = math.clamp(math.floor(tonumber(data.Crates) or 0), 0, 999)
+	data.FreeTokens.Reroll = math.clamp(math.floor(tonumber(data.FreeTokens.Reroll) or 0), 0, 99)
+	data.FreeTokens.Steal = math.clamp(math.floor(tonumber(data.FreeTokens.Steal) or 0), 0, 99)
+	data.Settings.Music = math.clamp(tonumber(data.Settings.Music) or 0.5, 0, 1)
+	data.Settings.SFX = math.clamp(tonumber(data.Settings.SFX) or 0.8, 0, 1)
+	-- Session data is never trusted from storage.
+	data.Session = { JoinedAt = os.time(), PlaytimeClaimed = {} }
 end
 
 function DataService.CountDiscovered(data: PlayerProfileData): number
@@ -131,9 +193,7 @@ function DataService.GetCashMultiplier(player: Player, data: PlayerProfileData):
 			mult = rank.CashMultiplier
 		end
 	end
-	if DataService.HasPass(player, "ProRooftopVIP") then
-		mult = math.max(mult, 1.25)
-	end
+	local _ = player
 	return mult
 end
 
@@ -154,6 +214,18 @@ function DataService.GetProfile(player: Player): PlayerProfileData?
 	return profiles[player.UserId]
 end
 
+function DataService.MarkDirty(player: Player)
+	dirty[player.UserId] = true
+end
+
+function DataService.OnProfileLoaded(callback: (player: Player, data: PlayerProfileData) -> ())
+	table.insert(loadedCallbacks, callback)
+end
+
+function DataService.RegisterSnapshotHook(hook: (player: Player, data: PlayerProfileData, snapshot: { [string]: any }) -> ())
+	table.insert(snapshotHooks, hook)
+end
+
 function DataService.GetRankName(trophies: number): string
 	local name = GameConfig.TROPHY_RANKS[1].Name
 	for _, rank in ipairs(GameConfig.TROPHY_RANKS) do
@@ -164,6 +236,17 @@ function DataService.GetRankName(trophies: number): string
 	return name
 end
 
+function DataService.HasRooftopAccess(player: Player, data: PlayerProfileData): boolean
+	return data.Unlocks.Rooftop
+		or data.Wins >= GameConfig.REWARDS.ProRooftopMinWins
+		or data.Trophies >= GameConfig.REWARDS.ProRooftopMinTrophies
+		or DataService.HasPass(player, "ProRooftopVIP")
+end
+
+function DataService.Toast(player: Player, message: string, sound: string?)
+	Remotes.GetEvent("ToastNotification"):FireClient(player, { Message = message, Sound = sound })
+end
+
 function DataService.RefreshOverheadTag(player: Player)
 	local data = profiles[player.UserId]
 	local char = player.Character
@@ -172,62 +255,62 @@ function DataService.RefreshOverheadTag(player: Player)
 		return
 	end
 
-	local existingBb = head:FindFirstChild("StreamerRankBillboard") :: BillboardGui?
-	local bb: BillboardGui
-	if existingBb then
-		bb = existingBb
-	else
+	local bb = head:FindFirstChild("InfluencerTag") :: BillboardGui?
+	if not bb then
 		local created = Instance.new("BillboardGui")
-		created.Name = "StreamerRankBillboard"
-		created.Size = UDim2.new(0, 220, 0, 52)
-		created.StudsOffset = Vector3.new(0, 2.7, 0)
+		created.Name = "InfluencerTag"
+		created.Size = UDim2.new(0, 240, 0, 56)
+		created.StudsOffset = Vector3.new(0, 2.8, 0)
 		created.MaxDistance = 90
+		created.LightInfluence = 0
 		created.Parent = head
 
 		local topLine = Instance.new("TextLabel")
 		topLine.Name = "TopLine"
-		topLine.Size = UDim2.new(1, 0, 0, 24)
+		topLine.Size = UDim2.new(1, 0, 0, 26)
 		topLine.BackgroundTransparency = 1
-		topLine.TextColor3 = Color3.fromRGB(255, 214, 64)
-		topLine.TextStrokeTransparency = 0.15
-		topLine.Font = Enum.Font.GothamBlack
-		topLine.TextSize = 14
+		topLine.TextColor3 = Color3.fromRGB(255, 220, 80)
+		topLine.TextStrokeTransparency = 0
+		topLine.Font = Enum.Font.FredokaOne
+		topLine.TextSize = 18
 		topLine.Parent = created
 
 		local subLine = Instance.new("TextLabel")
 		subLine.Name = "SubLine"
-		subLine.Size = UDim2.new(1, 0, 0, 20)
-		subLine.Position = UDim2.new(0, 0, 0, 24)
+		subLine.Size = UDim2.new(1, 0, 0, 22)
+		subLine.Position = UDim2.new(0, 0, 0, 26)
 		subLine.BackgroundTransparency = 1
-		subLine.TextColor3 = Color3.fromRGB(220, 232, 255)
-		subLine.TextStrokeTransparency = 0.2
-		subLine.Font = Enum.Font.GothamBold
-		subLine.TextSize = 12
+		subLine.TextColor3 = Color3.fromRGB(235, 240, 255)
+		subLine.TextStrokeTransparency = 0
+		subLine.Font = Enum.Font.FredokaOne
+		subLine.TextSize = 14
 		subLine.Parent = created
 		bb = created
 	end
+	assert(bb, "overhead tag")
 
 	local topLbl = bb:FindFirstChild("TopLine") :: TextLabel?
 	local subLbl = bb:FindFirstChild("SubLine") :: TextLabel?
-	local rankStr = DataService.GetRankName(data.Trophies)
-	local titleSuffix = if data.EquippedTitle ~= "" then (" • [" .. data.EquippedTitle .. "]") else ""
+	local title = if data.EquippedTitle ~= "" then data.EquippedTitle else DataService.GetRankName(data.Trophies)
 	if topLbl then
-		topLbl.Text = "🎬 " .. rankStr .. titleSuffix
+		topLbl.Text = string.format("Lv %d · %s", data.Level, title)
 	end
 	if subLbl then
-		subLbl.Text = string.format("🏆 %d  |  🔥 Streak: %d  |  %dW", data.Trophies, data.WinStreak, data.Wins)
+		local streak = if data.WinStreak >= 2 then string.format("  🔥%d", data.WinStreak) else ""
+		subLbl.Text = string.format("🏆 %d%s", data.Trophies, streak)
 	end
 end
 
-function DataService.SyncToClient(player: Player)
+function DataService.BuildSnapshot(player: Player): { [string]: any }?
 	local data = profiles[player.UserId]
 	if not data then
-		return
+		return nil
 	end
-	DataService.RefreshOverheadTag(player)
-	Remotes.GetEvent("ProfileUpdated"):FireClient(player, {
+	local snapshot: { [string]: any } = {
 		Cash = data.Cash,
 		Trophies = data.Trophies,
+		XP = data.XP,
+		Level = data.Level,
 		Wins = data.Wins,
 		MatchesPlayed = data.MatchesPlayed,
 		WinStreak = data.WinStreak,
@@ -237,17 +320,44 @@ function DataService.SyncToClient(player: Player)
 		RedemptionUsedThisRun = data.RedemptionUsedThisRun,
 		DiscoveredCount = DataService.CountDiscovered(data),
 		DiscoveredStreamers = data.DiscoveredStreamers,
+		Collection = data.Collection,
+		EquippedMain = data.EquippedMain,
+		Crates = data.Crates,
 		ClaimedMilestones = data.ClaimedMilestones,
 		OwnedCosmetics = data.OwnedCosmetics,
 		EquippedChair = data.EquippedChair,
 		EquippedTitle = data.EquippedTitle,
+		EquippedFinisher = data.EquippedFinisher,
 		HasCollectorLuck = data.HasCollectorLuck,
-		Has2xLuckPass = DataService.HasPass(player, "MythicLuck2x"),
 		HasProRooftopPass = DataService.HasPass(player, "ProRooftopVIP"),
+		HasRooftopAccess = DataService.HasRooftopAccess(player, data),
+		ArenaUnlocked = data.Unlocks.Arena or data.Wins >= GameConfig.ARENA_UNLOCK_WINS,
 		ArePaidRandomItemsRestricted = ComplianceAndAnalytics.ArePaidRandomItemsRestricted(player),
 		FreeTokens = data.FreeTokens,
-		PaidCredits = data.PaidCredits,
-	})
+		WinRoadClaimed = data.WinRoadClaimed,
+		Settings = data.Settings,
+		Tutorial = data.Tutorial,
+		Lifetime = data.Lifetime,
+		RankName = DataService.GetRankName(data.Trophies),
+		ServerTime = os.time(),
+	}
+	for _, hook in ipairs(snapshotHooks) do
+		local ok, err = pcall(hook, player, data, snapshot)
+		if not ok then
+			warn("[DataService] snapshot hook failed:", err)
+		end
+	end
+	return snapshot
+end
+
+function DataService.SyncToClient(player: Player)
+	local snapshot = DataService.BuildSnapshot(player)
+	if not snapshot then
+		return
+	end
+	dirty[player.UserId] = true
+	DataService.RefreshOverheadTag(player)
+	Remotes.GetEvent("ProfileUpdated"):FireClient(player, snapshot)
 end
 
 function DataService.MarkStreamerDiscovered(player: Player, streamerId: string): (boolean, number)
@@ -268,14 +378,9 @@ function DataService.ClaimIndexMilestone(player: Player, milestoneCount: number)
 		return
 	end
 	local key = tostring(milestoneCount)
-	if data.ClaimedMilestones[key] then
+	if data.ClaimedMilestones[key] or DataService.CountDiscovered(data) < milestoneCount then
 		return
 	end
-	local discovered = DataService.CountDiscovered(data)
-	if discovered < milestoneCount then
-		return
-	end
-
 	for _, m in ipairs(GameConfig.INDEX_MILESTONES) do
 		if m.Count == milestoneCount then
 			data.ClaimedMilestones[key] = true
@@ -286,8 +391,7 @@ function DataService.ClaimIndexMilestone(player: Player, milestoneCount: number)
 				data.FreeTokens.Reroll += m.FreeRerolls
 			end
 			if m.FreeSteals then
-				data.FreeTokens.Steal =
-					math.min(GameConfig.PITY.MaxHeldFreeStealTokens, data.FreeTokens.Steal + m.FreeSteals)
+				data.FreeTokens.Steal += m.FreeSteals
 			end
 			if m.CosmeticId then
 				data.OwnedCosmetics[m.CosmeticId] = true
@@ -298,8 +402,10 @@ function DataService.ClaimIndexMilestone(player: Player, milestoneCount: number)
 			if m.Title then
 				data.EquippedTitle = m.Title
 			end
-			Remotes.GetEvent("ToastNotification"):FireClient(player, {
-				Message = "🏆 Milestone Claimed: " .. m.Label,
+			Remotes.GetEvent("RewardPopup"):FireClient(player, {
+				Title = "INDEX MILESTONE!",
+				Lines = { m.Label },
+				Sound = "LevelUp",
 			})
 			DataService.SyncToClient(player)
 			break
@@ -313,42 +419,82 @@ function DataService.BuyOrEquipCosmetic(player: Player, cosmeticId: string)
 	if not data or not item then
 		return
 	end
-
 	if not data.OwnedCosmetics[cosmeticId] then
+		if item.CostCash < 0 then
+			DataService.Toast(player, "Unlock this from rewards!", "Deny")
+			return
+		end
 		if data.Cash < item.CostCash then
-			Remotes.GetEvent("ToastNotification"):FireClient(player, { Message = "Not enough Cash!" })
+			DataService.Toast(player, "Not enough cash yet!", "Deny")
 			return
 		end
 		data.Cash -= item.CostCash
 		data.OwnedCosmetics[cosmeticId] = true
+		DataService.Toast(player, "Unlocked " .. item.Name .. "!", "Cash")
 	end
-
 	if item.Category == "Chair" then
 		data.EquippedChair = cosmeticId
 	elseif item.Category == "Title" then
-		data.EquippedTitle = item.Name
+		data.EquippedTitle = if data.EquippedTitle == item.Name then "" else item.Name
+	elseif item.Category == "Finisher" then
+		data.EquippedFinisher = if data.EquippedFinisher == cosmeticId then "" else cosmeticId
 	end
 	DataService.SyncToClient(player)
 end
 
--- Saves profile via UpdateAsync while verifying/maintaining session ownership (SE-1 & SE-3)
+-- Grants a bag of rewards (shared by daily, quests, Win Road, playtime). Returns display lines.
+function DataService.GrantRewardBag(player: Player, bag: { [string]: any }): { string }
+	local data = profiles[player.UserId]
+	local lines = {}
+	if not data then
+		return lines
+	end
+	if type(bag.Cash) == "number" and bag.Cash > 0 then
+		data.Cash += bag.Cash
+		table.insert(lines, string.format("+$%d", bag.Cash))
+	end
+	if type(bag.Crates) == "number" and bag.Crates > 0 then
+		data.Crates += bag.Crates
+		table.insert(lines, string.format("+%d Fan Mail", bag.Crates))
+	end
+	if type(bag.Rerolls) == "number" and bag.Rerolls > 0 then
+		data.FreeTokens.Reroll += bag.Rerolls
+		table.insert(lines, string.format("+%d Reroll", bag.Rerolls))
+	end
+	if type(bag.Steals) == "number" and bag.Steals > 0 then
+		data.FreeTokens.Steal += bag.Steals
+		table.insert(lines, string.format("+%d Steal", bag.Steals))
+	end
+	if type(bag.CosmeticId) == "string" then
+		local item = (GameConfig.COSMETIC_SHOP :: any)[bag.CosmeticId]
+		data.OwnedCosmetics[bag.CosmeticId] = true
+		table.insert(lines, (if item then item.Name else bag.CosmeticId) .. " unlocked")
+	end
+	if bag.Unlock == "Rooftop" then
+		data.Unlocks.Rooftop = true
+		table.insert(lines, "PRO ROOFTOP unlocked")
+	end
+	dirty[player.UserId] = true
+	return lines
+end
+
 function DataService.SavePlayer(playerId: number, releaseLock: boolean): boolean
 	local data = profiles[playerId]
 	if not data then
 		return false
 	end
 	if not store then
-		return true -- Studio local offline mode
+		dirty[playerId] = false
+		return true -- memory-only (unpublished Studio place)
 	end
-
-	local snapshot = deepCopy(data)
-	local ok = pcall(function()
-		store:UpdateAsync("u_" .. tostring(playerId), function(existing: any): any
+	local snapshot: any = deepCopy(data)
+	snapshot.Session = nil
+	local ok, err = pcall(function()
+		(store :: DataStore):UpdateAsync("u_" .. tostring(playerId), function(existing: any): any
 			if type(existing) == "table" and existing._LockOwner and existing._LockOwner ~= SERVER_SESSION_ID then
 				local age = os.time() - (tonumber(existing._LockTime) or 0)
 				if age < SESSION_LOCK_EXPIRY_SECONDS then
-					-- Another active server stole the lock; abort write to prevent data clobbering
-					return nil
+					return nil -- another live server owns this profile: abort the write
 				end
 			end
 			return {
@@ -358,7 +504,25 @@ function DataService.SavePlayer(playerId: number, releaseLock: boolean): boolean
 			}
 		end)
 	end)
+	if ok then
+		dirty[playerId] = false
+	else
+		warn("[DataService] save failed for", playerId, err)
+	end
 	return ok
+end
+
+local function tryLoadLegacy(userId: number): any
+	if not legacyStore then
+		return nil
+	end
+	local ok, result = pcall(function()
+		return (legacyStore :: DataStore):GetAsync("u_" .. tostring(userId))
+	end)
+	if ok and type(result) == "table" then
+		return if result.Data then result.Data else result
+	end
+	return nil
 end
 
 function DataService.LoadPlayer(player: Player)
@@ -369,11 +533,11 @@ function DataService.LoadPlayer(player: Player)
 	local loadedData: any = nil
 	if store then
 		local claimed = false
-		for _ = 1, 3 do
+		local lockedElsewhere = false
+		for _ = 1, 4 do
 			local ok, result = pcall(function()
-				return store:UpdateAsync("u_" .. tostring(player.UserId), function(existing: any): any
-					-- Migrate legacy unwrapped table if encountered
-					local inner = if type(existing) == "table" and existing.Data then existing.Data else existing
+				return (store :: DataStore):UpdateAsync("u_" .. tostring(player.UserId), function(existing: any): any
+					local inner = if type(existing) == "table" and existing.Data then existing.Data else nil
 					if
 						type(existing) == "table"
 						and existing._LockOwner
@@ -381,11 +545,12 @@ function DataService.LoadPlayer(player: Player)
 					then
 						local age = os.time() - (tonumber(existing._LockTime) or 0)
 						if age < SESSION_LOCK_EXPIRY_SECONDS then
+							lockedElsewhere = true
 							return nil
 						end
 					end
 					return {
-						Data = inner or deepCopy(DEFAULT_PROFILE),
+						Data = inner or false, -- false = brand-new player (filled below, after legacy import)
 						_LockOwner = SERVER_SESSION_ID,
 						_LockTime = os.time(),
 					}
@@ -398,17 +563,23 @@ function DataService.LoadPlayer(player: Player)
 			end
 			task.wait(1.5)
 		end
-
 		if not claimed then
-			player:Kick("Your profile is still saving from a previous server. Please rejoin in a few seconds.")
+			player:Kick(
+				if lockedElsewhere
+					then "Your profile is still saving from another server. Please rejoin in a few seconds."
+					else "We couldn't load your save right now (Roblox data servers are busy). Your progress is safe. Please rejoin."
+			)
 			return
+		end
+		if loadedData == false then
+			loadedData = tryLoadLegacy(player.UserId) -- import a Build a Streamer save once, if one exists
 		end
 	end
 
 	if not player:IsDescendantOf(Players) then
 		if store then
 			pcall(function()
-				store:UpdateAsync("u_" .. tostring(player.UserId), function(existing)
+				(store :: DataStore):UpdateAsync("u_" .. tostring(player.UserId), function(existing)
 					if type(existing) == "table" and existing._LockOwner == SERVER_SESSION_ID then
 						existing._LockOwner = nil
 						existing._LockTime = nil
@@ -420,9 +591,15 @@ function DataService.LoadPlayer(player: Player)
 		return
 	end
 
-	local profile: PlayerProfileData = loadedData or deepCopy(DEFAULT_PROFILE)
+	local profile: any = if type(loadedData) == "table" then loadedData else deepCopy(DEFAULT_PROFILE)
+	migrate(profile)
 	reconcile(profile, DEFAULT_PROFILE)
+	sanitize(profile)
 	profiles[player.UserId] = profile
+	dirty[player.UserId] = true
+	for _, cb in ipairs(loadedCallbacks) do
+		task.spawn(cb, player, profile)
+	end
 	DataService.SyncToClient(player)
 end
 
@@ -431,8 +608,13 @@ function DataService.SaveAndRelease(player: Player)
 	if profiles[uid] then
 		DataService.SavePlayer(uid, true)
 		profiles[uid] = nil
+		dirty[uid] = nil
 	end
 	passOwnershipCache[uid] = nil
+end
+
+function DataService.IsPersistent(): boolean
+	return store ~= nil
 end
 
 function DataService.Init()
@@ -461,7 +643,19 @@ function DataService.Init()
 		ComplianceAndAnalytics.CleanupPlayer(player)
 	end)
 
-	-- SE-6: Parallel BindToClose save barrier with 25s timeout safety
+	-- Autosave: only profiles that changed, staggered so a full server doesn't burst the DataStore budget.
+	task.spawn(function()
+		while not isShuttingDown do
+			task.wait(GameConfig.AUTOSAVE_SECONDS)
+			for uid, isDirty in pairs(dirty) do
+				if isDirty and profiles[uid] and not isShuttingDown then
+					DataService.SavePlayer(uid, false)
+					task.wait(0.5)
+				end
+			end
+		end
+	end)
+
 	game:BindToClose(function()
 		isShuttingDown = true
 		local activeIds = {}
@@ -471,7 +665,6 @@ function DataService.Init()
 		if #activeIds == 0 then
 			return
 		end
-
 		local remaining = #activeIds
 		for _, uid in ipairs(activeIds) do
 			task.spawn(function()
@@ -480,7 +673,6 @@ function DataService.Init()
 				remaining -= 1
 			end)
 		end
-
 		local deadline = os.clock() + 25
 		while remaining > 0 and os.clock() < deadline do
 			task.wait(0.1)
