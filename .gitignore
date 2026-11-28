@@ -1,5 +1,6 @@
-# Roblox place/model build outputs
+# Roblox place/model build outputs (keep playable BuildAStreamer.rbxlx tracked for non-Rojo teammates)
 *.rbxlx
+!BuildAStreamer.rbxlx
 *.rbxl
 *.rbxm
 *.rbxmx

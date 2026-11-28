@@ -1,0 +1,4639 @@
+<roblox version="4">
+  <Item class="Lighting" referent="0">
+    <Properties>
+      <string name="Name">Lighting</string>
+      <Color3 name="Ambient">
+        <R>0.42</R>
+        <G>0.45</G>
+        <B>0.54</B>
+      </Color3>
+      <float name="Brightness">2.4</float>
+      <float name="ClockTime">14.2</float>
+      <bool name="GlobalShadows">true</bool>
+      <Color3 name="OutdoorAmbient">
+        <R>0.52</R>
+        <G>0.56</G>
+        <B>0.65</B>
+      </Color3>
+    </Properties>
+  </Item>
+  <Item class="ReplicatedStorage" referent="1">
+    <Properties>
+      <string name="Name">ReplicatedStorage</string>
+    </Properties>
+    <Item class="Folder" referent="2">
+      <Properties>
+        <string name="Name">Shared</string>
+      </Properties>
+      <Item class="ModuleScript" referent="3">
+        <Properties>
+          <string name="Name">GameConfig</string>
+          <string name="Source"><![CDATA[--!strict
+-- Shared constants, economy tuning, compliance settings, and product IDs for BUILD A STREAMER (v2.0)
+
+local GameConfig = {}
+
+export type StatKey = "Popularity" | "Wealth" | "Comedy" | "Influence" | "Drama" | "Grind"
+export type PlatformKey = "Twich" | "Kickoff" | "BloxTube" | "Shorts"
+export type RarityKey = "Common" | "Rare" | "Epic" | "Legendary" | "Mythic" | "Secret"
+
+GameConfig.STAT_ORDER = {
+	"Popularity",
+	"Wealth",
+	"Comedy",
+	"Influence",
+	"Drama",
+	"Grind",
+} :: { StatKey }
+
+GameConfig.STAT_META = {
+	Popularity = { Icon = "👑", Color = Color3.fromRGB(255, 196, 45), WinAnimKey = "Popularity_Win", LoseAnimKey = "Popularity_Lose" },
+	Wealth     = { Icon = "💵", Color = Color3.fromRGB(68, 214, 98),  WinAnimKey = "Wealth_Win",     LoseAnimKey = "Wealth_Lose" },
+	Comedy     = { Icon = "🎤", Color = Color3.fromRGB(255, 132, 56), WinAnimKey = "Comedy_Win",     LoseAnimKey = "Comedy_Lose" },
+	Influence  = { Icon = "💬", Color = Color3.fromRGB(82, 178, 255), WinAnimKey = "Influence_Win",  LoseAnimKey = "Influence_Lose" },
+	Drama      = { Icon = "🚨", Color = Color3.fromRGB(255, 62, 85),  WinAnimKey = "Drama_Win",      LoseAnimKey = "Drama_Lose" },
+	Grind      = { Icon = "🎧", Color = Color3.fromRGB(178, 102, 255),WinAnimKey = "Grind_Win",      LoseAnimKey = "Grind_Lose" },
+}
+
+GameConfig.RARITY_ORDER = {
+	"Common",
+	"Rare",
+	"Epic",
+	"Legendary",
+	"Mythic",
+	"Secret",
+} :: { RarityKey }
+
+GameConfig.RARITY_COLORS = {
+	Common    = Color3.fromRGB(195, 203, 214),
+	Rare      = Color3.fromRGB(64, 210, 255),
+	Epic      = Color3.fromRGB(178, 92, 255),
+	Legendary = Color3.fromRGB(255, 174, 36),
+	Mythic    = Color3.fromRGB(255, 58, 212),
+	Secret    = Color3.fromRGB(255, 255, 120),
+}
+
+-- Timing constants (~70s total match budget)
+GameConfig.TIMING = {
+	BotBackfill1v1Seconds = 3,
+	BotBackfill4PSeconds = 8,
+	TrendingRevealSeconds = 2,
+	RoundDraftSeconds = 15,
+	LastChanceWindowSeconds = 6,
+	ExtraSpinPickSeconds = 8,
+	ClashCategorySeconds = 1.5, -- 6 * 1.5s = 9s total Showdown
+	StreakDecisionSeconds = 8,
+}
+
+-- Synergy & Scoring constants (v2.0)
+GameConfig.SYNERGY = {
+	PlatformSetMinimum = 3,
+	PlatformSetBonus = 5,
+	CollabBonus = 8,
+	BeefDrainAmount = 5, -- Higher Drama card drains +5 from rival in head-to-head Beef clash
+	TrendingPointMultiplier = 2,
+	FFA_RankPoints = { 3, 2, 1, 0 },
+}
+
+-- Pity & F2P Loop constants
+GameConfig.PITY = {
+	FirstMatchGuaranteedMythicRound = 4,
+	ConsecutiveLossesForComeback = 2,
+	ComebackGuaranteedRound = 3, -- Guarantees Epic+ on Round 3 when LossStreak >= 2
+	FreeStealEveryNStreak = 3,   -- +1 Free Steal at streak 3, 6, 9... (capped at 1 free held)
+	MaxHeldFreeStealTokens = 1,
+}
+
+-- Payouts & Progression
+GameConfig.REWARDS = {
+	Match1v1WinCash = 150,
+	Match1v1LossCash = 40,
+	Match1v1WinTrophies = 15,
+	Match4P_CashByPlace = { 300, 150, 40, 40 },
+	Match4P_TrophiesByPlace = { 25, 10, 0, 0 },
+	ProRooftopMinWins = 10,
+	ProRooftopMinTrophies = 250,
+}
+
+GameConfig.TROPHY_RANKS = {
+	{ Name = "Garage Streamer", MinTrophies = 0,    CashMultiplier = 1.00 },
+	{ Name = "Affiliate",       MinTrophies = 100,  CashMultiplier = 1.10 },
+	{ Name = "Partner",         MinTrophies = 250,  CashMultiplier = 1.25 },
+	{ Name = "Mainstage Icon",  MinTrophies = 600,  CashMultiplier = 1.35 },
+	{ Name = "Hall of Clout",   MinTrophies = 1500, CashMultiplier = 1.50 },
+}
+
+GameConfig.INDEX_MILESTONES = {
+	{ Count = 10, RewardType = "CashAndReroll", Cash = 1000, FreeRerolls = 1, Label = "+1,000 Cash & +1 Free Reroll" },
+	{ Count = 25, RewardType = "CosmeticAndSteal", CosmeticId = "Chair_RGBRingLight", FreeSteals = 1, Label = "RGB Ring-Light Chair & +1 Free Steal" },
+	{ Count = 50, RewardType = "CollectorLuck", BonusLuck = 0.25, Label = "Permanent +0.25x Collector Luck" },
+	{ Count = 75, RewardType = "MaxIndexFlex", CosmeticId = "Chair_DiamondFeastDesk", Title = "100% INDEXED", Label = "Diamond Feast Desk & Golden Title" },
+}
+
+-- Replace 0 placeholders with real Studio Developer Product & GamePass IDs before publishing
+GameConfig.GAMEPASSES = {
+	ProRooftopVIP = { Id = 0, PriceRobux = 99,  Name = "Instant Pro Rooftop VIP" },
+	MythicLuck2x  = { Id = 0, PriceRobux = 149, Name = "2x Mythic Luck" },
+	ClipItBazooka = { Id = 0, PriceRobux = 199, Name = "Clip-It Paparazzi Bazooka" },
+}
+
+GameConfig.DEV_PRODUCTS = {
+	SeeBest          = { Id = 0, PriceRobux = 15, Name = "See Best Stat", IsRandom = false },
+	Reroll           = { Id = 0, PriceRobux = 29, Name = "Reroll Streamer", IsRandom = true },
+	Shuffle          = { Id = 0, PriceRobux = 29, Name = "Shuffle Slots", IsRandom = false },
+	RevealAll        = { Id = 0, PriceRobux = 39, Name = "Reveal All Stats (Match)", IsRandom = false },
+	Steal            = { Id = 0, PriceRobux = 49, Name = "Steal & Swap Slot", IsRandom = false },
+	ExtraSpin        = { Id = 0, PriceRobux = 49, Name = "+1 Extra Spin", IsRandom = true },
+	SaveStreakTier1  = { Id = 0, PriceRobux = 29, Name = "Save Streak (5-9)", IsRandom = false },
+	SaveStreakTier2  = { Id = 0, PriceRobux = 59, Name = "Save Streak (10-24)", IsRandom = false },
+	SaveStreakTier3  = { Id = 0, PriceRobux = 99, Name = "Save Streak (25+)", IsRandom = false },
+}
+
+GameConfig.COSMETIC_SHOP = {
+	Chair_PlasticLawn   = { Name = "Plastic Lawn Chair",     CostCash = 0,     Category = "Chair" },
+	Chair_GamingRGB     = { Name = "RGB Pro Throne",         CostCash = 750,   Category = "Chair" },
+	Chair_KiddiePool    = { Name = "Hot-Tub Stream Pool",    CostCash = 2200,  Category = "Chair" },
+	Chair_GoldVault     = { Name = "Mr. Feast Gold Desk",    CostCash = 6500,  Category = "Chair" },
+	Emote_ClipThatSign  = { Name = "Neon CLIP THAT Finisher",CostCash = 1200,  Category = "Finisher" },
+	Emote_SadViolin     = { Name = "Tiny Violin on Loser",   CostCash = 1800,  Category = "Finisher" },
+	Title_ClipFarmer    = { Name = "Clip Farmer",            CostCash = 500,   Category = "Title" },
+	Title_Cancelled10x  = { Name = "Cancelled 10x",          CostCash = 2500,  Category = "Title" },
+}
+
+-- Shared placeholder animation IDs (Builder swaps in 12 uploaded R15 Animation asset IDs)
+GameConfig.SHARED_GAGS = {
+	Popularity_Win  = "rbxassetid://0",
+	Popularity_Lose = "rbxassetid://0",
+	Wealth_Win      = "rbxassetid://0",
+	Wealth_Lose     = "rbxassetid://0",
+	Comedy_Win      = "rbxassetid://0",
+	Comedy_Lose     = "rbxassetid://0",
+	Influence_Win   = "rbxassetid://0",
+	Influence_Lose  = "rbxassetid://0",
+	Drama_Win       = "rbxassetid://0", -- Red "CANCELLED" lightning strike pose
+	Drama_Lose      = "rbxassetid://0",
+	Grind_Win       = "rbxassetid://0",
+	Grind_Lose      = "rbxassetid://0",
+}
+
+return GameConfig
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="4">
+        <Properties>
+          <string name="Name">OddsCalculator</string>
+          <string name="Source"><![CDATA[--!strict
+-- Shared deterministic Odds Calculator used by BOTH the Server RNG and Client [?] Pre-Purchase Odds Modal.
+-- Guarantees 100% mathematical parity for Roblox Paid Random Items & Probability Modifier compliance.
+
+local GameConfig = require(script.Parent.GameConfig)
+
+local OddsCalculator = {}
+
+export type LuckTierKey = "Base_1x" | "Collector_1_25x" | "Pass_2x" | "PassAndCollector_2_25x"
+
+-- Exact percentage tables (each row sums to exactly 100.0%)
+local WEIGHT_TABLES: { [LuckTierKey]: { [GameConfig.RarityKey]: number } } = {
+	Base_1x = {
+		Common = 48.0,
+		Rare = 28.0,
+		Epic = 15.0,
+		Legendary = 6.5,
+		Mythic = 2.2,
+		Secret = 0.3,
+	},
+	Collector_1_25x = {
+		Common = 43.5,
+		Rare = 28.5,
+		Epic = 17.0,
+		Legendary = 7.8,
+		Mythic = 2.8,
+		Secret = 0.4,
+	},
+	Pass_2x = {
+		Common = 33.0,
+		Rare = 28.0,
+		Epic = 21.0,
+		Legendary = 12.5,
+		Mythic = 4.8,
+		Secret = 0.7,
+	},
+	PassAndCollector_2_25x = {
+		Common = 29.5,
+		Rare = 27.5,
+		Epic = 22.5,
+		Legendary = 14.0,
+		Mythic = 5.6,
+		Secret = 0.9,
+	},
+}
+
+export type PlayerLuckContext = {
+	Has2xLuckPass: boolean,
+	HasCollectorBonus: boolean,
+	ComebackPityActive: boolean, -- True when LossStreak >= 2 (Round 3 guaranteed Epic+)
+	FirstMatchPityActive: boolean, -- True on Match #1 vs AI (Round 4 guaranteed Mythic)
+}
+
+function OddsCalculator.ResolveTierKey(ctx: PlayerLuckContext): (LuckTierKey, number)
+	if ctx.Has2xLuckPass and ctx.HasCollectorBonus then
+		return "PassAndCollector_2_25x", 2.25
+	elseif ctx.Has2xLuckPass then
+		return "Pass_2x", 2.0
+	elseif ctx.HasCollectorBonus then
+		return "Collector_1_25x", 1.25
+	end
+	return "Base_1x", 1.0
+end
+
+-- Returns exact percentage distribution (summing to 100.0) for a given round & player state.
+-- If isComebackPityRound is true, Common & Rare become 0% and Epic+ weights are normalized to 100%.
+function OddsCalculator.GetExactPercentages(
+	ctx: PlayerLuckContext,
+	isComebackPityRound: boolean?,
+	isFirstMatchMythicRound: boolean?
+): { [GameConfig.RarityKey]: number }
+	if isFirstMatchMythicRound then
+		return {
+			Common = 0,
+			Rare = 0,
+			Epic = 0,
+			Legendary = 0,
+			Mythic = 100.0,
+			Secret = 0,
+		}
+	end
+
+	local tierKey = OddsCalculator.ResolveTierKey(ctx)
+	local base = WEIGHT_TABLES[tierKey]
+
+	if not isComebackPityRound then
+		return table.clone(base)
+	end
+
+	-- Normalize Epic, Legendary, Mythic, Secret to 100%
+	local epicPlusSum = base.Epic + base.Legendary + base.Mythic + base.Secret
+	return {
+		Common = 0,
+		Rare = 0,
+		Epic = math.round((base.Epic / epicPlusSum) * 1000) / 10,
+		Legendary = math.round((base.Legendary / epicPlusSum) * 1000) / 10,
+		Mythic = math.round((base.Mythic / epicPlusSum) * 1000) / 10,
+		Secret = math.round((base.Secret / epicPlusSum) * 1000) / 10,
+	}
+end
+
+function OddsCalculator.RollRarity(
+	rng: Random,
+	ctx: PlayerLuckContext,
+	isComebackPityRound: boolean?,
+	isFirstMatchMythicRound: boolean?
+): GameConfig.RarityKey
+	local dist = OddsCalculator.GetExactPercentages(ctx, isComebackPityRound, isFirstMatchMythicRound)
+	local total = 0
+	for _, rarity in ipairs(GameConfig.RARITY_ORDER) do
+		total += dist[rarity]
+	end
+
+	local roll = rng:NextNumber(0, total)
+	local cumulative = 0
+	for _, rarity in ipairs(GameConfig.RARITY_ORDER) do
+		cumulative += dist[rarity]
+		if roll <= cumulative and dist[rarity] > 0 then
+			return rarity
+		end
+	end
+	return "Common"
+end
+
+return OddsCalculator
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="5">
+        <Properties>
+          <string name="Name">Remotes</string>
+          <string name="Source"><![CDATA[--!strict
+-- Centralized RemoteEvent / RemoteFunction registry for BUILD A STREAMER
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Remotes = {}
+
+local FOLDER_NAME = "BuildAStreamerRemotes"
+
+local EVENT_NAMES = {
+	"TableAction",       -- Client -> Server: { Action = "PlayAINow" | "SelectSlot" | "SwapSlots" | "ReadyShowdown" | "LeaveTable" | "StreakChoice" }
+	"UsePowerup",        -- Client -> Server: { Powerup = "SeeBest" | "Reroll" | "Shuffle" | "RevealAll" | "Steal" | "ExtraSpin", TargetUserId?, StatKey? }
+	"DraftStateUpdate",  -- Server -> Client: sanitized match state (NEVER includes unrevealed opponent or secret stats)
+	"PrivateStatReveal", -- Server -> Single Client: { Type = "SeeBest" | "RevealAll", Payload = ... }
+	"ShowdownSequence",  -- Server -> Seated Clients: full 6-category step breakdown + synergy banners + final winner
+	"ProfileUpdated",    -- Server -> Client: synced Cash, Trophies, Streaks, Tokens, Restrictions, Discovered count
+	"ClaimMilestone",    -- Client -> Server: { MilestoneCount = 10 | 25 | 50 | 75 }
+	"BuyCosmetic",       -- Client -> Server: { CosmeticId = string }
+	"ClipItEffect",      -- Server -> Target Client: triggers 2s "CAUGHT IN 4K / CLIPPED!" camera frame
+	"ToastNotification", -- Server -> Client: { Message = string, Color = Color3? }
+}
+
+function Remotes.Init(): Folder
+	local folder = ReplicatedStorage:FindFirstChild(FOLDER_NAME) :: Folder?
+	if not folder then
+		if RunService:IsServer() then
+			local created = Instance.new("Folder")
+			created.Name = FOLDER_NAME
+			for _, eventName in ipairs(EVENT_NAMES) do
+				local ev = Instance.new("RemoteEvent")
+				ev.Name = eventName
+				ev.Parent = created
+			end
+			created.Parent = ReplicatedStorage
+			return created
+		else
+			return ReplicatedStorage:WaitForChild(FOLDER_NAME) :: Folder
+		end
+	end
+	return folder
+end
+
+function Remotes.GetEvent(name: string): RemoteEvent
+	local folder = Remotes.Init()
+	return folder:WaitForChild(name) :: RemoteEvent
+end
+
+return Remotes
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="6">
+        <Properties>
+          <string name="Name">RigAndGagGenerator</string>
+          <string name="Source"><![CDATA[--!strict
+-- Procedural 3D Blocky Streamer Rig Builder (75 Streamers) + Motor6D / Particle VFX Showdown Gag Animator.
+-- Guarantees all 75 streamers and all 12 category win/lose gags render & animate out of the box in Studio
+-- with ZERO external Animation Asset permission errors (while still supporting custom models/anims if added!).
+
+local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local GameConfig = require(script.Parent.GameConfig)
+local StreamerPublicConfig = require(script.Parent.StreamerPublicConfig)
+
+local RigAndGagGenerator = {}
+
+local SKIN_TONES = {
+	Color3.fromRGB(255, 214, 176),
+	Color3.fromRGB(234, 184, 146),
+	Color3.fromRGB(198, 138, 96),
+	Color3.fromRGB(141, 90, 58),
+	Color3.fromRGB(102, 63, 41),
+	Color3.fromRGB(245, 205, 48), -- Classic Roblox yellow
+}
+
+local PLATFORM_SHIRT_PALETTE = {
+	Twich = Color3.fromRGB(145, 70, 255),
+	Kickoff = Color3.fromRGB(56, 224, 78),
+	BloxTube = Color3.fromRGB(235, 52, 64),
+	Shorts = Color3.fromRGB(255, 118, 42),
+}
+
+local function makePart(name: string, size: Vector3, color: Color3, parent: Instance): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Size = size
+	p.Color = color
+	p.TopSurface = Enum.SurfaceType.Smooth
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.CanCollide = false
+	p.Anchored = false
+	p.Massless = true
+	p.Parent = parent
+	return p
+end
+
+local function makeMotor(name: string, part0: BasePart, part1: BasePart, c0: CFrame, c1: CFrame): Motor6D
+	local m = Instance.new("Motor6D")
+	m.Name = name
+	m.Part0 = part0
+	m.Part1 = part1
+	m.C0 = c0
+	m.C1 = c1
+	m.Parent = part0
+	return m
+end
+
+local function addSignatureProp(model: Model, head: Part, torso: Part, streamerId: string, rarity: GameConfig.RarityKey)
+	local num = tonumber(string.sub(streamerId, 5)) or 1
+
+	-- Special recognizable visual parodies for flagship streamers!
+	if streamerId == "STR_015" or streamerId == "STR_075" then
+		-- QuesoOh / Galactic QuesoOh: Giant Nacho Cheese Hoodie Block!
+		torso.Size = Vector3.new(3.2, 2.4, 2.2)
+		torso.Color = if streamerId == "STR_075" then Color3.fromRGB(120, 52, 255) else Color3.fromRGB(255, 176, 28)
+		head.Color = Color3.fromRGB(255, 204, 52)
+	elseif streamerId == "STR_001" then
+		-- IShowBark: Dog ears + red jersey
+		torso.Color = Color3.fromRGB(220, 36, 48)
+		for _, side in ipairs({ -0.45, 0.45 }) do
+			local ear = makePart("DogEar", Vector3.new(0.35, 0.55, 0.35), Color3.fromRGB(115, 72, 42), model)
+			makeMotor("EarWeld", head, ear, CFrame.new(side, 0.72, 0), CFrame.new())
+		end
+	elseif streamerId == "STR_028" or streamerId == "STR_074" then
+		-- Mr. Feast / 1B Gold Mr. Feast: Cyan/Gold Mogul Crown
+		torso.Color = if streamerId == "STR_074" then Color3.fromRGB(255, 212, 52) else Color3.fromRGB(36, 182, 255)
+		local crown = makePart("FeastCrown", Vector3.new(1.3, 0.55, 1.3), Color3.fromRGB(255, 214, 44), model)
+		crown.Material = Enum.Material.Neon
+		makeMotor("CrownWeld", head, crown, CFrame.new(0, 0.8, 0), CFrame.new())
+	elseif streamerId == "STR_040" then
+		-- Flamingoo: Bright Pink Flamingo Hat
+		local hat = makePart("FlamingoHat", Vector3.new(1.35, 0.65, 1.35), Color3.fromRGB(255, 96, 178), model)
+		makeMotor("HatWeld", head, hat, CFrame.new(0, 0.78, 0), CFrame.new())
+	elseif streamerId == "STR_057" then
+		-- TechnoCrown: Royal Gold Crown + Red Cape
+		local crown = makePart("RoyalCrown", Vector3.new(1.3, 0.5, 1.3), Color3.fromRGB(255, 215, 40), model)
+		makeMotor("CrownWeld", head, crown, CFrame.new(0, 0.78, 0), CFrame.new())
+		local cape = makePart("RoyalCape", Vector3.new(2.1, 2.3, 0.2), Color3.fromRGB(198, 28, 42), model)
+		makeMotor("CapeWeld", torso, cape, CFrame.new(0, -0.1, 0.62), CFrame.new())
+	else
+		-- Procedural Streamer Headset / Shades / Cap across all 75 rigs
+		if num % 3 == 0 then
+			-- RGB Streamer Headset
+			local band = makePart("HeadsetBand", Vector3.new(1.35, 0.2, 0.35), Color3.fromRGB(32, 36, 48), model)
+			makeMotor("BandWeld", head, band, CFrame.new(0, 0.68, 0), CFrame.new())
+			for _, side in ipairs({ -0.68, 0.68 }) do
+				local cup = makePart("EarCup", Vector3.new(0.25, 0.55, 0.55), (GameConfig.RARITY_COLORS :: any)[rarity], model)
+				cup.Material = Enum.Material.Neon
+				makeMotor("CupWeld", head, cup, CFrame.new(side, 0.1, 0), CFrame.new())
+			end
+		elseif num % 3 == 1 then
+			-- Clout Shades
+			local shades = makePart("CloutShades", Vector3.new(1.22, 0.32, 0.2), Color3.fromRGB(18, 20, 28), model)
+			makeMotor("ShadesWeld", head, shades, CFrame.new(0, 0.12, -0.55), CFrame.new())
+		else
+			-- Backwards Streamer Cap
+			local cap = makePart("StreamerCap", Vector3.new(1.28, 0.42, 1.45), (GameConfig.RARITY_COLORS :: any)[rarity], model)
+			makeMotor("CapWeld", head, cap, CFrame.new(0, 0.62, 0.12), CFrame.new())
+		end
+	end
+end
+
+function RigAndGagGenerator.BuildRigModel(info: StreamerPublicConfig.StreamerPublicInfo): Model
+	local model = Instance.new("Model")
+	model.Name = info.Id
+
+	local num = tonumber(string.sub(info.Id, 5)) or 1
+	local skin = SKIN_TONES[((num - 1) % #SKIN_TONES) + 1]
+	local shirtColor = (PLATFORM_SHIRT_PALETTE :: any)[info.Platform] or Color3.fromRGB(80, 130, 240)
+	local pantsColor = Color3.fromRGB(34, 40, 56)
+
+	local hrp = makePart("HumanoidRootPart", Vector3.new(2, 2, 1), skin, model)
+	hrp.Transparency = 1
+	hrp.Anchored = true
+
+	local torso = makePart("Torso", Vector3.new(2, 2, 1), shirtColor, model)
+	local head = makePart("Head", Vector3.new(1.2, 1.2, 1.2), skin, model)
+	local rightArm = makePart("Right Arm", Vector3.new(1, 2, 1), skin, model)
+	local leftArm = makePart("Left Arm", Vector3.new(1, 2, 1), skin, model)
+	local rightLeg = makePart("Right Leg", Vector3.new(1, 2, 1), pantsColor, model)
+	local leftLeg = makePart("Left Leg", Vector3.new(1, 2, 1), pantsColor, model)
+
+	local face = Instance.new("Decal")
+	face.Name = "face"
+	face.Face = Enum.NormalId.Front
+	face.Texture = "rbxasset://textures/face.png"
+	face.Parent = head
+
+	-- Standard blocky R6 Motor6D rig hierarchy so procedural C0 tweens & Humanoid animations both work
+	makeMotor("RootJoint", hrp, torso, CFrame.new(0, 0, 0), CFrame.new(0, 0, 0))
+	makeMotor("Neck", torso, head, CFrame.new(0, 1.5, 0), CFrame.new(0, -0.1, 0))
+	makeMotor("Right Shoulder", torso, rightArm, CFrame.new(1.5, 0.5, 0), CFrame.new(0, 0.5, 0))
+	makeMotor("Left Shoulder", torso, leftArm, CFrame.new(-1.5, 0.5, 0), CFrame.new(0, 0.5, 0))
+	makeMotor("Right Hip", torso, rightLeg, CFrame.new(0.5, -1.0, 0), CFrame.new(0, 1.0, 0))
+	makeMotor("Left Hip", torso, leftLeg, CFrame.new(-0.5, -1.0, 0), CFrame.new(0, 1.0, 0))
+
+	addSignatureProp(model, head, torso, info.Id, info.Rarity)
+
+	local hum = Instance.new("Humanoid")
+	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	hum.Parent = model
+	Instance.new("Animator", hum)
+
+	-- Rarity Aura Highlight for Epic+
+	if info.Rarity ~= "Common" and info.Rarity ~= "Rare" then
+		local hl = Instance.new("Highlight")
+		hl.FillTransparency = 0.78
+		hl.OutlineTransparency = 0.1
+		hl.FillColor = (GameConfig.RARITY_COLORS :: any)[info.Rarity]
+		hl.OutlineColor = (GameConfig.RARITY_COLORS :: any)[info.Rarity]
+		hl.Parent = model
+	end
+
+	-- Overhead Streamer Nameplate
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.new(0, 180, 0, 44)
+	bb.StudsOffset = Vector3.new(0, 3.1, 0)
+	bb.AlwaysOnTop = true
+	bb.Parent = head
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, 0, 1, 0)
+	lbl.BackgroundTransparency = 1
+	lbl.TextColor3 = (GameConfig.RARITY_COLORS :: any)[info.Rarity] or Color3.new(1, 1, 1)
+	lbl.TextStrokeTransparency = 0.15
+	lbl.Font = Enum.Font.GothamBlack
+	lbl.TextScaled = true
+	lbl.Text = info.DisplayName .. "\n[" .. string.upper(info.Rarity) .. "]"
+	lbl.Parent = bb
+
+	model.PrimaryPart = hrp
+	return model
+end
+
+function RigAndGagGenerator.EnsureAllRigsGenerated()
+	local folder = ReplicatedStorage:FindFirstChild("StreamerRigs")
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = "StreamerRigs"
+		folder.Parent = ReplicatedStorage
+	end
+
+	for id, info in pairs(StreamerPublicConfig.ROSTER) do
+		if not folder:FindFirstChild(id) then
+			local rig = RigAndGagGenerator.BuildRigModel(info)
+			rig.Parent = folder
+		end
+	end
+end
+
+local function emitBurst(parentPart: BasePart, color: Color3, count: number, speedMax: number, rise: number)
+	local att = Instance.new("Attachment")
+	att.Parent = parentPart
+
+	local pe = Instance.new("ParticleEmitter")
+	pe.Color = ColorSequence.new(color)
+	pe.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.9),
+		NumberSequenceKeypoint.new(1, 0.0),
+	})
+	pe.Lifetime = NumberRange.new(0.55, 1.05)
+	pe.Speed = NumberRange.new(speedMax * 0.45, speedMax)
+	pe.SpreadAngle = Vector2.new(180, 180)
+	pe.Acceleration = Vector3.new(0, rise, 0)
+	pe.Rate = 0
+	pe.Parent = att
+	pe:Emit(count)
+end
+
+-- Plays a punchy 1.4-second 3D gag + VFX sequence on a spawned cameo rig!
+function RigAndGagGenerator.PlayCameoGag(rig: Model, category: GameConfig.StatKey, isWinner: boolean)
+	local hrp = rig:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local torso = rig:FindFirstChild("Torso") :: BasePart?
+	if not hrp or not torso then
+		return
+	end
+
+	local rShoulder = torso:FindFirstChild("Right Shoulder") :: Motor6D?
+	local lShoulder = torso:FindFirstChild("Left Shoulder") :: Motor6D?
+	local rootJoint = hrp:FindFirstChild("RootJoint") :: Motor6D?
+	local fastTween = TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+
+	if isWinner then
+		-- Raise arms in victory + category-specific 3D VFX!
+		if rShoulder then
+			TweenService:Create(rShoulder, fastTween, { C0 = CFrame.new(1.5, 0.9, 0) * CFrame.Angles(math.rad(-145), 0, math.rad(18)) }):Play()
+		end
+		if lShoulder then
+			TweenService:Create(lShoulder, fastTween, { C0 = CFrame.new(-1.5, 0.9, 0) * CFrame.Angles(math.rad(-145), 0, math.rad(-18)) }):Play()
+		end
+		if rootJoint then
+			TweenService:Create(rootJoint, TweenInfo.new(0.32, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out), {
+				C0 = CFrame.new(0, 1.15, 0) * CFrame.Angles(0, math.rad(15), 0),
+			}):Play()
+		end
+
+		if category == "Wealth" then
+			-- Cash Cannon green bill rain!
+			emitBurst(torso, Color3.fromRGB(68, 235, 98), 45, 22, -18)
+		elseif category == "Drama" then
+			-- Red "CANCELLED" Sky Lightning Bolt!
+			local bolt = Instance.new("Part")
+			bolt.Anchored = true
+			bolt.CanCollide = false
+			bolt.Material = Enum.Material.Neon
+			bolt.Color = Color3.fromRGB(255, 42, 72)
+			bolt.Size = Vector3.new(0.8, 24, 0.8)
+			bolt.CFrame = hrp.CFrame * CFrame.new(0, 12, -5)
+			bolt.Parent = Workspace
+			Debris:AddItem(bolt, 0.45)
+			emitBurst(torso, Color3.fromRGB(255, 58, 82), 40, 26, 8)
+		elseif category == "Comedy" then
+			-- Expanding Sonic Roast Shockwave Ring!
+			local ring = Instance.new("Part")
+			ring.Shape = Enum.PartType.Cylinder
+			ring.Anchored = true
+			ring.CanCollide = false
+			ring.Material = Enum.Material.Neon
+			ring.Color = Color3.fromRGB(255, 148, 42)
+			ring.Size = Vector3.new(0.4, 2, 2)
+			ring.CFrame = hrp.CFrame * CFrame.Angles(0, 0, math.rad(90))
+			ring.Parent = Workspace
+			TweenService:Create(ring, TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Size = Vector3.new(0.2, 22, 22),
+				Transparency = 1,
+			}):Play()
+			Debris:AddItem(ring, 0.7)
+		elseif category == "Popularity" then
+			-- Golden Paparazzi Flashbulbs!
+			emitBurst(torso, Color3.fromRGB(255, 232, 92), 50, 28, 4)
+		elseif category == "Influence" then
+			-- Cyan Chat Swarm!
+			emitBurst(torso, Color3.fromRGB(72, 198, 255), 45, 24, 12)
+		elseif category == "Grind" then
+			-- Purple Subathon Overdrive Spin!
+			emitBurst(torso, Color3.fromRGB(186, 98, 255), 45, 20, 16)
+			if rootJoint then
+				TweenService:Create(rootJoint, TweenInfo.new(0.7, Enum.EasingStyle.Linear), {
+					C0 = CFrame.new(0, 1.2, 0) * CFrame.Angles(0, math.rad(360), 0),
+				}):Play()
+			end
+		end
+	else
+		-- Funny Loser Knockback / Slump!
+		if rootJoint then
+			TweenService:Create(rootJoint, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+				C0 = CFrame.new(0, -0.8, 1.8) * CFrame.Angles(math.rad(-68), math.rad(22), 0),
+			}):Play()
+		end
+		emitBurst(torso, Color3.fromRGB(150, 155, 170), 16, 12, -10)
+	end
+end
+
+return RigAndGagGenerator
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="7">
+        <Properties>
+          <string name="Name">StreamerPublicConfig</string>
+          <string name="Source"><![CDATA[--!strict
+-- Hot-swappable Client-Safe Registry of all 75 Parody Streamers + 15 Collab / Beef Pairs.
+-- IMPORTANT: Contains ZERO numerical stats so exploiters cannot inspect hidden stats during drafting!
+-- If moderation ever flags a parody name or portrait, edit ONLY this table without affecting player save IDs (STR_001..STR_075).
+
+local GameConfig = require(script.Parent.GameConfig)
+
+export type StreamerPublicInfo = {
+	Id: string,
+	DisplayName: string,
+	Platform: GameConfig.PlatformKey,
+	Rarity: GameConfig.RarityKey,
+	Bucket: string,
+	Tagline: string,
+	PortraitAssetId: string,
+	RigModelName: string,
+}
+
+export type SynergyPair = {
+	Id: string,
+	Type: "Collab" | "Beef",
+	StreamerA: string,
+	StreamerB: string,
+	BannerText: string,
+}
+
+local StreamerPublicConfig = {}
+
+local function entry(
+	id: string,
+	name: string,
+	platform: GameConfig.PlatformKey,
+	rarity: GameConfig.RarityKey,
+	bucket: string,
+	tagline: string
+): StreamerPublicInfo
+	return {
+		Id = id,
+		DisplayName = name,
+		Platform = platform,
+		Rarity = rarity,
+		Bucket = bucket,
+		Tagline = tagline,
+		PortraitAssetId = "rbxassetid://0", -- UI artist (@teemobox2) drops 2D bust render IDs here
+		RigModelName = id,                  -- Builder names models STR_001..STR_075 in ReplicatedStorage.StreamerRigs
+	}
+end
+
+-- 75 Streamers: 26 Common, 18 Rare, 14 Epic, 9 Legendary, 5 Mythic, 3 Secret
+StreamerPublicConfig.ROSTER = {
+	-- BUCKET 1: IRL & Subathon Titans (14)
+	STR_001 = entry("STR_001", "IShowBark",         "BloxTube", "Mythic",    "IRL",       "Barks at the mic & backflips off desks"),
+	STR_002 = entry("STR_002", "Kai Cenut",         "Twich",    "Mythic",    "IRL",       "30-day nonstop subathon chaos room"),
+	STR_003 = entry("STR_003", "RayAsianBoy",       "Twich",    "Epic",      "IRL",       "Wholesome English lessons gone viral"),
+	STR_004 = entry("STR_004", "FanumTax",          "Twich",    "Epic",      "IRL",       "Takes 30% of every plate at the table"),
+	STR_005 = entry("STR_005", "DukeDenniz",        "Twich",    "Legendary", "IRL",       "Unspoken aura from 1987"),
+	STR_006 = entry("STR_006", "AgentDouble0",      "Twich",    "Rare",      "IRL",       "100-hour gaming marathon forehead"),
+	STR_007 = entry("STR_007", "SketchyBoy",        "Shorts",   "Epic",      "IRL",       "What's up brother?! Special teams!"),
+	STR_008 = entry("STR_008", "Adin Loss",         "Kickoff",  "Legendary", "IRL",       "High-roller giveaway disaster magnet"),
+	STR_009 = entry("STR_009", "NeonGlasses",       "Kickoff",  "Common",    "IRL",       "Chased through every mall on Earth"),
+	STR_010 = entry("STR_010", "Lacyy",             "Twich",    "Rare",      "IRL",       "Professional parasocial clip farmer"),
+	STR_011 = entry("STR_011", "JasonTheWeenie",    "Twich",    "Rare",      "IRL",       "Rizz song merchant in 480p"),
+	STR_012 = entry("STR_012", "PlaqueBoyMaxx",     "Twich",    "Rare",      "IRL",       "5-star studio beat cookup"),
+	STR_013 = entry("STR_013", "StableRonaldo",     "Twich",    "Common",    "IRL",       "Loudest mic peak in North America"),
+	STR_014 = entry("STR_014", "ExtraEmilee",       "Twich",    "Common",    "IRL",       "Zero social anxiety sidewalk quests"),
+
+	-- BUCKET 2: Loud Reactors & Variety Kings (13)
+	STR_015 = entry("STR_015", "QuesoOh",           "Twich",    "Mythic",    "Variety",   "1x1 Lego piece earthquake slam"),
+	STR_016 = entry("STR_016", "Jynxzy",            "Twich",    "Legendary", "Variety",   "Kicks webcam across room on Good Aim"),
+	STR_017 = entry("STR_017", "xQcow",             "Kickoff",  "Legendary", "Variety",   "22-hour gibberish speedrun & flex"),
+	STR_018 = entry("STR_018", "Tylerr1",           "Twich",    "Epic",      "Variety",   "6'5 powerhouse headset dent"),
+	STR_019 = entry("STR_019", "PenguinZero",       "BloxTube", "Epic",      "Variety",   "White tee deadpan internet judge"),
+	STR_020 = entry("STR_020", "Dr. Disconnected",  "Kickoff",  "Epic",      "Variety",   "2-time sunglasses scandal storm"),
+	STR_021 = entry("STR_021", "Asmonroach",        "Twich",    "Rare",      "Variety",   "2-dollar steak & attic commentary"),
+	STR_022 = entry("STR_022", "HasanAbiParody",    "Twich",    "Rare",      "Variety",   "8-hour pause button political debate"),
+	STR_023 = entry("STR_023", "Ludwiggers",        "BloxTube", "Rare",      "Variety",   "Chessboxing mogul event host"),
+	STR_024 = entry("STR_024", "Valkyraee",         "BloxTube", "Common",    "Variety",   "Screaming impostor lobby queen"),
+	STR_025 = entry("STR_025", "Pokimanee",         "Twich",    "Rare",      "Variety",   "OG variety royalty & cookie drama"),
+	STR_026 = entry("STR_026", "Sykkunoo",          "Twich",    "Common",    "Variety",   "Covers mouth giggle troll"),
+	STR_027 = entry("STR_027", "Fusliee",           "Twich",    "Common",    "Variety",   "Guitar power-chord variety vibes"),
+
+	-- BUCKET 3: YouTube & Challenge Giants (12)
+	STR_028 = entry("STR_028", "Mr. Feast",         "BloxTube", "Mythic",    "Challenge", "Last to leave circle wins $1,000,000"),
+	STR_029 = entry("STR_029", "KSL",               "BloxTube", "Legendary", "Challenge", "Forehead laugh & Thick Of It"),
+	STR_030 = entry("STR_030", "LoganPawl",         "BloxTube", "Epic",      "Challenge", "Hydration bottle controversy magnet"),
+	STR_031 = entry("STR_031", "AirrackParody",     "BloxTube", "Common",    "Challenge", "Sneaking into 100 islands stunt"),
+	STR_032 = entry("STR_032", "RyanPenny",         "BloxTube", "Rare",      "Challenge", "Crossed the country on 1 penny"),
+	STR_033 = entry("STR_033", "MarkRobber",        "BloxTube", "Epic",      "Challenge", "Glitter-bomb NASA squirrel engineer"),
+	STR_034 = entry("STR_034", "DudePerfekt",       "BloxTube", "Rare",      "Challenge", "Full-court stadium trickshot scream"),
+	STR_035 = entry("STR_035", "SidemenBehz",       "BloxTube", "Common",    "Challenge", "Sunday charity matchchaos"),
+	STR_036 = entry("STR_036", "LazarBeamm",        "BloxTube", "Rare",      "Challenge", "Code Lazar meme skybase"),
+	STR_037 = entry("STR_037", "Markiplierr",       "BloxTube", "Legendary", "Challenge", "WAS THAT THE BITE OF 87?!"),
+	STR_038 = entry("STR_038", "Jacksepticeyee",    "BloxTube", "Epic",      "Challenge", "TOP OF THE MORNIN megaphone"),
+	STR_039 = entry("STR_039", "CoryxShinobi",      "BloxTube", "Legendary", "Challenge", "Vanishes 9 months, hits #1 Trending"),
+
+	-- BUCKET 4: Roblox Creators (14)
+	STR_040 = entry("STR_040", "Flamingoo",         "BloxTube", "Legendary", "Roblox",    "Admin-command chaos screamer"),
+	STR_041 = entry("STR_041", "KreekKraft",        "BloxTube", "Epic",      "Roblox",    "Flannel shirt 24/7 live event tracker"),
+	STR_042 = entry("STR_042", "CaylusBlox",        "Shorts",   "Rare",      "Roblox",    "Hyper-cut simulator loud reactions"),
+	STR_043 = entry("STR_043", "LankyBoxers",       "Shorts",   "Epic",      "Roblox",    "Brainrot plushie dual-host overload"),
+	STR_044 = entry("STR_044", "DenisDailyCat",     "BloxTube", "Common",    "Roblox",    "Sir Meows A Lot obby nostalgia"),
+	STR_045 = entry("STR_045", "SketchBlox",        "BloxTube", "Common",    "Roblox",    "Orange twin chaos builder"),
+	STR_046 = entry("STR_046", "Tofuu",             "BloxTube", "Common",    "Roblox",    "Classic simulator hype pioneer"),
+	STR_047 = entry("STR_047", "RussoPlays",        "BloxTube", "Common",    "Roblox",    "Blue hair RB Battles host"),
+	STR_048 = entry("STR_048", "TanqR",             "Shorts",   "Rare",      "Roblox",    "360 flick-shot masked sniper"),
+	STR_049 = entry("STR_049", "Foltyn",            "Shorts",   "Common",    "Roblox",    "Bedwars sweat keyboard smasher"),
+	STR_050 = entry("STR_050", "SteakEgg",          "Shorts",   "Rare",      "Roblox",    "Screaming egg head meme shorts"),
+	STR_051 = entry("STR_051", "KonekoCat",         "Kickoff",  "Common",    "Roblox",    "Commentary drama archive"),
+	STR_052 = entry("STR_052", "PokeBlox",          "BloxTube", "Common",    "Roblox",    "Roleplay mansion throwback"),
+	STR_053 = entry("STR_053", "ItsFunneh",         "BloxTube", "Rare",      "Roblox",    "Krew squad comedy marathon"),
+
+	-- BUCKET 5: Competitive & Craft Legends (12)
+	STR_054 = entry("STR_054", "NinjuhLowTaper",    "Twich",    "Legendary", "Comp",      "Imagine if Ninjuh got a low taper fade"),
+	STR_055 = entry("STR_055", "DreamMask",         "BloxTube", "Epic",      "Comp",      "1-in-7.5-trillion speedrun drama"),
+	STR_056 = entry("STR_056", "TommyInnitParody",  "Twich",    "Common",    "Comp",      "Loud British jump-cut laugh"),
+	STR_057 = entry("STR_057", "TechnoCrown",       "BloxTube", "Mythic",    "Comp",      "Undefeated PvP legend never dies"),
+	STR_058 = entry("STR_058", "DanTDMM",           "BloxTube", "Epic",      "Comp",      "Diamond minecart OG lab legend"),
+	STR_059 = entry("STR_059", "Sapnapp",           "Kickoff",  "Common",    "Comp",      "Manhunt hunter flame headband"),
+	STR_060 = entry("STR_060", "GogglesNotFound",   "Twich",    "Common",    "Comp",      "Clout goggles screaming runner"),
+	STR_061 = entry("STR_061", "Tfuee",             "Kickoff",  "Rare",      "Comp",      "Default skin tournament king"),
+	STR_062 = entry("STR_062", "Bughaa",            "Twich",    "Common",    "Comp",      "$3M World Cup trophy teen"),
+	STR_063 = entry("STR_063", "Clixx",             "Twich",    "Rare",      "Comp",      "Box-fight trash-talk wager machine"),
+	STR_064 = entry("STR_064", "Mongraall",         "Twich",    "Common",    "Comp",      "SHING SHING SHING mic blowout"),
+	STR_065 = entry("STR_065", "NickEhFamily",      "Twich",    "Epic",      "Comp",      "Never back down never what?!"),
+
+	-- BUCKET 6: VTubers, Shorts Viral & 3 Secret Icons (10)
+	STR_066 = entry("STR_066", "Ironmousey",        "Twich",    "Rare",      "VTuber",    "Opera demon subathon record breaker"),
+	STR_067 = entry("STR_067", "GawrShark",         "BloxTube", "Common",    "VTuber",    "Single letter 'a' broke the internet"),
+	STR_068 = entry("STR_068", "Filiann",           "Twich",    "Common",    "VTuber",    "Full-body VR backflip wall crash"),
+	STR_069 = entry("STR_069", "ShylilyOrca",       "Twich",    "Common",    "VTuber",    "Womp womp chat instigator"),
+	STR_070 = entry("STR_070", "NeuroBotAI",        "Twich",    "Common",    "VTuber",    "Savage AI roasting her own creator"),
+	STR_071 = entry("STR_071", "KhabyHands",        "Shorts",   "Common",    "Shorts",    "Silent two-hand shrug billionaire"),
+	STR_072 = entry("STR_072", "ZachKingMagic",     "Shorts",   "Common",    "Shorts",    "Seamless jump-cut broom illusion"),
+	STR_073 = entry("STR_073", "2016 Prime Pewds",  "BloxTube", "Secret",    "Secret",    "Brofist dynasty at peak internet power"),
+	STR_074 = entry("STR_074", "1B Gold Mr. Feast", "BloxTube", "Secret",    "Secret",    "Bought Antarctica for a 60-second video"),
+	STR_075 = entry("STR_075", "Galactic QuesoOh",  "Twich",    "Secret",    "Secret",    "Gravitational pull bends all 6 stat bars"),
+} :: { [string]: StreamerPublicInfo }
+
+-- 15 Curated Collab (+8 to both on same team) & Beef (head-to-head Drama drain +5) Pairs
+StreamerPublicConfig.SYNERGY_PAIRS = {
+	-- 9 COLLAB PAIRS (Same Team Bonus)
+	{ Id = "SYN_01", Type = "Collab", StreamerA = "STR_001", StreamerB = "STR_002", BannerText = "🤝 MARATHON DUO! +8" },       -- IShowBark + Kai Cenut
+	{ Id = "SYN_02", Type = "Collab", StreamerA = "STR_002", StreamerB = "STR_003", BannerText = "🤝 TAIWAN BROTHERHOOD! +8" }, -- Kai Cenut + RayAsianBoy
+	{ Id = "SYN_03", Type = "Collab", StreamerA = "STR_004", StreamerB = "STR_005", BannerText = "🤝 AMP HOUSE TAX! +8" },      -- FanumTax + DukeDenniz
+	{ Id = "SYN_04", Type = "Collab", StreamerA = "STR_015", StreamerB = "STR_016", BannerText = "🤝 LOUD MIC KINGS! +8" },     -- QuesoOh + Jynxzy
+	{ Id = "SYN_05", Type = "Collab", StreamerA = "STR_028", StreamerB = "STR_033", BannerText = "🤝 TEAM TREES MOGULS! +8" },  -- Mr. Feast + MarkRobber
+	{ Id = "SYN_06", Type = "Collab", StreamerA = "STR_040", StreamerB = "STR_041", BannerText = "🤝 BLOX TITANS! +8" },        -- Flamingoo + KreekKraft
+	{ Id = "SYN_07", Type = "Collab", StreamerA = "STR_037", StreamerB = "STR_038", BannerText = "🤝 INDIE HORROR OGS! +8" },   -- Markiplierr + Jacksepticeyee
+	{ Id = "SYN_08", Type = "Collab", StreamerA = "STR_054", StreamerB = "STR_065", BannerText = "🤝 FAMILY FRIENDLY FADE! +8" },-- NinjuhLowTaper + NickEhFamily
+	{ Id = "SYN_09", Type = "Collab", StreamerA = "STR_029", StreamerB = "STR_030", BannerText = "🤝 HYDRATION EMPIRE! +8" },   -- KSL + LoganPawl
+
+	-- 6 BEEF PAIRS (Opposing Same-Slot Clash Swing)
+	{ Id = "SYN_10", Type = "Beef",   StreamerA = "STR_058", StreamerB = "STR_029", BannerText = "💥 LUNCHABLES BEEF! +5 DRAIN" },-- DanTDMM vs KSL
+	{ Id = "SYN_11", Type = "Beef",   StreamerA = "STR_017", StreamerB = "STR_022", BannerText = "💥 TIER-LIST WAR! +5 DRAIN" },  -- xQcow vs HasanAbiParody
+	{ Id = "SYN_12", Type = "Beef",   StreamerA = "STR_019", StreamerB = "STR_009", BannerText = "💥 ROAST SESSION! +5 DRAIN" },  -- PenguinZero vs NeonGlasses
+	{ Id = "SYN_13", Type = "Beef",   StreamerA = "STR_008", StreamerB = "STR_023", BannerText = "💥 PLATFORM FEUD! +5 DRAIN" },  -- Adin Loss vs Ludwiggers
+	{ Id = "SYN_14", Type = "Beef",   StreamerA = "STR_020", StreamerB = "STR_025", BannerText = "💥 BAN WAVE DRAMA! +5 DRAIN" }, -- Dr. Disconnected vs Pokimanee
+	{ Id = "SYN_15", Type = "Beef",   StreamerA = "STR_041", StreamerB = "STR_043", BannerText = "💥 BRAINROT DEBATE! +5 DRAIN" },-- KreekKraft vs LankyBoxers
+} :: { SynergyPair }
+
+function StreamerPublicConfig.GetIdsByRarity(rarity: GameConfig.RarityKey): { string }
+	local list = {}
+	for id, info in pairs(StreamerPublicConfig.ROSTER) do
+		if info.Rarity == rarity then
+			table.insert(list, id)
+		end
+	end
+	table.sort(list)
+	return list
+end
+
+return StreamerPublicConfig
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+    <Item class="Folder" referent="8">
+      <Properties>
+        <string name="Name">StreamerRigs</string>
+      </Properties>
+    </Item>
+  </Item>
+  <Item class="ServerScriptService" referent="9">
+    <Properties>
+      <string name="Name">ServerScriptService</string>
+    </Properties>
+    <Item class="Script" referent="10">
+      <Properties>
+        <string name="Name">Main</string>
+        <token name="RunContext">0</token>
+        <string name="Source"><![CDATA[--!strict
+-- Main Server Entrypoint for BUILD A STREAMER (v2.0 Complete Edition)
+-- Initializes Remotes, Policy/Analytics, Data, Monetization, Draft/Tables, Procedural 3D Creator Plaza + 75 Rigs,
+-- and the safe Clip-It Paparazzi Bazooka.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+
+local ComplianceAndAnalytics = require(script.Parent.Services.ComplianceAndAnalytics)
+local DataService = require(script.Parent.Services.DataService)
+local DraftAndTableService = require(script.Parent.Services.DraftAndTableService)
+local MonetizationService = require(script.Parent.Services.MonetizationService)
+local WorldBuilderService = require(script.Parent.Services.WorldBuilderService)
+
+Remotes.Init()
+DataService.Init()
+MonetizationService.Init()
+DraftAndTableService.Init()
+WorldBuilderService.Init()
+
+-- Safe Clip-It Paparazzi Bazooka Tool (199 R$ Pass - confetti + 2s "CAUGHT IN 4K / CLIPPED!" frame)
+local function grantClipItBazookaIfOwned(player: Player)
+	if not DataService.HasPass(player, "ClipItBazooka") then
+		return
+	end
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if not backpack or backpack:FindFirstChild("ClipItBazooka") then
+		return
+	end
+
+	local tool = Instance.new("Tool")
+	tool.Name = "ClipItBazooka"
+	tool.RequiresHandle = false
+	tool.ToolTip = "📸 Caught in 4K! Click near a player to CLIP IT!"
+
+	local lastFired = 0
+	tool.Activated:Connect(function()
+		if os.clock() - lastFired < 3.0 then
+			return
+		end
+		lastFired = os.clock()
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not root then
+			return
+		end
+
+		local closestTarget: Player? = nil
+		local bestDist = 35
+		for _, other in ipairs(Players:GetPlayers()) do
+			if other ~= player and other.Character then
+				local otherRoot = other.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if otherRoot then
+					local d = (otherRoot.Position - root.Position).Magnitude
+					if d < bestDist then
+						bestDist = d
+						closestTarget = other
+					end
+				end
+			end
+		end
+
+		if closestTarget then
+			Remotes.GetEvent("ClipItEffect"):FireClient(closestTarget, { ClippedBy = player.DisplayName })
+			Remotes.GetEvent("ToastNotification"):FireClient(player, {
+				Message = "📸 CLIPPED " .. closestTarget.DisplayName .. " IN 4K!",
+			})
+		end
+	end)
+
+	tool.Parent = backpack
+end
+
+local function onPlayerAdded(player: Player)
+	ComplianceAndAnalytics.LoadPlayerPolicy(player)
+	DataService.LoadPlayer(player)
+	MonetizationService.CheckPassesOnJoin(player)
+
+	player.CharacterAdded:Connect(function()
+		task.defer(grantClipItBazookaIfOwned, player)
+	end)
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, existing in ipairs(Players:GetPlayers()) do
+	task.spawn(onPlayerAdded, existing)
+end
+]]></string>
+      </Properties>
+    </Item>
+    <Item class="Folder" referent="11">
+      <Properties>
+        <string name="Name">Services</string>
+      </Properties>
+      <Item class="ModuleScript" referent="12">
+        <Properties>
+          <string name="Name">ComplianceAndAnalytics</string>
+          <string name="Source"><![CDATA[--!strict
+-- Handles Roblox PolicyService Paid-Random-Items compliance (Risk A) & AnalyticsService Funnel tracking (Risk D).
+
+local AnalyticsService = game:GetService("AnalyticsService")
+local PolicyService = game:GetService("PolicyService")
+
+local ComplianceAndAnalytics = {}
+
+local restrictedCache: { [number]: boolean } = {}
+local sessionFunnelTracked: { [number]: { [string]: boolean } } = {}
+
+export type FunnelStepName =
+	"1_JoinedLobby"
+	| "2_SeatedAtTable"
+	| "3_FirstMatchCompleted"
+	| "4_FirstMatchWon"
+	| "5_Reached10Wins"
+
+local FUNNEL_STEPS: { [FunnelStepName]: number } = {
+	["1_JoinedLobby"] = 1,
+	["2_SeatedAtTable"] = 2,
+	["3_FirstMatchCompleted"] = 3,
+	["4_FirstMatchWon"] = 4,
+	["5_Reached10Wins"] = 5,
+}
+
+function ComplianceAndAnalytics.LoadPlayerPolicy(player: Player): boolean
+	local ok, policyInfo = pcall(function()
+		return PolicyService:GetPolicyInfoForPlayerAsync(player)
+	end)
+
+	if ok and type(policyInfo) == "table" then
+		-- Fail-closed if true; false otherwise
+		restrictedCache[player.UserId] = policyInfo.ArePaidRandomItemsRestricted == true
+	else
+		-- Fail-safe: if PolicyService errors transiently, restrict paid random items to stay compliant
+		warn("[Compliance] Failed PolicyService lookup for", player.Name, "- defaulting restricted=true")
+		restrictedCache[player.UserId] = true
+	end
+
+	sessionFunnelTracked[player.UserId] = {}
+	ComplianceAndAnalytics.LogOnboardingStep(player, "1_JoinedLobby")
+	return restrictedCache[player.UserId]
+end
+
+function ComplianceAndAnalytics.ArePaidRandomItemsRestricted(player: Player): boolean
+	local cached = restrictedCache[player.UserId]
+	if cached == nil then
+		return ComplianceAndAnalytics.LoadPlayerPolicy(player)
+	end
+	return cached
+end
+
+function ComplianceAndAnalytics.LogOnboardingStep(player: Player, stepName: FunnelStepName)
+	local userTracker = sessionFunnelTracked[player.UserId]
+	if not userTracker then
+		userTracker = {}
+		sessionFunnelTracked[player.UserId] = userTracker
+	end
+	if userTracker[stepName] then
+		return
+	end
+	userTracker[stepName] = true
+
+	local stepNumber = FUNNEL_STEPS[stepName]
+	pcall(function()
+		AnalyticsService:LogOnboardingFunnelStepEvent(player, stepNumber, stepName)
+	end)
+end
+
+function ComplianceAndAnalytics.CleanupPlayer(player: Player)
+	restrictedCache[player.UserId] = nil
+	sessionFunnelTracked[player.UserId] = nil
+end
+
+return ComplianceAndAnalytics
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="13">
+        <Properties>
+          <string name="Name">DataService</string>
+          <string name="Source"><![CDATA[--!strict
+-- Hardened Player Profile & Persistence Service:
+-- - SE-1: Session-locked UpdateAsync (prevents server-hop overwrite race conditions)
+-- - SE-3: ProcessedReceipts ring buffer + synchronous SavePlayer() for idempotent ProcessReceipt
+-- - SE-5: Rate-limited RemoteEvents
+-- - SE-6: Parallel game:BindToClose flush with deadline guard
+
+local DataStoreService = game:GetService("DataStoreService")
+local HttpService = game:GetService("HttpService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local ComplianceAndAnalytics = require(script.Parent.ComplianceAndAnalytics)
+local RateLimiter = require(script.Parent.RateLimiter)
+
+local SESSION_LOCK_EXPIRY_SECONDS = 180 -- Auto-expire stale lock if a server crashed
+local SERVER_SESSION_ID = HttpService:GenerateGUID(false)
+
+export type PlayerProfileData = {
+	Cash: number,
+	Trophies: number,
+	Wins: number,
+	MatchesPlayed: number,
+	WinStreak: number,
+	BestStreak: number,
+	LossStreak: number,
+	RedemptionUsedThisRun: boolean,
+	PendingBrokenStreak: number,
+	DiscoveredStreamers: { [string]: boolean },
+	ClaimedMilestones: { [string]: boolean },
+	OwnedCosmetics: { [string]: boolean },
+	EquippedChair: string,
+	EquippedTitle: string,
+	HasCollectorLuck: boolean,
+	FreeTokens: {
+		Steal: number,
+		Reroll: number,
+	},
+	PaidCredits: {
+		SeeBest: number,
+		Reroll: number,
+		Shuffle: number,
+		RevealAll: number,
+		Steal: number,
+		ExtraSpin: number,
+	},
+	ProcessedReceipts: { string },
+}
+
+local DEFAULT_PROFILE: PlayerProfileData = {
+	Cash = 100,
+	Trophies = 0,
+	Wins = 0,
+	MatchesPlayed = 0,
+	WinStreak = 0,
+	BestStreak = 0,
+	LossStreak = 0,
+	RedemptionUsedThisRun = false,
+	PendingBrokenStreak = 0,
+	DiscoveredStreamers = {},
+	ClaimedMilestones = {},
+	OwnedCosmetics = { Chair_PlasticLawn = true },
+	EquippedChair = "Chair_PlasticLawn",
+	EquippedTitle = "",
+	HasCollectorLuck = false,
+	FreeTokens = {
+		Steal = 0,
+		Reroll = 1,
+	},
+	PaidCredits = {
+		SeeBest = 0,
+		Reroll = 0,
+		Shuffle = 0,
+		RevealAll = 0,
+		Steal = 0,
+		ExtraSpin = 0,
+	},
+	ProcessedReceipts = {},
+}
+
+local DataService = {}
+local profiles: { [number]: PlayerProfileData } = {}
+local passOwnershipCache: { [number]: { [string]: boolean } } = {}
+local isShuttingDown = false
+
+local store = nil
+pcall(function()
+	if not RunService:IsStudio() or game.PlaceId ~= 0 then
+		store = DataStoreService:GetDataStore("BuildAStreamer_Profiles_v2")
+	end
+end)
+
+local function deepCopy<T>(tbl: T): T
+	if type(tbl) ~= "table" then
+		return tbl
+	end
+	local copy: any = {}
+	for k, v in pairs(tbl :: any) do
+		copy[k] = deepCopy(v)
+	end
+	return copy
+end
+
+local function reconcile(target: any, template: any)
+	for k, v in pairs(template) do
+		if target[k] == nil then
+			target[k] = deepCopy(v)
+		elseif type(v) == "table" and type(target[k]) == "table" then
+			reconcile(target[k], v)
+		end
+	end
+end
+
+function DataService.CountDiscovered(data: PlayerProfileData): number
+	local n = 0
+	for _, seen in pairs(data.DiscoveredStreamers) do
+		if seen then
+			n += 1
+		end
+	end
+	return n
+end
+
+function DataService.GetCashMultiplier(player: Player, data: PlayerProfileData): number
+	local mult = 1.0
+	for _, rank in ipairs(GameConfig.TROPHY_RANKS) do
+		if data.Trophies >= rank.MinTrophies then
+			mult = rank.CashMultiplier
+		end
+	end
+	if DataService.HasPass(player, "ProRooftopVIP") then
+		mult = math.max(mult, 1.25)
+	end
+	return mult
+end
+
+function DataService.SetPassOwned(player: Player, passKey: string, owned: boolean)
+	if not passOwnershipCache[player.UserId] then
+		passOwnershipCache[player.UserId] = {}
+	end
+	passOwnershipCache[player.UserId][passKey] = owned
+	DataService.SyncToClient(player)
+end
+
+function DataService.HasPass(player: Player, passKey: string): boolean
+	local map = passOwnershipCache[player.UserId]
+	return (map and map[passKey] == true) or false
+end
+
+function DataService.GetProfile(player: Player): PlayerProfileData?
+	return profiles[player.UserId]
+end
+
+function DataService.SyncToClient(player: Player)
+	local data = profiles[player.UserId]
+	if not data then
+		return
+	end
+	Remotes.GetEvent("ProfileUpdated"):FireClient(player, {
+		Cash = data.Cash,
+		Trophies = data.Trophies,
+		Wins = data.Wins,
+		MatchesPlayed = data.MatchesPlayed,
+		WinStreak = data.WinStreak,
+		BestStreak = data.BestStreak,
+		LossStreak = data.LossStreak,
+		PendingBrokenStreak = data.PendingBrokenStreak,
+		RedemptionUsedThisRun = data.RedemptionUsedThisRun,
+		DiscoveredCount = DataService.CountDiscovered(data),
+		DiscoveredStreamers = data.DiscoveredStreamers,
+		ClaimedMilestones = data.ClaimedMilestones,
+		OwnedCosmetics = data.OwnedCosmetics,
+		EquippedChair = data.EquippedChair,
+		EquippedTitle = data.EquippedTitle,
+		HasCollectorLuck = data.HasCollectorLuck,
+		Has2xLuckPass = DataService.HasPass(player, "MythicLuck2x"),
+		HasProRooftopPass = DataService.HasPass(player, "ProRooftopVIP"),
+		ArePaidRandomItemsRestricted = ComplianceAndAnalytics.ArePaidRandomItemsRestricted(player),
+		FreeTokens = data.FreeTokens,
+		PaidCredits = data.PaidCredits,
+	})
+end
+
+function DataService.MarkStreamerDiscovered(player: Player, streamerId: string): (boolean, number)
+	local data = profiles[player.UserId]
+	if not data then
+		return false, 0
+	end
+	local isNew = not data.DiscoveredStreamers[streamerId]
+	if isNew then
+		data.DiscoveredStreamers[streamerId] = true
+	end
+	return isNew, DataService.CountDiscovered(data)
+end
+
+function DataService.ClaimIndexMilestone(player: Player, milestoneCount: number)
+	local data = profiles[player.UserId]
+	if not data then
+		return
+	end
+	local key = tostring(milestoneCount)
+	if data.ClaimedMilestones[key] then
+		return
+	end
+	local discovered = DataService.CountDiscovered(data)
+	if discovered < milestoneCount then
+		return
+	end
+
+	for _, m in ipairs(GameConfig.INDEX_MILESTONES) do
+		if m.Count == milestoneCount then
+			data.ClaimedMilestones[key] = true
+			if m.Cash then
+				data.Cash += m.Cash
+			end
+			if m.FreeRerolls then
+				data.FreeTokens.Reroll += m.FreeRerolls
+			end
+			if m.FreeSteals then
+				data.FreeTokens.Steal = math.min(GameConfig.PITY.MaxHeldFreeStealTokens, data.FreeTokens.Steal + m.FreeSteals)
+			end
+			if m.CosmeticId then
+				data.OwnedCosmetics[m.CosmeticId] = true
+			end
+			if m.BonusLuck then
+				data.HasCollectorLuck = true
+			end
+			if m.Title then
+				data.EquippedTitle = m.Title
+			end
+			Remotes.GetEvent("ToastNotification"):FireClient(player, {
+				Message = "🏆 Milestone Claimed: " .. m.Label,
+			})
+			DataService.SyncToClient(player)
+			break
+		end
+	end
+end
+
+function DataService.BuyOrEquipCosmetic(player: Player, cosmeticId: string)
+	local data = profiles[player.UserId]
+	local item = (GameConfig.COSMETIC_SHOP :: any)[cosmeticId]
+	if not data or not item then
+		return
+	end
+
+	if not data.OwnedCosmetics[cosmeticId] then
+		if data.Cash < item.CostCash then
+			Remotes.GetEvent("ToastNotification"):FireClient(player, { Message = "Not enough Cash!" })
+			return
+		end
+		data.Cash -= item.CostCash
+		data.OwnedCosmetics[cosmeticId] = true
+	end
+
+	if item.Category == "Chair" then
+		data.EquippedChair = cosmeticId
+	elseif item.Category == "Title" then
+		data.EquippedTitle = item.Name
+	end
+	DataService.SyncToClient(player)
+end
+
+-- Saves profile via UpdateAsync while verifying/maintaining session ownership (SE-1 & SE-3)
+function DataService.SavePlayer(playerId: number, releaseLock: boolean): boolean
+	local data = profiles[playerId]
+	if not data then
+		return false
+	end
+	if not store then
+		return true -- Studio local offline mode
+	end
+
+	local snapshot = deepCopy(data)
+	local ok = pcall(function()
+		store:UpdateAsync("u_" .. tostring(playerId), function(existing)
+			if type(existing) == "table" and existing._LockOwner and existing._LockOwner ~= SERVER_SESSION_ID then
+				local age = os.time() - (tonumber(existing._LockTime) or 0)
+				if age < SESSION_LOCK_EXPIRY_SECONDS then
+					-- Another active server stole the lock; abort write to prevent data clobbering
+					return nil
+				end
+			end
+			return {
+				Data = snapshot,
+				_LockOwner = if releaseLock then nil else SERVER_SESSION_ID,
+				_LockTime = if releaseLock then nil else os.time(),
+			}
+		end)
+	end)
+	return ok
+end
+
+function DataService.LoadPlayer(player: Player)
+	if isShuttingDown then
+		return
+	end
+
+	local loadedData: any = nil
+	if store then
+		local claimed = false
+		for _ = 1, 3 do
+			local ok, result = pcall(function()
+				return store:UpdateAsync("u_" .. tostring(player.UserId), function(existing)
+					-- Migrate legacy unwrapped table if encountered
+					local inner = if type(existing) == "table" and existing.Data then existing.Data else existing
+					if type(existing) == "table" and existing._LockOwner and existing._LockOwner ~= SERVER_SESSION_ID then
+						local age = os.time() - (tonumber(existing._LockTime) or 0)
+						if age < SESSION_LOCK_EXPIRY_SECONDS then
+							return nil
+						end
+					end
+					return {
+						Data = inner or deepCopy(DEFAULT_PROFILE),
+						_LockOwner = SERVER_SESSION_ID,
+						_LockTime = os.time(),
+					}
+				end)
+			end)
+			if ok and type(result) == "table" and result._LockOwner == SERVER_SESSION_ID then
+				loadedData = result.Data
+				claimed = true
+				break
+			end
+			task.wait(1.5)
+		end
+
+		if not claimed then
+			player:Kick("Your profile is still saving from a previous server. Please rejoin in a few seconds.")
+			return
+		end
+	end
+
+	if not player:IsDescendantOf(Players) then
+		if store then
+			pcall(function()
+				store:UpdateAsync("u_" .. tostring(player.UserId), function(existing)
+					if type(existing) == "table" and existing._LockOwner == SERVER_SESSION_ID then
+						existing._LockOwner = nil
+						existing._LockTime = nil
+					end
+					return existing
+				end)
+			end)
+		end
+		return
+	end
+
+	local profile: PlayerProfileData = loadedData or deepCopy(DEFAULT_PROFILE)
+	reconcile(profile, DEFAULT_PROFILE)
+	profiles[player.UserId] = profile
+	DataService.SyncToClient(player)
+end
+
+function DataService.SaveAndRelease(player: Player)
+	local uid = player.UserId
+	if profiles[uid] then
+		DataService.SavePlayer(uid, true)
+		profiles[uid] = nil
+	end
+	passOwnershipCache[uid] = nil
+end
+
+function DataService.Init()
+	local shopLimiter = RateLimiter.New(6, 2.0)
+
+	Remotes.GetEvent("ClaimMilestone").OnServerEvent:Connect(function(player, payload)
+		if not shopLimiter:Allow(player) then
+			return
+		end
+		if type(payload) == "table" and type(payload.MilestoneCount) == "number" then
+			DataService.ClaimIndexMilestone(player, payload.MilestoneCount)
+		end
+	end)
+
+	Remotes.GetEvent("BuyCosmetic").OnServerEvent:Connect(function(player, payload)
+		if not shopLimiter:Allow(player) then
+			return
+		end
+		if type(payload) == "table" and type(payload.CosmeticId) == "string" then
+			DataService.BuyOrEquipCosmetic(player, payload.CosmeticId)
+		end
+	end)
+
+	Players.PlayerRemoving:Connect(function(player)
+		DataService.SaveAndRelease(player)
+		ComplianceAndAnalytics.CleanupPlayer(player)
+	end)
+
+	-- SE-6: Parallel BindToClose save barrier with 25s timeout safety
+	game:BindToClose(function()
+		isShuttingDown = true
+		local activeIds = {}
+		for uid in pairs(profiles) do
+			table.insert(activeIds, uid)
+		end
+		if #activeIds == 0 then
+			return
+		end
+
+		local remaining = #activeIds
+		for _, uid in ipairs(activeIds) do
+			task.spawn(function()
+				DataService.SavePlayer(uid, true)
+				profiles[uid] = nil
+				remaining -= 1
+			end)
+		end
+
+		local deadline = os.clock() + 25
+		while remaining > 0 and os.clock() < deadline do
+			task.wait(0.1)
+		end
+	end)
+end
+
+return DataService
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="14">
+        <Properties>
+          <string name="Name">DraftAndTableService</string>
+          <string name="Source"><![CDATA[--!strict
+-- Complete Table & 6-Spin Draft State Machine (1v1 + 4P FFA):
+-- - 3s (1v1) / 8s (4P) AI Bot backfill + AFK auto-slot + mid-match disconnect bot takeover
+-- - Round-1 2x TRENDING category reveal
+-- - Hidden server stats + randomized Top-2 Glowing Stat Tells
+-- - Match-1 Mythic Pity + 2-Loss Epic+ Comeback Pity
+-- - Swap + Steal Shield + Victim +1 Free Reroll Consolation
+-- - 6s Last-Chance Window (Shuffle & +1 Extra Spin) + Free Boss Bot Streak Redemption
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
+local OddsCalculator = require(ReplicatedStorage.Shared.OddsCalculator)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local StreamerPublicConfig = require(ReplicatedStorage.Shared.StreamerPublicConfig)
+local StreamerSecretStats = require(ServerStorage.Private.StreamerSecretStats)
+
+local ComplianceAndAnalytics = require(script.Parent.ComplianceAndAnalytics)
+local DataService = require(script.Parent.DataService)
+local MonetizationService = require(script.Parent.MonetizationService)
+local RateLimiter = require(script.Parent.RateLimiter)
+local ShowdownService = require(script.Parent.ShowdownService)
+
+local DraftAndTableService = {}
+
+type SeatState = {
+	SeatId: string,
+	Player: Player?,
+	DisplayName: string,
+	IsBot: boolean,
+	Slots: { [GameConfig.StatKey]: string },
+	CurrentCardId: string?,
+	CurrentTopTwo: { GameConfig.StatKey }?,
+	SelectedSlotThisRound: GameConfig.StatKey?,
+	StealShielded: boolean,
+	StealsUsedThisMatch: number,
+	RevealAllActive: boolean,
+	ShuffleUnlocked: boolean,
+	ExtraSpinCardId: string?,
+	ReadyForShowdown: boolean,
+}
+
+type TableSession = {
+	TableId: string,
+	MaxSeats: number, -- 2 for 1v1, 4 for 4P FFA
+	Phase: "Idle" | "Queueing" | "Trending" | "Drafting" | "LastChance" | "Showdown",
+	Round: number,
+	TimeRemaining: number,
+	TrendingCategory: GameConfig.StatKey,
+	IsRedemptionMatch: boolean,
+	Seats: { SeatState },
+	PendingStealIntent: { [number]: { TargetSeatId: string, StatKey: GameConfig.StatKey } },
+	MutexLocked: boolean,
+}
+
+local tables: { [string]: TableSession } = {}
+local playerTableMap: { [number]: string } = {}
+local rng = Random.new()
+
+local BOT_NAMES = { "ClipBot_99", "StreamSniperAI", "ChatMod_Bot", "SubGifterAI", "VibeCheckBot" }
+
+local function buildLuckContext(player: Player?): OddsCalculator.PlayerLuckContext
+	if not player then
+		return {
+			Has2xLuckPass = false,
+			HasCollectorBonus = false,
+			ComebackPityActive = false,
+			FirstMatchPityActive = false,
+		}
+	end
+	local profile = DataService.GetProfile(player)
+	return {
+		Has2xLuckPass = DataService.HasPass(player, "MythicLuck2x"),
+		HasCollectorBonus = if profile then profile.HasCollectorLuck else false,
+		ComebackPityActive = if profile then (profile.LossStreak >= GameConfig.PITY.ConsecutiveLossesForComeback) else false,
+		FirstMatchPityActive = if profile then (profile.MatchesPlayed == 0) else false,
+	}
+end
+
+local function rollStreamerForSeat(seat: SeatState, roundNum: number, excludeId: string?): string
+	local ctx = buildLuckContext(seat.Player)
+	local isFirstMatchMythic = ctx.FirstMatchPityActive and (roundNum == GameConfig.PITY.FirstMatchGuaranteedMythicRound)
+	local isComebackRound = (not isFirstMatchMythic)
+		and ctx.ComebackPityActive
+		and (roundNum == GameConfig.PITY.ComebackGuaranteedRound)
+
+	local rarity = OddsCalculator.RollRarity(rng, ctx, isComebackRound, isFirstMatchMythic)
+	local pool = StreamerPublicConfig.GetIdsByRarity(rarity)
+	if #pool == 0 then
+		pool = StreamerPublicConfig.GetIdsByRarity("Common")
+	end
+
+	local chosen = pool[rng:NextInteger(1, #pool)]
+	if excludeId and #pool > 1 and chosen == excludeId then
+		for _, candidate in ipairs(pool) do
+			if candidate ~= excludeId then
+				chosen = candidate
+				break
+			end
+		end
+	end
+	return chosen
+end
+
+local function getOpenSlots(seat: SeatState): { GameConfig.StatKey }
+	local open = {}
+	for _, key in ipairs(GameConfig.STAT_ORDER) do
+		if not seat.Slots[key] then
+			table.insert(open, key)
+		end
+	end
+	return open
+end
+
+local function chooseSmartBotSlot(seat: SeatState, streamerId: string, trending: GameConfig.StatKey): GameConfig.StatKey
+	local open = getOpenSlots(seat)
+	local stats = StreamerSecretStats.GetStats(streamerId)
+	-- Bot uses realistic Top-2 intuition 75% of the time so matches feel authentic & winnable
+	if rng:NextNumber() < 0.75 then
+		local bestSlot = open[1]
+		local bestVal = -1
+		for _, slotKey in ipairs(open) do
+			local v = (stats :: any)[slotKey] :: number
+			if slotKey == trending then
+				v += 8
+			end
+			if v > bestVal then
+				bestVal = v
+				bestSlot = slotKey
+			end
+		end
+		return bestSlot
+	end
+	return open[rng:NextInteger(1, #open)]
+end
+
+local function broadcastTableState(session: TableSession)
+	for _, recipientSeat in ipairs(session.Seats) do
+		if recipientSeat.Player then
+			local publicSeats = {}
+			for _, s in ipairs(session.Seats) do
+				local isSelf = (s.SeatId == recipientSeat.SeatId)
+				table.insert(publicSeats, {
+					SeatId = s.SeatId,
+					DisplayName = s.DisplayName,
+					IsBot = s.IsBot,
+					Slots = s.Slots,
+					StealShielded = s.StealShielded,
+					CurrentCardId = s.CurrentCardId,
+					-- Top-2 Tells are sent ONLY to the card owner
+					CurrentTopTwo = if isSelf then s.CurrentTopTwo else nil,
+					SelectedSlotThisRound = if isSelf then s.SelectedSlotThisRound else nil,
+					ShuffleUnlocked = if isSelf then s.ShuffleUnlocked else false,
+					ExtraSpinCardId = if isSelf then s.ExtraSpinCardId else nil,
+					ReadyForShowdown = s.ReadyForShowdown,
+				})
+			end
+
+			Remotes.GetEvent("DraftStateUpdate"):FireClient(recipientSeat.Player, {
+				TableId = session.TableId,
+				MaxSeats = session.MaxSeats,
+				Phase = session.Phase,
+				Round = session.Round,
+				TimeRemaining = session.TimeRemaining,
+				TrendingCategory = session.TrendingCategory,
+				Seats = publicSeats,
+			})
+
+			-- If player bought RevealAll for this match, privately send exact numbers for their current card
+			if recipientSeat.RevealAllActive and recipientSeat.CurrentCardId then
+				Remotes.GetEvent("PrivateStatReveal"):FireClient(recipientSeat.Player, {
+					Type = "RevealAll",
+					StreamerId = recipientSeat.CurrentCardId,
+					Stats = StreamerSecretStats.GetStats(recipientSeat.CurrentCardId),
+				})
+			end
+		end
+	end
+end
+
+local function findSeatForPlayer(player: Player): (TableSession?, SeatState?)
+	local tableId = playerTableMap[player.UserId]
+	if not tableId then
+		return nil, nil
+	end
+	local session = tables[tableId]
+	if not session then
+		return nil, nil
+	end
+	for _, s in ipairs(session.Seats) do
+		if s.Player == player then
+			return session, s
+		end
+	end
+	return session, nil
+end
+
+-- Executes a STEAL (Swap + Steal Shield + Victim +1 Free Reroll Next Match) inside session mutex
+local function executeStealSwap(session: TableSession, thiefSeat: SeatState, targetSeatId: string, statKey: GameConfig.StatKey): boolean
+	if session.MutexLocked or (session.Phase ~= "Drafting" and session.Phase ~= "LastChance") then
+		return false
+	end
+	session.MutexLocked = true
+
+	local targetSeat: SeatState? = nil
+	for _, s in ipairs(session.Seats) do
+		if s.SeatId == targetSeatId then
+			targetSeat = s
+			break
+		end
+	end
+
+	if not targetSeat or targetSeat == thiefSeat or targetSeat.StealShielded then
+		session.MutexLocked = false
+		return false
+	end
+
+	local targetCard = targetSeat.Slots[statKey]
+	if not targetCard then
+		session.MutexLocked = false
+		return false
+	end
+
+	-- Determine swap card from thief: either thief's existing locked card in statKey, or thief's current rolled card
+	local thiefExisting = thiefSeat.Slots[statKey]
+	if thiefExisting then
+		thiefSeat.Slots[statKey] = targetCard
+		targetSeat.Slots[statKey] = thiefExisting
+	elseif thiefSeat.CurrentCardId then
+		local givenCard = thiefSeat.CurrentCardId
+		thiefSeat.Slots[statKey] = targetCard
+		targetSeat.Slots[statKey] = givenCard
+		thiefSeat.CurrentCardId = nil
+		thiefSeat.SelectedSlotThisRound = statKey
+	else
+		session.MutexLocked = false
+		return false
+	end
+
+	targetSeat.StealShielded = true
+	thiefSeat.StealsUsedThisMatch += 1
+
+	-- Victim Consolation: +1 Free Reroll Token for next match!
+	if targetSeat.Player then
+		local victimProfile = DataService.GetProfile(targetSeat.Player)
+		if victimProfile then
+			victimProfile.FreeTokens.Reroll += 1
+			DataService.SyncToClient(targetSeat.Player)
+		end
+		Remotes.GetEvent("ToastNotification"):FireClient(targetSeat.Player, {
+			Message = "🛡️ ROBBED by " .. thiefSeat.DisplayName .. "! Steal Shield Active + 1 FREE Reroll!",
+		})
+	end
+
+	if thiefSeat.Player then
+		DataService.MarkStreamerDiscovered(thiefSeat.Player, targetCard)
+		DataService.SyncToClient(thiefSeat.Player)
+	end
+
+	session.MutexLocked = false
+	broadcastTableState(session)
+	return true
+end
+
+-- Consumes Free Token or Paid Credit first; otherwise returns false so caller prompts Robux purchase
+local function tryConsumeFreeOrCredit(player: Player, powerupKey: string): boolean
+	local profile = DataService.GetProfile(player)
+	if not profile then
+		return false
+	end
+	if powerupKey == "Reroll" and profile.FreeTokens.Reroll > 0 then
+		profile.FreeTokens.Reroll -= 1
+		DataService.SyncToClient(player)
+		return true
+	elseif powerupKey == "Steal" and profile.FreeTokens.Steal > 0 then
+		profile.FreeTokens.Steal -= 1
+		DataService.SyncToClient(player)
+		return true
+	end
+
+	local credits: any = profile.PaidCredits
+	if credits[powerupKey] and credits[powerupKey] > 0 then
+		credits[powerupKey] -= 1
+		DataService.SyncToClient(player)
+		return true
+	end
+	return false
+end
+
+local function applyPowerupInMatch(player: Player, productKey: string): boolean
+	local session, seat = findSeatForPlayer(player)
+	if not session or not seat then
+		return false
+	end
+
+	if productKey == "SeeBest" then
+		if session.Phase ~= "Drafting" or not seat.CurrentCardId then
+			return false
+		end
+		local bestCat = StreamerSecretStats.GetBestCategory(seat.CurrentCardId)
+		Remotes.GetEvent("PrivateStatReveal"):FireClient(player, {
+			Type = "SeeBest",
+			StreamerId = seat.CurrentCardId,
+			BestCategory = bestCat,
+		})
+		return true
+
+	elseif productKey == "RevealAll" then
+		if session.Phase ~= "Drafting" then
+			return false
+		end
+		seat.RevealAllActive = true
+		if seat.CurrentCardId then
+			Remotes.GetEvent("PrivateStatReveal"):FireClient(player, {
+				Type = "RevealAll",
+				StreamerId = seat.CurrentCardId,
+				Stats = StreamerSecretStats.GetStats(seat.CurrentCardId),
+			})
+		end
+		return true
+
+	elseif productKey == "Reroll" then
+		if session.Phase ~= "Drafting" or not seat.CurrentCardId then
+			return false
+		end
+		local newId = rollStreamerForSeat(seat, session.Round, seat.CurrentCardId)
+		seat.CurrentCardId = newId
+		seat.CurrentTopTwo = StreamerSecretStats.GetTopTwoTells(newId, rng)
+		local isNew = DataService.MarkStreamerDiscovered(player, newId)
+		if isNew then
+			DataService.SyncToClient(player)
+		end
+		broadcastTableState(session)
+		return true
+
+	elseif productKey == "Shuffle" then
+		if session.Phase ~= "LastChance" and session.Phase ~= "Drafting" then
+			return false
+		end
+		seat.ShuffleUnlocked = true
+		broadcastTableState(session)
+		return true
+
+	elseif productKey == "ExtraSpin" then
+		if session.Phase ~= "LastChance" or seat.ExtraSpinCardId ~= nil then
+			return false
+		end
+		local bonusId = rollStreamerForSeat(seat, 7, nil)
+		seat.ExtraSpinCardId = bonusId
+		session.TimeRemaining = math.max(session.TimeRemaining, GameConfig.TIMING.ExtraSpinPickSeconds)
+		DataService.MarkStreamerDiscovered(player, bonusId)
+		DataService.SyncToClient(player)
+		broadcastTableState(session)
+		return true
+
+	elseif productKey == "Steal" then
+		local intent = session.PendingStealIntent[player.UserId]
+		if not intent then
+			return false
+		end
+		session.PendingStealIntent[player.UserId] = nil
+		return executeStealSwap(session, seat, intent.TargetSeatId, intent.StatKey)
+	end
+
+	return false
+end
+
+local function runMatchLoop(session: TableSession)
+	-- Fill remaining open seats with AI Bots
+	local botIndex = 1
+	while #session.Seats < session.MaxSeats do
+		local botName = if session.IsRedemptionMatch
+			then "RedemptionBoss_AI"
+			else BOT_NAMES[((botIndex - 1) % #BOT_NAMES) + 1]
+		table.insert(session.Seats, {
+			SeatId = "BOT_" .. tostring(botIndex),
+			Player = nil,
+			DisplayName = botName,
+			IsBot = true,
+			Slots = {},
+			CurrentCardId = nil,
+			CurrentTopTwo = nil,
+			SelectedSlotThisRound = nil,
+			StealShielded = false,
+			StealsUsedThisMatch = 0,
+			RevealAllActive = false,
+			ShuffleUnlocked = false,
+			ExtraSpinCardId = nil,
+			ReadyForShowdown = false,
+		})
+		botIndex += 1
+	end
+
+	-- Phase 1: Announce 2x TRENDING Category (2s)
+	session.Phase = "Trending"
+	session.TrendingCategory = GameConfig.STAT_ORDER[rng:NextInteger(1, #GameConfig.STAT_ORDER)]
+	session.TimeRemaining = GameConfig.TIMING.TrendingRevealSeconds
+	broadcastTableState(session)
+	task.wait(GameConfig.TIMING.TrendingRevealSeconds)
+
+	-- Phase 2: 6 Simultaneous Spin Rounds (15s shared clock, auto-advances early when all humans pick)
+	session.Phase = "Drafting"
+	for roundNum = 1, 6 do
+		session.Round = roundNum
+		session.TimeRemaining = GameConfig.TIMING.RoundDraftSeconds
+
+		for _, seat in ipairs(session.Seats) do
+			-- Only roll if seat hasn't already filled a slot via swap
+			if #getOpenSlots(seat) > (6 - roundNum) then
+				local rolled = rollStreamerForSeat(seat, roundNum, nil)
+				seat.CurrentCardId = rolled
+				seat.CurrentTopTwo = StreamerSecretStats.GetTopTwoTells(rolled, rng)
+				seat.SelectedSlotThisRound = nil
+				if seat.Player then
+					DataService.MarkStreamerDiscovered(seat.Player, rolled)
+					DataService.SyncToClient(seat.Player)
+				else
+					seat.SelectedSlotThisRound = chooseSmartBotSlot(seat, rolled, session.TrendingCategory)
+				end
+			end
+		end
+
+		broadcastTableState(session)
+
+		while session.TimeRemaining > 0 do
+			local allHumansSelected = true
+			for _, seat in ipairs(session.Seats) do
+				if not seat.IsBot and seat.CurrentCardId and not seat.SelectedSlotThisRound then
+					allHumansSelected = false
+					break
+				end
+			end
+			if allHumansSelected then
+				break
+			end
+			task.wait(1)
+			session.TimeRemaining -= 1
+			broadcastTableState(session)
+		end
+
+		-- Lock slots (AFK auto-assigns first random open slot so table never stalls)
+		for _, seat in ipairs(session.Seats) do
+			if seat.CurrentCardId then
+				local chosen = seat.SelectedSlotThisRound
+				if not chosen or seat.Slots[chosen] then
+					local open = getOpenSlots(seat)
+					chosen = open[rng:NextInteger(1, #open)]
+				end
+				seat.Slots[chosen] = seat.CurrentCardId
+				seat.CurrentCardId = nil
+				seat.CurrentTopTwo = nil
+				seat.SelectedSlotThisRound = nil
+			end
+		end
+	end
+
+	-- Phase 3: 6-Second "Last Chance" Window (Shuffle & +1 Extra Spin)
+	session.Phase = "LastChance"
+	session.TimeRemaining = GameConfig.TIMING.LastChanceWindowSeconds
+	broadcastTableState(session)
+
+	while session.TimeRemaining > 0 do
+		local allReady = true
+		for _, seat in ipairs(session.Seats) do
+			if not seat.IsBot and not seat.ReadyForShowdown then
+				allReady = false
+				break
+			end
+		end
+		if allReady then
+			break
+		end
+		task.wait(1)
+		session.TimeRemaining -= 1
+		broadcastTableState(session)
+	end
+
+	-- Phase 4: Hybrid Clash Showdown & Scoring
+	session.Phase = "Showdown"
+	local boardInputs: { ShowdownService.SeatBoardInput } = {}
+	for _, seat in ipairs(session.Seats) do
+		table.insert(boardInputs, {
+			SeatId = seat.SeatId,
+			DisplayName = seat.DisplayName,
+			IsBot = seat.IsBot,
+			Slots = seat.Slots,
+		})
+	end
+
+	local result = ShowdownService.ResolveMatch(boardInputs, session.TrendingCategory)
+
+	for _, seat in ipairs(session.Seats) do
+		if seat.Player then
+			Remotes.GetEvent("ShowdownSequence"):FireClient(seat.Player, result)
+		end
+	end
+
+	task.wait(#GameConfig.STAT_ORDER * GameConfig.TIMING.ClashCategorySeconds + 1.5)
+
+	-- Phase 5: Payouts, Trophies, Free Steal Milestones & Streak Redemption Check
+	local isFFA = (session.MaxSeats == 4)
+	for _, standing in ipairs(result.Standings) do
+		for _, seat in ipairs(session.Seats) do
+			if seat.SeatId == standing.SeatId and seat.Player then
+				local player = seat.Player
+				local profile = DataService.GetProfile(player)
+				if profile then
+					profile.MatchesPlayed += 1
+					ComplianceAndAnalytics.LogOnboardingStep(player, "3_FirstMatchCompleted")
+
+					local mult = DataService.GetCashMultiplier(player, profile)
+					if standing.Placement == 1 then
+						local baseCash = if isFFA then GameConfig.REWARDS.Match4P_CashByPlace[1] else GameConfig.REWARDS.Match1v1WinCash
+						local trophies = if isFFA then GameConfig.REWARDS.Match4P_TrophiesByPlace[1] else GameConfig.REWARDS.Match1v1WinTrophies
+						profile.Cash += math.round(baseCash * mult)
+						profile.Trophies += trophies
+						profile.Wins += 1
+						profile.LossStreak = 0
+
+						if session.IsRedemptionMatch and profile.PendingBrokenStreak > 0 then
+							profile.WinStreak = profile.PendingBrokenStreak
+							profile.PendingBrokenStreak = 0
+							profile.RedemptionUsedThisRun = true
+						else
+							profile.WinStreak += 1
+						end
+
+						if profile.WinStreak > profile.BestStreak then
+							profile.BestStreak = profile.WinStreak
+						end
+
+						-- Earnable Free Steal Token every 3-win streak!
+						if profile.WinStreak > 0 and (profile.WinStreak % GameConfig.PITY.FreeStealEveryNStreak == 0) then
+							if profile.FreeTokens.Steal < GameConfig.PITY.MaxHeldFreeStealTokens then
+								profile.FreeTokens.Steal += 1
+								Remotes.GetEvent("ToastNotification"):FireClient(player, {
+									Message = "🔥 " .. tostring(profile.WinStreak) .. "-Streak! Earned +1 FREE STEAL Token!",
+								})
+							end
+						end
+
+						if profile.Wins == 1 then
+							ComplianceAndAnalytics.LogOnboardingStep(player, "4_FirstMatchWon")
+						elseif profile.Wins == 10 then
+							ComplianceAndAnalytics.LogOnboardingStep(player, "5_Reached10Wins")
+						end
+
+					elseif isFFA and standing.Placement == 2 then
+						-- 2nd Place in 4P FFA preserves WinStreak!
+						profile.Cash += math.round(GameConfig.REWARDS.Match4P_CashByPlace[2] * mult)
+						profile.Trophies += GameConfig.REWARDS.Match4P_TrophiesByPlace[2]
+						profile.LossStreak = 0
+					else
+						-- Loss handling & softer Save Streak / Free Bot Redemption offer
+						local baseCash = if isFFA
+							then (GameConfig.REWARDS.Match4P_CashByPlace[standing.Placement] or 40)
+							else GameConfig.REWARDS.Match1v1LossCash
+						profile.Cash += math.round(baseCash * mult)
+						profile.LossStreak += 1
+
+						if profile.WinStreak >= 5 then
+							profile.PendingBrokenStreak = profile.WinStreak
+							profile.WinStreak = 0
+							Remotes.GetEvent("ToastNotification"):FireClient(player, {
+								Message = "💔 Streak at risk (" .. tostring(profile.PendingBrokenStreak) .. ")! Beat Redemption Bot FREE or Instant Restore!",
+							})
+						else
+							profile.WinStreak = 0
+							profile.RedemptionUsedThisRun = false
+							profile.PendingBrokenStreak = 0
+						end
+					end
+
+					DataService.SyncToClient(player)
+				end
+			end
+		end
+	end
+
+	-- Cleanup table session
+	for _, seat in ipairs(session.Seats) do
+		if seat.Player then
+			playerTableMap[seat.Player.UserId] = nil
+		end
+	end
+	session.Seats = {}
+	session.Phase = "Idle"
+	session.Round = 0
+	session.IsRedemptionMatch = false
+end
+
+function DraftAndTableService.CreateTable(tableId: string, maxSeats: number)
+	tables[tableId] = {
+		TableId = tableId,
+		MaxSeats = maxSeats,
+		Phase = "Idle",
+		Round = 0,
+		TimeRemaining = 0,
+		TrendingCategory = "Popularity",
+		IsRedemptionMatch = false,
+		Seats = {},
+		PendingStealIntent = {},
+		MutexLocked = false,
+	}
+end
+
+function DraftAndTableService.SeatPlayer(player: Player, tableId: string, isRedemptionMatch: boolean?)
+	if playerTableMap[player.UserId] then
+		return
+	end
+	local session = tables[tableId]
+	if not session or (session.Phase ~= "Idle" and session.Phase ~= "Queueing") then
+		return
+	end
+	if #session.Seats >= session.MaxSeats then
+		return
+	end
+
+	playerTableMap[player.UserId] = tableId
+	ComplianceAndAnalytics.LogOnboardingStep(player, "2_SeatedAtTable")
+
+	table.insert(session.Seats, {
+		SeatId = tostring(player.UserId),
+		Player = player,
+		DisplayName = player.DisplayName,
+		IsBot = false,
+		Slots = {},
+		CurrentCardId = nil,
+		CurrentTopTwo = nil,
+		SelectedSlotThisRound = nil,
+		StealShielded = false,
+		StealsUsedThisMatch = 0,
+		RevealAllActive = false,
+		ShuffleUnlocked = false,
+		ExtraSpinCardId = nil,
+		ReadyForShowdown = false,
+	})
+
+	if isRedemptionMatch then
+		session.IsRedemptionMatch = true
+		session.Phase = "Queueing"
+		task.spawn(runMatchLoop, session)
+		return
+	end
+
+	if session.Phase == "Idle" then
+		session.Phase = "Queueing"
+		local waitSecs = if session.MaxSeats == 2
+			then GameConfig.TIMING.BotBackfill1v1Seconds
+			else GameConfig.TIMING.BotBackfill4PSeconds
+		session.TimeRemaining = waitSecs
+		broadcastTableState(session)
+
+		task.spawn(function()
+			while session.Phase == "Queueing" and session.TimeRemaining > 0 and #session.Seats < session.MaxSeats do
+				task.wait(1)
+				session.TimeRemaining -= 1
+				broadcastTableState(session)
+			end
+			if session.Phase == "Queueing" and #session.Seats > 0 then
+				runMatchLoop(session)
+			end
+		end)
+	else
+		broadcastTableState(session)
+	end
+end
+
+function DraftAndTableService.HandleMidMatchDisconnect(player: Player)
+	local session, seat = findSeatForPlayer(player)
+	playerTableMap[player.UserId] = nil
+	if not session or not seat then
+		return
+	end
+
+	if session.Phase == "Queueing" then
+		for idx, s in ipairs(session.Seats) do
+			if s == seat then
+				table.remove(session.Seats, idx)
+				break
+			end
+		end
+		if #session.Seats == 0 then
+			session.Phase = "Idle"
+		end
+	else
+		-- Seamless AI Bot takeover so remaining human players finish the match cleanly
+		seat.Player = nil
+		seat.IsBot = true
+		seat.DisplayName = seat.DisplayName .. " (Bot)"
+		seat.ReadyForShowdown = true
+		if seat.CurrentCardId and not seat.SelectedSlotThisRound then
+			seat.SelectedSlotThisRound = chooseSmartBotSlot(seat, seat.CurrentCardId, session.TrendingCategory)
+		end
+	end
+end
+
+function DraftAndTableService.Init()
+	MonetizationService.RegisterMatchHandler(applyPowerupInMatch)
+	local actionLimiter = RateLimiter.New(12, 1.5)
+	local powerupLimiter = RateLimiter.New(6, 1.5)
+
+	-- Create 6 default 1v1 tables + 3 default 4P FFA tables + virtual Redemption tables
+	for i = 1, 6 do
+		DraftAndTableService.CreateTable("Table_1v1_" .. tostring(i), 2)
+	end
+	for i = 1, 3 do
+		DraftAndTableService.CreateTable("Table_4P_" .. tostring(i), 4)
+	end
+
+	Remotes.GetEvent("TableAction").OnServerEvent:Connect(function(player, payload)
+		if not actionLimiter:Allow(player) or type(payload) ~= "table" then
+			return
+		end
+		local action = payload.Action
+
+		if action == "QuickJoin1v1" then
+			for i = 1, 6 do
+				local id = "Table_1v1_" .. tostring(i)
+				if tables[id].Phase == "Queueing" or tables[id].Phase == "Idle" then
+					DraftAndTableService.SeatPlayer(player, id, false)
+					break
+				end
+			end
+
+		elseif action == "QuickJoin4P" then
+			for i = 1, 3 do
+				local id = "Table_4P_" .. tostring(i)
+				if tables[id].Phase == "Queueing" or tables[id].Phase == "Idle" then
+					DraftAndTableService.SeatPlayer(player, id, false)
+					break
+				end
+			end
+
+		elseif action == "PlayAINow" then
+			local session = findSeatForPlayer(player)
+			if session and session.Phase == "Queueing" then
+				session.TimeRemaining = 0
+			end
+
+		elseif action == "SelectSlot" then
+			local session, seat = findSeatForPlayer(player)
+			local slotKey = payload.StatKey :: GameConfig.StatKey
+			if not session or not seat or not table.find(GameConfig.STAT_ORDER, slotKey) then
+				return
+			end
+			if session.Phase == "Drafting" and seat.CurrentCardId and not seat.Slots[slotKey] then
+				seat.SelectedSlotThisRound = slotKey
+				broadcastTableState(session)
+			elseif session.Phase == "LastChance" and seat.ExtraSpinCardId then
+				-- Overwrite chosen slot with +1 Extra Spin bonus streamer
+				seat.Slots[slotKey] = seat.ExtraSpinCardId
+				seat.ExtraSpinCardId = nil
+				broadcastTableState(session)
+			end
+
+		elseif action == "SwapSlots" then
+			local session, seat = findSeatForPlayer(player)
+			local slotA = payload.SlotA :: GameConfig.StatKey
+			local slotB = payload.SlotB :: GameConfig.StatKey
+			if session and seat and seat.ShuffleUnlocked and seat.Slots[slotA] and seat.Slots[slotB] then
+				seat.Slots[slotA], seat.Slots[slotB] = seat.Slots[slotB], seat.Slots[slotA]
+				broadcastTableState(session)
+			end
+
+		elseif action == "ReadyShowdown" then
+			local session, seat = findSeatForPlayer(player)
+			if session and seat and session.Phase == "LastChance" then
+				seat.ReadyForShowdown = true
+				broadcastTableState(session)
+			end
+
+		elseif action == "StreakChoice" then
+			local profile = DataService.GetProfile(player)
+			if not profile or profile.PendingBrokenStreak < 5 then
+				return
+			end
+			if payload.Choice == "FreeBotRedemption" and not profile.RedemptionUsedThisRun then
+				local redId = "Redemption_" .. tostring(player.UserId)
+				DraftAndTableService.CreateTable(redId, 2)
+				DraftAndTableService.SeatPlayer(player, redId, true)
+			elseif payload.Choice == "PaidRestore" then
+				local s = profile.PendingBrokenStreak
+				local tier = if s >= 25 then "SaveStreakTier3" elseif s >= 10 then "SaveStreakTier2" else "SaveStreakTier1"
+				MonetizationService.PromptPowerupPurchase(player, tier)
+			end
+		end
+	end)
+
+	Remotes.GetEvent("UsePowerup").OnServerEvent:Connect(function(player, payload)
+		if not powerupLimiter:Allow(player) or type(payload) ~= "table" or type(payload.Powerup) ~= "string" then
+			return
+		end
+		local powerup = payload.Powerup
+		local session, seat = findSeatForPlayer(player)
+		if not session or not seat then
+			return
+		end
+
+		if powerup == "Steal" then
+			if type(payload.TargetSeatId) ~= "string" or not table.find(GameConfig.STAT_ORDER, payload.StatKey) then
+				return
+			end
+			session.PendingStealIntent[player.UserId] = {
+				TargetSeatId = payload.TargetSeatId,
+				StatKey = payload.StatKey,
+			}
+		end
+
+		if tryConsumeFreeOrCredit(player, powerup) then
+			local ok = applyPowerupInMatch(player, powerup)
+			if not ok then
+				-- Refund token/credit if state shifted before execution
+				local p = DataService.GetProfile(player)
+				if p and (p.PaidCredits :: any)[powerup] ~= nil then
+					(p.PaidCredits :: any)[powerup] += 1
+					DataService.SyncToClient(player)
+				end
+			end
+		else
+			MonetizationService.PromptPowerupPurchase(player, powerup)
+		end
+	end)
+
+	Players.PlayerRemoving:Connect(DraftAndTableService.HandleMidMatchDisconnect)
+end
+
+return DraftAndTableService
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="15">
+        <Properties>
+          <string name="Name">MonetizationService</string>
+          <string name="Source"><![CDATA[--!strict
+-- Hardened MarketplaceService router:
+-- 1. PolicyService ArePaidRandomItemsRestricted server-side enforcement (Risk A)
+-- 2. SE-3 Idempotent PurchaseId tracking + synchronous DataStore flush BEFORE returning PurchaseGranted
+-- 3. Atomic Credit-Bank receipt fallback (buyers NEVER lose Robux if a match ends or a Steal target shields mid-purchase)
+
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local ComplianceAndAnalytics = require(script.Parent.ComplianceAndAnalytics)
+local DataService = require(script.Parent.DataService)
+
+local MonetizationService = {}
+
+local MAX_RECEIPT_HISTORY = 100
+local liveMatchActionHandler: ((player: Player, productKey: string) -> boolean)? = nil
+
+function MonetizationService.RegisterMatchHandler(fn: (player: Player, productKey: string) -> boolean)
+	liveMatchActionHandler = fn
+end
+
+function MonetizationService.PromptPowerupPurchase(player: Player, productKey: string)
+	local prod = (GameConfig.DEV_PRODUCTS :: any)[productKey]
+	if not prod then
+		return
+	end
+
+	if prod.IsRandom and ComplianceAndAnalytics.ArePaidRandomItemsRestricted(player) then
+		Remotes.GetEvent("ToastNotification"):FireClient(player, {
+			Message = "Paid random spins are restricted in your region.",
+		})
+		return
+	end
+
+	if prod.Id == 0 then
+		warn("[Monetization] DevProduct ID is 0 (Studio test mode) - granting", productKey, "to", player.Name)
+		MonetizationService.GrantProductEffectOrCredit(player, productKey)
+		return
+	end
+
+	MarketplaceService:PromptProductPurchase(player, prod.Id)
+end
+
+function MonetizationService.GrantProductEffectOrCredit(player: Player, productKey: string): boolean
+	local profile = DataService.GetProfile(player)
+	if not profile then
+		return false
+	end
+
+	if productKey == "SaveStreakTier1" or productKey == "SaveStreakTier2" or productKey == "SaveStreakTier3" then
+		if profile.PendingBrokenStreak > 0 then
+			profile.WinStreak = profile.PendingBrokenStreak
+			profile.PendingBrokenStreak = 0
+			profile.LossStreak = 0
+			DataService.SyncToClient(player)
+			Remotes.GetEvent("ToastNotification"):FireClient(player, {
+				Message = "🔥 Win Streak Restored (" .. tostring(profile.WinStreak) .. ")!",
+			})
+		end
+		return true
+	end
+
+	local consumedLive = false
+	if liveMatchActionHandler then
+		consumedLive = liveMatchActionHandler(player, productKey)
+	end
+
+	if not consumedLive then
+		local credits: any = profile.PaidCredits
+		if credits[productKey] ~= nil then
+			credits[productKey] += 1
+			DataService.SyncToClient(player)
+			Remotes.GetEvent("ToastNotification"):FireClient(player, {
+				Message = "⚡ Saved 1 " .. productKey .. " Credit for your next turn!",
+			})
+		end
+	end
+
+	return true
+end
+
+function MonetizationService.CheckPassesOnJoin(player: Player)
+	for passKey, passInfo in pairs(GameConfig.GAMEPASSES) do
+		if passInfo.Id ~= 0 then
+			if passKey == "MythicLuck2x" and ComplianceAndAnalytics.ArePaidRandomItemsRestricted(player) then
+				DataService.SetPassOwned(player, passKey, false)
+			else
+				local ok, owns = pcall(function()
+					return MarketplaceService:UserOwnsGamePassAsync(player.UserId, passInfo.Id)
+				end)
+				if ok and owns then
+					DataService.SetPassOwned(player, passKey, true)
+				end
+			end
+		end
+	end
+end
+
+function MonetizationService.Init()
+	MarketplaceService.ProcessReceipt = function(receiptInfo)
+		local player = Players:GetPlayerByUserId(receiptInfo.PlayerId)
+		if not player then
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+
+		local profile = DataService.GetProfile(player)
+		if not profile then
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+
+		-- SE-3 Step 1: Idempotency check
+		if table.find(profile.ProcessedReceipts, receiptInfo.PurchaseId) then
+			return Enum.ProductPurchaseDecision.PurchaseGranted
+		end
+
+		local matchedKey: string? = nil
+		for productKey, prod in pairs(GameConfig.DEV_PRODUCTS) do
+			if prod.Id ~= 0 and prod.Id == receiptInfo.ProductId then
+				matchedKey = productKey
+				break
+			end
+		end
+
+		if not matchedKey then
+			warn("[Monetization] Unrecognized ProductId:", receiptInfo.ProductId)
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+
+		-- SE-3 Step 2: Grant item/credit first
+		local granted = MonetizationService.GrantProductEffectOrCredit(player, matchedKey)
+		if not granted then
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+
+		-- SE-3 Step 3: Record PurchaseId & flush to DataStore BEFORE confirming to Roblox
+		table.insert(profile.ProcessedReceipts, receiptInfo.PurchaseId)
+		if #profile.ProcessedReceipts > MAX_RECEIPT_HISTORY then
+			table.remove(profile.ProcessedReceipts, 1)
+		end
+
+		local saved = DataService.SavePlayer(player.UserId, false)
+		if not saved then
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+
+		return Enum.ProductPurchaseDecision.PurchaseGranted
+	end
+
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, gamePassId, wasPurchased)
+		if not wasPurchased then
+			return
+		end
+		for passKey, passInfo in pairs(GameConfig.GAMEPASSES) do
+			if passInfo.Id == gamePassId then
+				DataService.SetPassOwned(player, passKey, true)
+				Remotes.GetEvent("ToastNotification"):FireClient(player, {
+					Message = "🎉 Unlocked " .. passInfo.Name .. "!",
+				})
+			end
+		end
+	end)
+end
+
+return MonetizationService
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="16">
+        <Properties>
+          <string name="Name">RateLimiter</string>
+          <string name="Source"><![CDATA[--!strict
+-- Per-player sliding-window RemoteEvent rate limiter (mitigates Sharp Edge SE-5: RemoteEvent Flooding).
+
+local Players = game:GetService("Players")
+
+local RateLimiter = {}
+RateLimiter.__index = RateLimiter
+
+export type Limiter = {
+	Allow: (self: Limiter, player: Player) -> boolean,
+}
+
+local allBuckets: { { [ number ]: { Count: number, WindowStart: number } } } = {}
+
+function RateLimiter.New(maxRequests: number, windowSeconds: number): Limiter
+	local state: { [number]: { Count: number, WindowStart: number } } = {}
+	table.insert(allBuckets, state)
+
+	local self = {}
+	function self:Allow(player: Player): boolean
+		local now = os.clock()
+		local entry = state[player.UserId]
+		if not entry or (now - entry.WindowStart) >= windowSeconds then
+			state[player.UserId] = { Count = 1, WindowStart = now }
+			return true
+		end
+		if entry.Count >= maxRequests then
+			return false
+		end
+		entry.Count += 1
+		return true
+	end
+
+	return self
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	for _, bucket in ipairs(allBuckets) do
+		bucket[player.UserId] = nil
+	end
+end)
+
+return RateLimiter
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="17">
+        <Properties>
+          <string name="Name">ShowdownService</string>
+          <string name="Source"><![CDATA[--!strict
+-- Showdown v2.0 Scoring Engine:
+-- Resolves Platform Set Bonuses (+5), 15 Collab (+8) & Beef (+5 Drama drain) pairs,
+-- 2x TRENDING category points (1v1 = 7 pts total; 4P FFA = 3/2/1/0 rank pts), and AVG SCORE tiebreaker.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
+local StreamerPublicConfig = require(ReplicatedStorage.Shared.StreamerPublicConfig)
+local StreamerSecretStats = require(ServerStorage.Private.StreamerSecretStats)
+
+local ShowdownService = {}
+
+export type SeatBoardInput = {
+	SeatId: string,       -- UserId string or "BOT_1"
+	DisplayName: string,
+	IsBot: boolean,
+	Slots: { [GameConfig.StatKey]: string }, -- StatKey -> StreamerId
+}
+
+export type CategoryClashStep = {
+	Category: GameConfig.StatKey,
+	IsTrending: boolean,
+	PointMultiplier: number,
+	Entries: {
+		{
+			SeatId: string,
+			StreamerId: string,
+			BaseStat: number,
+			EffectiveStat: number,
+			PointsAwarded: number,
+			SynergyTags: { string },
+		}
+	},
+	WinningSeatIds: { string },
+}
+
+export type ShowdownResult = {
+	TrendingCategory: GameConfig.StatKey,
+	Steps: { CategoryClashStep },
+	Standings: {
+		{
+			Placement: number,
+			SeatId: string,
+			DisplayName: string,
+			IsBot: boolean,
+			TotalPoints: number,
+			AvgScore: number,
+			TopSingleStat: number,
+		}
+	},
+}
+
+local function getPlatformCounts(slots: { [GameConfig.StatKey]: string }): { [GameConfig.PlatformKey]: number }
+	local counts: any = { Twich = 0, Kickoff = 0, BloxTube = 0, Shorts = 0 }
+	for _, streamerId in pairs(slots) do
+		local pub = StreamerPublicConfig.ROSTER[streamerId]
+		if pub then
+			counts[pub.Platform] = (counts[pub.Platform] or 0) + 1
+		end
+	end
+	return counts
+end
+
+local function getTeamStreamerSet(slots: { [GameConfig.StatKey]: string }): { [string]: boolean }
+	local set = {}
+	for _, streamerId in pairs(slots) do
+		set[streamerId] = true
+	end
+	return set
+end
+
+function ShowdownService.ResolveMatch(
+	boards: { SeatBoardInput },
+	trendingCategory: GameConfig.StatKey
+): ShowdownResult
+	local is1v1 = (#boards == 2)
+
+	-- Precompute team-wide Platform sets & Collab pairs per seat
+	local platformCountsBySeat: { [string]: { [GameConfig.PlatformKey]: number } } = {}
+	local collabBuffsBySeatAndStreamer: { [string]: { [string]: { string } } } = {}
+
+	for _, board in ipairs(boards) do
+		platformCountsBySeat[board.SeatId] = getPlatformCounts(board.Slots)
+		collabBuffsBySeatAndStreamer[board.SeatId] = {}
+		local teamSet = getTeamStreamerSet(board.Slots)
+
+		for _, pair in ipairs(StreamerPublicConfig.SYNERGY_PAIRS) do
+			if pair.Type == "Collab" and teamSet[pair.StreamerA] and teamSet[pair.StreamerB] then
+				local map = collabBuffsBySeatAndStreamer[board.SeatId]
+				map[pair.StreamerA] = map[pair.StreamerA] or {}
+				map[pair.StreamerB] = map[pair.StreamerB] or {}
+				table.insert(map[pair.StreamerA], pair.BannerText)
+				table.insert(map[pair.StreamerB], pair.BannerText)
+			end
+		end
+	end
+
+	local pointsBySeat: { [string]: number } = {}
+	local statSumBySeat: { [string]: number } = {}
+	local topStatBySeat: { [string]: number } = {}
+	for _, b in ipairs(boards) do
+		pointsBySeat[b.SeatId] = 0
+		statSumBySeat[b.SeatId] = 0
+		topStatBySeat[b.SeatId] = 0
+	end
+
+	local steps: { CategoryClashStep } = {}
+
+	for _, category in ipairs(GameConfig.STAT_ORDER) do
+		local isTrending = (category == trendingCategory)
+		local mult = if isTrending then GameConfig.SYNERGY.TrendingPointMultiplier else 1
+
+		local entries = {}
+		for _, board in ipairs(boards) do
+			local streamerId = board.Slots[category]
+			local rawStats = StreamerSecretStats.GetStats(streamerId)
+			local baseStat = (rawStats :: any)[category] :: number
+			local effective = baseStat
+			local tags: { string } = {}
+
+			-- 1. Platform Trio Set Bonus (+5)
+			local pub = StreamerPublicConfig.ROSTER[streamerId]
+			if pub and platformCountsBySeat[board.SeatId][pub.Platform] >= GameConfig.SYNERGY.PlatformSetMinimum then
+				effective += GameConfig.SYNERGY.PlatformSetBonus
+				table.insert(tags, string.upper(pub.Platform) .. " SET +" .. tostring(GameConfig.SYNERGY.PlatformSetBonus))
+			end
+
+			-- 2. Same-Team Collab Bonus (+8 per matched partner)
+			local collabs = collabBuffsBySeatAndStreamer[board.SeatId][streamerId]
+			if collabs then
+				for _, banner in ipairs(collabs) do
+					effective += GameConfig.SYNERGY.CollabBonus
+					table.insert(tags, banner)
+				end
+			end
+
+			table.insert(entries, {
+				SeatId = board.SeatId,
+				StreamerId = streamerId,
+				DramaStat = rawStats.Drama,
+				BaseStat = baseStat,
+				EffectiveStat = effective,
+				PointsAwarded = 0,
+				SynergyTags = tags,
+			})
+		end
+
+		-- 3. Head-to-Head Beef Check across opposing entries in this same category
+		for i = 1, #entries do
+			for j = i + 1, #entries do
+				local a = entries[i]
+				local b = entries[j]
+				for _, pair in ipairs(StreamerPublicConfig.SYNERGY_PAIRS) do
+					if pair.Type == "Beef" then
+						local matched = (a.StreamerId == pair.StreamerA and b.StreamerId == pair.StreamerB)
+							or (a.StreamerId == pair.StreamerB and b.StreamerId == pair.StreamerA)
+						if matched then
+							if a.DramaStat >= b.DramaStat then
+								a.EffectiveStat += GameConfig.SYNERGY.BeefDrainAmount
+								b.EffectiveStat = math.max(0, b.EffectiveStat - GameConfig.SYNERGY.BeefDrainAmount)
+								table.insert(a.SynergyTags, pair.BannerText)
+							else
+								b.EffectiveStat += GameConfig.SYNERGY.BeefDrainAmount
+								a.EffectiveStat = math.max(0, a.EffectiveStat - GameConfig.SYNERGY.BeefDrainAmount)
+								table.insert(b.SynergyTags, pair.BannerText)
+							end
+						end
+					end
+				end
+			end
+		end
+
+		-- Award Category Points
+		local sorted = table.clone(entries)
+		table.sort(sorted, function(x, y)
+			return x.EffectiveStat > y.EffectiveStat
+		end)
+
+		local winningSeatIds: { string } = {}
+		local topScore = sorted[1].EffectiveStat
+
+		if is1v1 then
+			if sorted[1].EffectiveStat == sorted[2].EffectiveStat then
+				-- Exact tie splits category point (0.5 each, or 1.0 each if Trending)
+				local splitPts = 0.5 * mult
+				sorted[1].PointsAwarded = splitPts
+				sorted[2].PointsAwarded = splitPts
+				winningSeatIds = { sorted[1].SeatId, sorted[2].SeatId }
+			else
+				sorted[1].PointsAwarded = 1 * mult
+				sorted[2].PointsAwarded = 0
+				winningSeatIds = { sorted[1].SeatId }
+			end
+		else
+			-- 3-4 Player FFA Rank Points (3/2/1/0 * mult), handling exact score ties fairly
+			local rankIdx = 1
+			while rankIdx <= #sorted do
+				local tieGroup = { sorted[rankIdx] }
+				local k = rankIdx + 1
+				while k <= #sorted and sorted[k].EffectiveStat == sorted[rankIdx].EffectiveStat do
+					table.insert(tieGroup, sorted[k])
+					k += 1
+				end
+
+				local ptsPool = 0
+				for r = rankIdx, k - 1 do
+					ptsPool += (GameConfig.SYNERGY.FFA_RankPoints[r] or 0) * mult
+				end
+				local sharedPts = math.round((ptsPool / #tieGroup) * 10) / 10
+				for _, tiedEntry in ipairs(tieGroup) do
+					tiedEntry.PointsAwarded = sharedPts
+				end
+				rankIdx = k
+			end
+
+			for _, e in ipairs(sorted) do
+				if e.EffectiveStat == topScore then
+					table.insert(winningSeatIds, e.SeatId)
+				end
+			end
+		end
+
+		-- Accumulate totals & strip internal helper field
+		local cleanEntries = {}
+		for _, e in ipairs(entries) do
+			pointsBySeat[e.SeatId] += e.PointsAwarded
+			statSumBySeat[e.SeatId] += e.EffectiveStat
+			if e.EffectiveStat > topStatBySeat[e.SeatId] then
+				topStatBySeat[e.SeatId] = e.EffectiveStat
+			end
+			table.insert(cleanEntries, {
+				SeatId = e.SeatId,
+				StreamerId = e.StreamerId,
+				BaseStat = e.BaseStat,
+				EffectiveStat = e.EffectiveStat,
+				PointsAwarded = e.PointsAwarded,
+				SynergyTags = e.SynergyTags,
+			})
+		end
+
+		table.insert(steps, {
+			Category = category,
+			IsTrending = isTrending,
+			PointMultiplier = mult,
+			Entries = cleanEntries,
+			WinningSeatIds = winningSeatIds,
+		})
+	end
+
+	-- Final Standings: Primary = TotalPoints, Tiebreaker 1 = AvgScore, Tiebreaker 2 = TopSingleStat
+	local standings = {}
+	for _, b in ipairs(boards) do
+		local avg = math.round((statSumBySeat[b.SeatId] / 6) * 10) / 10
+		table.insert(standings, {
+			Placement = 1,
+			SeatId = b.SeatId,
+			DisplayName = b.DisplayName,
+			IsBot = b.IsBot,
+			TotalPoints = pointsBySeat[b.SeatId],
+			AvgScore = avg,
+			TopSingleStat = topStatBySeat[b.SeatId],
+		})
+	end
+
+	table.sort(standings, function(a, b)
+		if a.TotalPoints ~= b.TotalPoints then
+			return a.TotalPoints > b.TotalPoints
+		end
+		if a.AvgScore ~= b.AvgScore then
+			return a.AvgScore > b.AvgScore
+		end
+		return a.TopSingleStat > b.TopSingleStat
+	end)
+
+	for idx, row in ipairs(standings) do
+		row.Placement = idx
+	end
+
+	return {
+		TrendingCategory = trendingCategory,
+		Steps = steps,
+		Standings = standings,
+	}
+end
+
+return ShowdownService
+]]></string>
+        </Properties>
+      </Item>
+      <Item class="ModuleScript" referent="18">
+        <Properties>
+          <string name="Name">WorldBuilderService</string>
+          <string name="Source"><![CDATA[--!strict
+-- Procedural 3D Creator Plaza World Builder for BUILD A STREAMER.
+-- Constructs a complete, playable, mobile-light (<400 parts) Roblox map out of the box:
+-- - Classic Green/Slate Stud Creator Plaza + Festival Pillars + Atmosphere/Bloom
+-- - Center LIVE SHOWDOWN STAGE (Workspace.StageRigAnchors + StageCameraAnchor)
+-- - 6x 1v1 Match Tables & 3x 4-Player FFA Tables with working Seats & ProximityPrompts
+-- - Golden Staircase + Elevated 10-Win / 250-Trophy Pro Rooftop VIP Studio + Gate
+-- - Live Top Wins Leaderboard Monument, 2x Luck / Clip-It Pedestals, Cash Shop Kiosk
+-- - Opt-In Corner Stream-Snipe Boxing Ring (equips Knockback Foam Mic inside ring only!)
+
+local Lighting = game:GetService("Lighting")
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
+local Remotes = require(ReplicatedStorage.Shared.Remotes)
+local RigAndGagGenerator = require(ReplicatedStorage.Shared.RigAndGagGenerator)
+
+local DataService = require(script.Parent.DataService)
+local DraftAndTableService = require(script.Parent.DraftAndTableService)
+
+local WorldBuilderService = {}
+
+local function makeAnchoredPart(
+	name: string,
+	size: Vector3,
+	cframe: CFrame,
+	color: Color3,
+	material: Enum.Material,
+	parent: Instance
+): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.Size = size
+	p.CFrame = cframe
+	p.Color = color
+	p.Material = material
+	p.TopSurface = Enum.SurfaceType.Studs
+	p.BottomSurface = Enum.SurfaceType.Smooth
+	p.Parent = parent
+	return p
+end
+
+local function addSign(part: BasePart, face: Enum.NormalId, text: string, textColor: Color3)
+	local sg = Instance.new("SurfaceGui")
+	sg.Face = face
+	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	sg.PixelsPerStud = 32
+	sg.Parent = part
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, -16, 1, -16)
+	lbl.Position = UDim2.new(0, 8, 0, 8)
+	lbl.BackgroundTransparency = 1
+	lbl.TextColor3 = textColor
+	lbl.TextStrokeTransparency = 0.2
+	lbl.Font = Enum.Font.GothamBlack
+	lbl.TextScaled = true
+	lbl.Text = text
+	lbl.Parent = sg
+end
+
+local function buildTableModel(
+	parent: Folder,
+	tableId: string,
+	centerPos: Vector3,
+	maxSeats: number,
+	tableColor: Color3
+)
+	local model = Instance.new("Model")
+	model.Name = tableId
+	model:SetAttribute("MaxSeats", maxSeats)
+	model.Parent = parent
+
+	local topSize = if maxSeats == 2 then Vector3.new(7, 0.8, 5) else Vector3.new(8.5, 0.8, 8.5)
+	local tabletop = makeAnchoredPart(
+		"TableTop",
+		topSize,
+		CFrame.new(centerPos + Vector3.new(0, 2.8, 0)),
+		tableColor,
+		Enum.Material.WoodPlanks,
+		model
+	)
+	makeAnchoredPart(
+		"Pedestal",
+		Vector3.new(2.2, 2.6, 2.2),
+		CFrame.new(centerPos + Vector3.new(0, 1.3, 0)),
+		Color3.fromRGB(48, 54, 72),
+		Enum.Material.Metal,
+		model
+	)
+
+	-- Neon Card Pad on top of table
+	local pad = makeAnchoredPart(
+		"HoloPad",
+		Vector3.new(topSize.X - 1.6, 0.12, topSize.Z - 1.6),
+		CFrame.new(centerPos + Vector3.new(0, 3.26, 0)),
+		if maxSeats == 2 then Color3.fromRGB(52, 186, 255) else Color3.fromRGB(168, 84, 255),
+		Enum.Material.Neon,
+		model
+	)
+	pad.Transparency = 0.35
+
+	-- ProximityPrompt for easy mobile/PC tap-to-join!
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = if maxSeats == 2 then "Sit & Draft (1v1)" else "Join 4-Player FFA"
+	prompt.ObjectText = tableId
+	prompt.MaxActivationDistance = 12
+	prompt.HoldDuration = 0
+	prompt.Parent = tabletop
+
+	prompt.Triggered:Connect(function(player)
+		DraftAndTableService.SeatPlayer(player, tableId, false)
+	end)
+
+	-- Floating Table Mode Label
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.new(0, 170, 0, 42)
+	bb.StudsOffset = Vector3.new(0, 4.6, 0)
+	bb.AlwaysOnTop = false
+	bb.MaxDistance = 85
+	bb.Parent = tabletop
+
+	local statusLbl = Instance.new("TextLabel")
+	statusLbl.Size = UDim2.new(1, 0, 1, 0)
+	statusLbl.BackgroundColor3 = Color3.fromRGB(18, 24, 38)
+	statusLbl.BackgroundTransparency = 0.2
+	statusLbl.TextColor3 = Color3.new(1, 1, 1)
+	statusLbl.Font = Enum.Font.GothamBlack
+	statusLbl.TextSize = 14
+	statusLbl.Text = if maxSeats == 2 then "⚔️ 1v1 TABLE" else "👑 4-PLAYER FFA"
+	statusLbl.Parent = bb
+	local crn = Instance.new("UICorner")
+	crn.CornerRadius = UDim.new(0, 8)
+	crn.Parent = statusLbl
+
+	-- Gaming Chair Seats facing center of table
+	local offsets = if maxSeats == 2
+		then { Vector3.new(-5.2, 1.8, 0), Vector3.new(5.2, 1.8, 0) }
+		else {
+			Vector3.new(-6.0, 1.8, 0),
+			Vector3.new(6.0, 1.8, 0),
+			Vector3.new(0, 1.8, -6.0),
+			Vector3.new(0, 1.8, 6.0),
+		}
+
+	for idx, offset in ipairs(offsets) do
+		local seatPos = centerPos + offset
+		local seat = Instance.new("Seat")
+		seat.Name = "Seat_" .. tostring(idx)
+		seat.Anchored = true
+		seat.Size = Vector3.new(2.4, 0.7, 2.4)
+		seat.Color = Color3.fromRGB(30, 35, 52)
+		seat.Material = Enum.Material.SmoothPlastic
+		seat.CFrame = CFrame.lookAt(seatPos, Vector3.new(centerPos.X, seatPos.Y, centerPos.Z))
+		seat.Parent = model
+
+		makeAnchoredPart(
+			"ChairBack_" .. tostring(idx),
+			Vector3.new(2.4, 2.8, 0.5),
+			seat.CFrame * CFrame.new(0, 1.5, 1.05),
+			if maxSeats == 2 then Color3.fromRGB(42, 188, 96) else Color3.fromRGB(82, 135, 255),
+			Enum.Material.SmoothPlastic,
+			model
+		)
+
+		seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+			local hum = seat.Occupant
+			local char = hum and hum.Parent
+			local plr = char and Players:GetPlayerFromCharacter(char)
+			if plr then
+				DraftAndTableService.SeatPlayer(plr, tableId, false)
+			end
+		end)
+	end
+
+	DraftAndTableService.CreateTable(tableId, maxSeats)
+end
+
+local function setupOptInBoxingRing(worldFolder: Folder)
+	local ringCenter = Vector3.new(-68, 0.5, -52)
+	local mat = makeAnchoredPart(
+		"StreamSnipeRing",
+		Vector3.new(28, 1, 28),
+		CFrame.new(ringCenter),
+		Color3.fromRGB(195, 42, 68),
+		Enum.Material.SmoothPlastic,
+		worldFolder
+	)
+	addSign(mat, Enum.NormalId.Top, "🥊 STREAM-SNIPE RING\n(OPT-IN KNOCKBACK ZONE)", Color3.new(1, 1, 1))
+
+	for _, cornerOffset in ipairs({
+		Vector3.new(-13.5, 3, -13.5),
+		Vector3.new(13.5, 3, -13.5),
+		Vector3.new(-13.5, 3, 13.5),
+		Vector3.new(13.5, 3, 13.5),
+	}) do
+		makeAnchoredPart("RingPost", Vector3.new(1.2, 6, 1.2), CFrame.new(ringCenter + cornerOffset), Color3.fromRGB(255, 212, 48), Enum.Material.Neon, worldFolder)
+	end
+
+	-- Periodic zone check: grants safe Foam Mic Bopper ONLY while inside the 28x28 ring!
+	task.spawn(function()
+		while true do
+			task.wait(0.6)
+			for _, plr in ipairs(Players:GetPlayers()) do
+				local char = plr.Character
+				local hrp = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+				local backpack = plr:FindFirstChildOfClass("Backpack")
+				if char and hrp and backpack then
+					local delta = hrp.Position - ringCenter
+					local inside = math.abs(delta.X) <= 14 and math.abs(delta.Z) <= 14 and math.abs(delta.Y) <= 12
+					local existing = char:FindFirstChild("RingBopper") or backpack:FindFirstChild("RingBopper")
+
+					if inside and not existing then
+						local tool = Instance.new("Tool")
+						tool.Name = "RingBopper"
+						tool.ToolTip = "🥊 Stream-Snipe Mic! Knock rivals out of the ring!"
+						local handle = Instance.new("Part")
+						handle.Name = "Handle"
+						handle.Size = Vector3.new(0.9, 3.2, 0.9)
+						handle.Color = Color3.fromRGB(255, 62, 92)
+						handle.Material = Enum.Material.Neon
+						handle.Parent = tool
+
+						local lastSwing = 0
+						tool.Activated:Connect(function()
+							if os.clock() - lastSwing < 1.0 then
+								return
+							end
+							lastSwing = os.clock()
+							for _, other in ipairs(Players:GetPlayers()) do
+								if other ~= plr and other.Character then
+									local oRoot = other.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+									if oRoot then
+										local oDelta = oRoot.Position - ringCenter
+										local otherInside = math.abs(oDelta.X) <= 14 and math.abs(oDelta.Z) <= 14
+										if otherInside and (oRoot.Position - hrp.Position).Magnitude <= 9 then
+											local dir = (oRoot.Position - hrp.Position).Unit
+											oRoot.AssemblyLinearVelocity = dir * 68 + Vector3.new(0, 38, 0)
+										end
+									end
+								end
+							end
+						end)
+						tool.Parent = backpack
+					elseif (not inside) and existing then
+						existing:Destroy()
+					end
+				end
+			end
+		end
+	end)
+end
+
+function WorldBuilderService.Init()
+	-- 1. Generate all 75 procedural 3D streamer rigs in ReplicatedStorage.StreamerRigs
+	RigAndGagGenerator.EnsureAllRigsGenerated()
+
+	-- 2. Lighting polish
+	if not Lighting:FindFirstChildOfClass("Atmosphere") then
+		local atm = Instance.new("Atmosphere")
+		atm.Density = 0.26
+		atm.Color = Color3.fromRGB(198, 224, 255)
+		atm.Parent = Lighting
+	end
+	if not Lighting:FindFirstChildOfClass("BloomEffect") then
+		local bloom = Instance.new("BloomEffect")
+		bloom.Intensity = 0.45
+		bloom.Size = 22
+		bloom.Threshold = 1.15
+		bloom.Parent = Lighting
+	end
+
+	-- Remove default grey Studio Baseplate if present so our Creator Plaza shines cleanly
+	local oldBase = Workspace:FindFirstChild("Baseplate")
+	if oldBase and oldBase:IsA("BasePart") then
+		oldBase:Destroy()
+	end
+
+	if Workspace:FindFirstChild("CreatorPlazaWorld") then
+		return
+	end
+
+	local world = Instance.new("Folder")
+	world.Name = "CreatorPlazaWorld"
+	world.Parent = Workspace
+
+	-- Classic Vibrant Green Stud Ground + Center Slate Plaza
+	makeAnchoredPart("MainGrassStuds", Vector3.new(260, 4, 260), CFrame.new(0, -2, 0), Color3.fromRGB(68, 178, 82), Enum.Material.Plastic, world)
+	makeAnchoredPart("CenterTilePlaza", Vector3.new(136, 0.4, 136), CFrame.new(0, 0.2, 0), Color3.fromRGB(36, 44, 66), Enum.Material.SmoothPlastic, world)
+
+	-- Spawn Pad
+	local spawnLoc = Instance.new("SpawnLocation")
+	spawnLoc.Name = "PlazaSpawn"
+	spawnLoc.Anchored = true
+	spawnLoc.Size = Vector3.new(14, 0.8, 14)
+	spawnLoc.CFrame = CFrame.new(0, 0.6, 48)
+	spawnLoc.Color = Color3.fromRGB(58, 204, 255)
+	spawnLoc.Material = Enum.Material.Neon
+	spawnLoc.Neutral = true
+	spawnLoc.TopSurface = Enum.SurfaceType.Smooth
+	spawnLoc.Parent = world
+
+	-- Colorful Festival Pillars (matching the vibrant background vibe of top table-RNG hits)
+	local pillarColors = {
+		Color3.fromRGB(255, 132, 42),
+		Color3.fromRGB(255, 214, 48),
+		Color3.fromRGB(56, 214, 98),
+		Color3.fromRGB(72, 162, 255),
+		Color3.fromRGB(168, 82, 255),
+		Color3.fromRGB(255, 62, 108),
+	}
+	for i = 1, 6 do
+		local angle = (i / 6) * math.pi * 2
+		local px = math.cos(angle) * 78
+		local pz = math.sin(angle) * 78
+		makeAnchoredPart(
+			"FestivalPillar_" .. tostring(i),
+			Vector3.new(6, 32, 6),
+			CFrame.new(px, 16, pz),
+			pillarColors[i],
+			Enum.Material.SmoothPlastic,
+			world
+		)
+	end
+
+	-- Center LIVE SHOWDOWN STAGE + StageRigAnchors
+	makeAnchoredPart("ShowdownStage", Vector3.new(26, 2.2, 18), CFrame.new(0, 1.1, -36), Color3.fromRGB(24, 28, 44), Enum.Material.SmoothPlastic, world)
+	makeAnchoredPart("StageNeonTrim", Vector3.new(26.6, 0.4, 18.6), CFrame.new(0, 2.15, -36), Color3.fromRGB(255, 64, 196), Enum.Material.Neon, world)
+	local jumbo = makeAnchoredPart("StageJumbotron", Vector3.new(24, 8, 1.2), CFrame.new(0, 10, -44.5), Color3.fromRGB(16, 20, 32), Enum.Material.SmoothPlastic, world)
+	addSign(jumbo, Enum.NormalId.Front, "🎬 BUILD A STREAMER\nLIVE 3D SHOWDOWN STAGE", Color3.fromRGB(255, 218, 68))
+
+	local anchors = Workspace:FindFirstChild("StageRigAnchors") or Instance.new("Folder")
+	anchors.Name = "StageRigAnchors"
+	anchors.Parent = Workspace
+
+	local winAnchor = makeAnchoredPart("WinnerAnchor", Vector3.new(1, 1, 1), CFrame.lookAt(Vector3.new(-4.8, 5.2, -36), Vector3.new(4.8, 5.2, -36)), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, anchors)
+	winAnchor.Transparency = 1
+	winAnchor.CanCollide = false
+
+	local loseAnchor = makeAnchoredPart("LoserAnchor", Vector3.new(1, 1, 1), CFrame.lookAt(Vector3.new(4.8, 5.2, -36), Vector3.new(-4.8, 5.2, -36)), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, anchors)
+	loseAnchor.Transparency = 1
+	loseAnchor.CanCollide = false
+
+	local camAnchor = makeAnchoredPart("StageCameraAnchor", Vector3.new(1, 1, 1), CFrame.lookAt(Vector3.new(0, 8.8, -19.5), Vector3.new(0, 5.4, -36)), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, anchors)
+	camAnchor.Transparency = 1
+	camAnchor.CanCollide = false
+
+	-- MatchTables Folder: 6x 1v1 Tables + 3x 4-Player FFA Tables
+	local tablesFolder = Workspace:FindFirstChild("MatchTables") or Instance.new("Folder")
+	tablesFolder.Name = "MatchTables"
+	tablesFolder.Parent = Workspace
+
+	local pos1v1 = {
+		Vector3.new(-28, 0.4, 18),
+		Vector3.new(-28, 0.4, 0),
+		Vector3.new(-28, 0.4, -18),
+		Vector3.new(28, 0.4, 18),
+		Vector3.new(28, 0.4, 0),
+		Vector3.new(28, 0.4, -18),
+	}
+	for idx, p in ipairs(pos1v1) do
+		buildTableModel(tablesFolder, "Table_1v1_" .. tostring(idx), p, 2, Color3.fromRGB(162, 102, 56))
+	end
+
+	local pos4P = {
+		Vector3.new(-24, 0.4, 42),
+		Vector3.new(24, 0.4, 42),
+		Vector3.new(0, 0.4, 14),
+	}
+	for idx, p in ipairs(pos4P) do
+		buildTableModel(tablesFolder, "Table_4P_" .. tostring(idx), p, 4, Color3.fromRGB(88, 62, 138))
+	end
+
+	-- Golden Staircase + Elevated 10-Win / 250-Trophy Pro Rooftop VIP Studio (East Side)
+	for step = 1, 14 do
+		makeAnchoredPart(
+			"GoldStep_" .. tostring(step),
+			Vector3.new(8, 1.2, 2.6),
+			CFrame.new(54 + step * 2.0, step * 1.8, 0),
+			Color3.fromRGB(255, 204, 52),
+			Enum.Material.Neon,
+			world
+		)
+	end
+
+	makeAnchoredPart("ProRooftopDeck", Vector3.new(46, 2, 52), CFrame.new(104, 25.2, 0), Color3.fromRGB(28, 24, 46), Enum.Material.Glass, world)
+	makeAnchoredPart("ProRooftopTrim", Vector3.new(47, 0.6, 53), CFrame.new(104, 26.1, 0), Color3.fromRGB(255, 210, 56), Enum.Material.Neon, world)
+
+	local gate = makeAnchoredPart("ProRooftopGate", Vector3.new(1.2, 12, 10), CFrame.new(82, 31, 0), Color3.fromRGB(255, 198, 42), Enum.Material.ForceField, Workspace)
+	addSign(gate, Enum.NormalId.Left, "👑 PRO ROOFTOP VIP\n10 WINS or 250 TROPHIES", Color3.fromRGB(255, 232, 96))
+
+	gate.Touched:Connect(function(hit)
+		local plr = Players:GetPlayerFromCharacter(hit.Parent)
+		if not plr or not plr.Character then
+			return
+		end
+		local profile = DataService.GetProfile(plr)
+		if not profile then
+			return
+		end
+		local unlocked = (profile.Wins >= GameConfig.REWARDS.ProRooftopMinWins)
+			or (profile.Trophies >= GameConfig.REWARDS.ProRooftopMinTrophies)
+			or DataService.HasPass(plr, "ProRooftopVIP")
+
+		local hrp = plr.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if unlocked then
+			if hrp and hrp.Position.X < 84 then
+				hrp.CFrame = CFrame.new(90, 29, 0)
+			end
+		else
+			if hrp then
+				hrp.CFrame = CFrame.new(75, 24, 0)
+			end
+			Remotes.GetEvent("ToastNotification"):FireClient(plr, {
+				Message = "🔒 Unlock Pro Studio at 10 Wins / 250 Trophies (or 99 R$ VIP Pass)!",
+			})
+			if GameConfig.GAMEPASSES.ProRooftopVIP.Id ~= 0 then
+				MarketplaceService:PromptGamePassPurchase(plr, GameConfig.GAMEPASSES.ProRooftopVIP.Id)
+			end
+		end
+	end)
+
+	-- VIP Pro Table on the Rooftop!
+	buildTableModel(tablesFolder, "Table_VIP_Pro_1", Vector3.new(104, 26.2, -8), 2, Color3.fromRGB(235, 182, 38))
+	buildTableModel(tablesFolder, "Table_VIP_Pro_4P", Vector3.new(104, 26.2, 12), 4, Color3.fromRGB(235, 182, 38))
+
+	-- Live Server Top Wins & Streaks Leaderboard Monument
+	local lbBoard = makeAnchoredPart("LiveLeaderboard", Vector3.new(16, 12, 1.2), CFrame.new(38, 6.5, -44), Color3.fromRGB(20, 26, 42), Enum.Material.SmoothPlastic, world)
+	local lbSg = Instance.new("SurfaceGui")
+	lbSg.Face = Enum.NormalId.Front
+	lbSg.Parent = lbBoard
+	local lbText = Instance.new("TextLabel")
+	lbText.Size = UDim2.new(1, -24, 1, -24)
+	lbText.Position = UDim2.new(0, 12, 0, 12)
+	lbText.BackgroundTransparency = 1
+	lbText.TextColor3 = Color3.fromRGB(255, 232, 98)
+	lbText.Font = Enum.Font.GothamBlack
+	lbText.TextScaled = true
+	lbText.TextYAlignment = Enum.TextYAlignment.Top
+	lbText.Text = "🏆 SERVER TOP STREAMERS\nLoading..."
+	lbText.Parent = lbSg
+
+	task.spawn(function()
+		while true do
+			local rows = { "🏆 SERVER TOP STREAMERS", "------------------------" }
+			local list = {}
+			for _, plr in ipairs(Players:GetPlayers()) do
+				local prof = DataService.GetProfile(plr)
+				if prof then
+					table.insert(list, { Name = plr.DisplayName, Wins = prof.Wins, Streak = prof.WinStreak, Trophies = prof.Trophies })
+				end
+			end
+			table.sort(list, function(a, b)
+				if a.Wins ~= b.Wins then
+					return a.Wins > b.Wins
+				end
+				return a.Trophies > b.Trophies
+			end)
+			for idx = 1, math.min(5, #list) do
+				local r = list[idx]
+				table.insert(rows, string.format("#%d %s — %dW (🔥%d)", idx, r.Name, r.Wins, r.Streak))
+			end
+			if #list == 0 then
+				table.insert(rows, "Sit at any table to claim #1!")
+			end
+			lbText.Text = table.concat(rows, "\n")
+			task.wait(4)
+		end
+	end)
+
+	-- Corner Opt-In Stream-Snipe Boxing Ring
+	setupOptInBoxingRing(world)
+end
+
+return WorldBuilderService
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="ServerStorage" referent="19">
+    <Properties>
+      <string name="Name">ServerStorage</string>
+    </Properties>
+    <Item class="Folder" referent="20">
+      <Properties>
+        <string name="Name">Private</string>
+      </Properties>
+      <Item class="ModuleScript" referent="21">
+        <Properties>
+          <string name="Name">StreamerSecretStats</string>
+          <string name="Source"><![CDATA[--!strict
+-- SERVER-ONLY Secret Stat Matrix for all 75 Parody Streamers (STR_001 .. STR_075).
+-- Stored in ServerStorage.Private so clients can NEVER inspect unrevealed stats during drafting.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
+
+export type StatMap = {
+	Popularity: number,
+	Wealth: number,
+	Comedy: number,
+	Influence: number,
+	Drama: number,
+	Grind: number,
+}
+
+local StreamerSecretStats = {}
+
+local function s(pop: number, wealth: number, com: number, inf: number, dra: number, gri: number): StatMap
+	return {
+		Popularity = pop,
+		Wealth = wealth,
+		Comedy = com,
+		Influence = inf,
+		Drama = dra,
+		Grind = gri,
+	}
+end
+
+-- Tuned per GDD v2 rarity bands + recognizable TikTok debate lore:
+-- Common (avg 35-52, peak 60-72) | Rare (avg 48-63, peak 73-82) | Epic (avg 60-74, peak 83-90)
+-- Legendary (avg 72-84, peak 91-96) | Mythic (avg 82-92, peak 97-99) | Secret (avg 90-98, peak 100)
+StreamerSecretStats.STATS = {
+	-- BUCKET 1: IRL & Subathon Titans
+	STR_001 = s(98, 86, 95, 94, 91, 84), -- IShowBark (Mythic: Popularity 98, Comedy 95)
+	STR_002 = s(97, 90, 93, 99, 76, 96), -- Kai Cenut (Mythic: Influence 99, Popularity 97)
+	STR_003 = s(68, 55, 86, 74, 42, 72), -- RayAsianBoy (Epic: Comedy 86, Influence 74)
+	STR_004 = s(72, 68, 88, 79, 64, 60), -- FanumTax (Epic: Comedy 88, Influence 79)
+	STR_005 = s(84, 78, 76, 94, 68, 74), -- DukeDenniz (Legendary: Influence 94, Popularity 84)
+	STR_006 = s(58, 56, 62, 60, 48, 80), -- AgentDouble0 (Rare: Grind 80, Comedy 62)
+	STR_007 = s(74, 60, 89, 82, 52, 64), -- SketchyBoy (Epic: Comedy 89, Influence 82)
+	STR_008 = s(85, 92, 68, 82, 95, 62), -- Adin Loss (Legendary: Drama 95, Wealth 92)
+	STR_009 = s(42, 38, 36, 44, 71, 45), -- NeonGlasses (Common: Drama 71, Influence 44)
+	STR_010 = s(54, 52, 68, 62, 76, 58), -- Lacyy (Rare: Drama 76, Comedy 68)
+	STR_011 = s(56, 48, 77, 65, 54, 64), -- JasonTheWeenie (Rare: Comedy 77, Influence 65)
+	STR_012 = s(55, 50, 64, 68, 52, 78), -- PlaqueBoyMaxx (Rare: Grind 78, Influence 68)
+	STR_013 = s(46, 42, 65, 48, 50, 58), -- StableRonaldo (Common: Comedy 65, Grind 58)
+	STR_014 = s(40, 38, 66, 45, 36, 62), -- ExtraEmilee (Common: Comedy 66, Grind 62)
+
+	-- BUCKET 2: Loud Reactors & Variety Kings
+	STR_015 = s(95, 84, 99, 92, 72, 94), -- QuesoOh (Mythic: Comedy 99, Popularity 95)
+	STR_016 = s(86, 78, 92, 88, 74, 94), -- Jynxzy (Legendary: Grind 94, Comedy 92)
+	STR_017 = s(88, 91, 78, 84, 93, 96), -- xQcow (Legendary: Grind 96, Drama 93)
+	STR_018 = s(74, 68, 82, 72, 85, 90), -- Tylerr1 (Epic: Grind 90, Drama 85)
+	STR_019 = s(78, 72, 84, 88, 70, 68), -- PenguinZero (Epic: Influence 88, Comedy 84)
+	STR_020 = s(70, 74, 68, 64, 90, 62), -- Dr. Disconnected (Epic: Drama 90, Wealth 74)
+	STR_021 = s(62, 64, 56, 68, 79, 65), -- Asmonroach (Rare: Drama 79, Influence 68)
+	STR_022 = s(58, 66, 48, 64, 81, 70), -- HasanAbiParody (Rare: Drama 81, Grind 70)
+	STR_023 = s(64, 75, 68, 66, 46, 60), -- Ludwiggers (Rare: Wealth 75, Comedy 68)
+	STR_024 = s(52, 50, 48, 54, 42, 64), -- Valkyraee (Common: Grind 64, Influence 54)
+	STR_025 = s(66, 74, 52, 68, 77, 54), -- Pokimanee (Rare: Drama 77, Wealth 74)
+	STR_026 = s(48, 46, 63, 50, 30, 52), -- Sykkunoo (Common: Comedy 63, Grind 52)
+	STR_027 = s(44, 45, 62, 48, 34, 55), -- Fusliee (Common: Comedy 62, Grind 55)
+
+	-- BUCKET 3: YouTube & Challenge Giants
+	STR_028 = s(99, 99, 78, 96, 74, 92), -- Mr. Feast (Mythic: Popularity 99, Wealth 99)
+	STR_029 = s(91, 93, 84, 86, 82, 74), -- KSL (Legendary: Wealth 93, Popularity 91)
+	STR_030 = s(76, 86, 54, 70, 89, 62), -- LoganPawl (Epic: Drama 89, Wealth 86)
+	STR_031 = s(50, 48, 46, 44, 40, 67), -- AirrackParody (Common: Grind 67, Popularity 50)
+	STR_032 = s(64, 58, 66, 68, 32, 81), -- RyanPenny (Rare: Grind 81, Influence 68)
+	STR_033 = s(82, 85, 72, 88, 30, 76), -- MarkRobber (Epic: Influence 88, Wealth 85)
+	STR_034 = s(68, 76, 60, 62, 28, 64), -- DudePerfekt (Rare: Wealth 76, Popularity 68)
+	STR_035 = s(46, 52, 64, 48, 38, 50), -- SidemenBehz (Common: Comedy 64, Wealth 52)
+	STR_036 = s(62, 58, 80, 60, 44, 52), -- LazarBeamm (Rare: Comedy 80, Popularity 62)
+	STR_037 = s(92, 84, 88, 91, 38, 82), -- Markiplierr (Legendary: Popularity 92, Influence 91)
+	STR_038 = s(80, 74, 86, 78, 36, 74), -- Jacksepticeyee (Epic: Comedy 86, Popularity 80)
+	STR_039 = s(90, 78, 94, 92, 34, 62), -- CoryxShinobi (Legendary: Comedy 94, Influence 92)
+
+	-- BUCKET 4: Roblox Creators
+	STR_040 = s(88, 82, 95, 90, 68, 78), -- Flamingoo (Legendary: Comedy 95, Influence 90)
+	STR_041 = s(76, 68, 64, 82, 62, 90), -- KreekKraft (Epic: Grind 90, Influence 82)
+	STR_042 = s(60, 56, 76, 58, 42, 68), -- CaylusBlox (Rare: Comedy 76, Grind 68)
+	STR_043 = s(78, 86, 66, 74, 72, 84), -- LankyBoxers (Epic: Wealth 86, Grind 84)
+	STR_044 = s(52, 48, 62, 50, 26, 46), -- DenisDailyCat (Common: Comedy 62, Popularity 52)
+	STR_045 = s(48, 44, 68, 46, 34, 48), -- SketchBlox (Common: Comedy 68, Popularity 48)
+	STR_046 = s(46, 52, 50, 48, 36, 62), -- Tofuu (Common: Grind 62, Wealth 52)
+	STR_047 = s(44, 46, 52, 64, 32, 54), -- RussoPlays (Common: Influence 64, Grind 54)
+	STR_048 = s(56, 48, 52, 64, 46, 79), -- TanqR (Rare: Grind 79, Influence 64)
+	STR_049 = s(44, 40, 50, 42, 54, 68), -- Foltyn (Common: Grind 68, Drama 54)
+	STR_050 = s(54, 44, 78, 60, 52, 62), -- SteakEgg (Rare: Comedy 78, Grind 62)
+	STR_051 = s(40, 38, 44, 42, 69, 46), -- KonekoCat (Common: Drama 69, Grind 46)
+	STR_052 = s(45, 48, 61, 44, 38, 46), -- PokeBlox (Common: Comedy 61, Wealth 48)
+	STR_053 = s(64, 60, 75, 66, 28, 72), -- ItsFunneh (Rare: Comedy 75, Grind 72)
+
+	-- BUCKET 5: Competitive & Craft Legends
+	STR_054 = s(91, 88, 78, 86, 74, 84), -- NinjuhLowTaper (Legendary: Popularity 91, Wealth 88)
+	STR_055 = s(78, 72, 56, 80, 89, 68), -- DreamMask (Epic: Drama 89, Influence 80)
+	STR_056 = s(52, 46, 68, 50, 54, 44), -- TommyInnitParody (Common: Comedy 68, Drama 54)
+	STR_057 = s(94, 80, 92, 98, 40, 97), -- TechnoCrown (Mythic: Influence 98, Grind 97)
+	STR_058 = s(85, 78, 74, 88, 42, 76), -- DanTDMM (Epic: Influence 88, Popularity 85)
+	STR_059 = s(44, 42, 48, 46, 52, 65), -- Sapnapp (Common: Grind 65, Drama 52)
+	STR_060 = s(46, 44, 62, 48, 38, 44), -- GogglesNotFound (Common: Comedy 62, Influence 48)
+	STR_061 = s(62, 74, 54, 60, 64, 78), -- Tfuee (Rare: Grind 78, Wealth 74)
+	STR_062 = s(48, 70, 42, 44, 36, 60), -- Bughaa (Common: Wealth 70, Grind 60)
+	STR_063 = s(58, 68, 56, 60, 76, 74), -- Clixx (Rare: Drama 76, Grind 74)
+	STR_064 = s(44, 46, 64, 42, 58, 66), -- Mongraall (Common: Grind 66, Comedy 64)
+	STR_065 = s(76, 70, 78, 86, 36, 84), -- NickEhFamily (Epic: Influence 86, Grind 84)
+
+	-- BUCKET 6: VTubers, Shorts Viral & 3 Secret Icons
+	STR_066 = s(58, 56, 68, 66, 38, 82), -- Ironmousey (Rare: Grind 82, Comedy 68)
+	STR_067 = s(54, 46, 66, 52, 28, 38), -- GawrShark (Common: Comedy 66, Popularity 54)
+	STR_068 = s(42, 38, 69, 44, 46, 52), -- Filiann (Common: Comedy 69, Grind 52)
+	STR_069 = s(44, 42, 63, 48, 50, 48), -- ShylilyOrca (Common: Comedy 63, Drama 50)
+	STR_070 = s(40, 36, 70, 46, 58, 60), -- NeuroBotAI (Common: Comedy 70, Grind 60)
+	STR_071 = s(68, 62, 64, 50, 24, 42), -- KhabyHands (Common: Popularity 68, Comedy 64)
+	STR_072 = s(64, 54, 60, 52, 22, 48), -- ZachKingMagic (Common: Popularity 64, Comedy 60)
+	STR_073 = s(100, 94, 96, 99, 88, 92),-- 2016 Prime Pewds (Secret: Popularity 100, Influence 99)
+	STR_074 = s(100, 100, 88, 98, 84, 96),-- 1B Gold Mr. Feast (Secret: Popularity 100, Wealth 100)
+	STR_075 = s(96, 90, 100, 95, 92, 98),-- Galactic QuesoOh (Secret: Comedy 100, Grind 98)
+} :: { [string]: StatMap }
+
+function StreamerSecretStats.GetStats(streamerId: string): StatMap
+	local found = StreamerSecretStats.STATS[streamerId]
+	assert(found, "Missing secret stats for " .. tostring(streamerId))
+	return table.clone(found)
+end
+
+function StreamerSecretStats.GetBestCategory(streamerId: string): (GameConfig.StatKey, number)
+	local stats = StreamerSecretStats.GetStats(streamerId)
+	local bestKey: GameConfig.StatKey = "Popularity"
+	local bestVal = -1
+	for _, statKey in ipairs(GameConfig.STAT_ORDER) do
+		local val = (stats :: any)[statKey] :: number
+		if val > bestVal then
+			bestVal = val
+			bestKey = statKey
+		end
+	end
+	return bestKey, bestVal
+end
+
+-- Returns the card's Top 2 categories in randomized order (so the client knows WHICH two glow,
+-- without knowing which of the two is #1 vs #2 unless they buy SEE BEST!).
+function StreamerSecretStats.GetTopTwoTells(streamerId: string, rng: Random?): { GameConfig.StatKey }
+	local stats = StreamerSecretStats.GetStats(streamerId)
+	local ranked = {}
+	for idx, statKey in ipairs(GameConfig.STAT_ORDER) do
+		table.insert(ranked, { Key = statKey, Val = (stats :: any)[statKey] :: number, Order = idx })
+	end
+	table.sort(ranked, function(a, b)
+		if a.Val == b.Val then
+			return a.Order < b.Order
+		end
+		return a.Val > b.Val
+	end)
+
+	local topA = ranked[1].Key
+	local topB = ranked[2].Key
+	local r = rng or Random.new()
+	if r:NextInteger(0, 1) == 1 then
+		return { topB, topA }
+	end
+	return { topA, topB }
+end
+
+return StreamerSecretStats
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="SoundService" referent="22">
+    <Properties>
+      <string name="Name">SoundService</string>
+    </Properties>
+  </Item>
+  <Item class="StarterPlayer" referent="23">
+    <Properties>
+      <string name="Name">StarterPlayer</string>
+    </Properties>
+    <Item class="StarterPlayerScripts" referent="24">
+      <Properties>
+        <string name="Name">StarterPlayerScripts</string>
+      </Properties>
+      <Item class="LocalScript" referent="25">
+        <Properties>
+          <string name="Name">DraftHudController</string>
+          <string name="Source"><![CDATA[--!strict
+-- Complete Client Game UI, 3D Stage Camera, & Sound Controller for BUILD A STREAMER (v2.0)
+-- Includes:
+-- 1. Top Bar: Live Stats + Quick 1v1 / Quick 4P / 75-Streamer Index / Cash Shop / Dynamic Odds [?]
+-- 2. Drafting HUD: 2x TRENDING banner, Top-2 Glowing Stat Tells, Shield/Steal overlays, 3-Button Mobile Bar
+-- 3. 3D Showdown Camera + Procedural Motor6D/Particle Gag Cameos on Center Stage
+-- 4. 75-Streamer Index + Milestone Claim Modal, Cash Cosmetics Shop Modal, & Streak Redemption Modal
+-- 5. Zero-permission built-in rbxasset://sounds/* audio feedback
+
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local localPlayer = Players.LocalPlayer
+local playerGui = localPlayer:WaitForChild("PlayerGui")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local GameConfig = require(Shared:WaitForChild("GameConfig"))
+local OddsCalculator = require(Shared:WaitForChild("OddsCalculator"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+local RigAndGagGenerator = require(Shared:WaitForChild("RigAndGagGenerator"))
+local StreamerPublicConfig = require(Shared:WaitForChild("StreamerPublicConfig"))
+
+-- Built-in engine audio (works offline & across all accounts without asset permission issues)
+local function makeSound(name: string, soundId: string, volume: number, pitch: number): Sound
+	local s = Instance.new("Sound")
+	s.Name = name
+	s.SoundId = soundId
+	s.Volume = volume
+	s.PlaybackSpeed = pitch
+	s.Parent = SoundService
+	return s
+end
+
+local SFX = {
+	Click = makeSound("ClickSFX", "rbxasset://sounds/electronicpingshort.wav", 0.45, 1.25),
+	Roll = makeSound("RollSFX", "rbxasset://sounds/electronicpingshort.wav", 0.55, 0.92),
+	Steal = makeSound("StealSFX", "rbxasset://sounds/uuhhh.mp3", 0.7, 1.15),
+	Clash = makeSound("ClashSFX", "rbxasset://sounds/button.wav", 0.65, 1.05),
+	Victory = makeSound("VictorySFX", "rbxasset://sounds/victory.wav", 0.7, 1.0),
+}
+
+-- Client state cache
+local myProfile: any = {
+	Cash = 100,
+	Trophies = 0,
+	Wins = 0,
+	MatchesPlayed = 0,
+	WinStreak = 0,
+	LossStreak = 0,
+	PendingBrokenStreak = 0,
+	RedemptionUsedThisRun = false,
+	DiscoveredCount = 0,
+	DiscoveredStreamers = {},
+	ClaimedMilestones = {},
+	OwnedCosmetics = { Chair_PlasticLawn = true },
+	EquippedChair = "Chair_PlasticLawn",
+	EquippedTitle = "",
+	HasCollectorLuck = false,
+	Has2xLuckPass = false,
+	ArePaidRandomItemsRestricted = false,
+	FreeTokens = { Steal = 0, Reroll = 1 },
+	PaidCredits = { SeeBest = 0, Reroll = 0, Shuffle = 0, RevealAll = 0, Steal = 0, ExtraSpin = 0 },
+}
+
+local currentDraftState: any = nil
+local bestCategoryHint: string? = nil
+local revealedStatsForCurrent: { [string]: number }? = nil
+local pendingShuffleSlot: string? = nil
+local hintsPopoverOpen = false
+
+local matchBlur = Instance.new("BlurEffect")
+matchBlur.Name = "BuildAStreamerMatchBlur"
+matchBlur.Size = 0
+matchBlur.Parent = Lighting
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "BuildAStreamerHUD"
+screenGui.IgnoreGuiInset = true
+screenGui.ResetOnSpawn = false
+screenGui.Parent = playerGui
+
+local function corner(parent: GuiObject, radius: number)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, radius)
+	c.Parent = parent
+end
+
+local function stroke(parent: GuiObject, color: Color3, thickness: number): UIStroke
+	local s = Instance.new("UIStroke")
+	s.Color = color
+	s.Thickness = thickness
+	s.Parent = parent
+	return s
+end
+
+local function makeTopBtn(parent: Instance, text: string, xRightOffset: number, width: number, bg: Color3): TextButton
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(0, width, 1, 0)
+	b.Position = UDim2.new(1, xRightOffset, 0, 0)
+	b.BackgroundColor3 = bg
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.Font = Enum.Font.GothamBlack
+	b.TextSize = 13
+	b.Text = text
+	b.Parent = parent
+	corner(b, 10)
+	return b
+end
+
+-- Top Persistent Bar
+local topLobbyBar = Instance.new("Frame")
+topLobbyBar.Size = UDim2.new(1, -24, 0, 42)
+topLobbyBar.Position = UDim2.new(0, 12, 0, 10)
+topLobbyBar.BackgroundTransparency = 1
+topLobbyBar.Parent = screenGui
+
+local statsPill = Instance.new("TextLabel")
+statsPill.Size = UDim2.new(0, 340, 1, 0)
+statsPill.BackgroundColor3 = Color3.fromRGB(16, 20, 32)
+statsPill.TextColor3 = Color3.new(1, 1, 1)
+statsPill.Font = Enum.Font.GothamBold
+statsPill.TextSize = 13
+statsPill.Text = "💵 100  |  🏆 0  |  🔥 Streak: 0  |  📖 0/75"
+statsPill.Parent = topLobbyBar
+corner(statsPill, 10)
+stroke(statsPill, Color3.fromRGB(65, 78, 110), 1.5)
+
+local quick1v1Btn = makeTopBtn(topLobbyBar, "⚔️ 1v1", -576, 98, Color3.fromRGB(42, 188, 96))
+local quick4PBtn = makeTopBtn(topLobbyBar, "👑 4P FFA", -470, 106, Color3.fromRGB(66, 135, 255))
+local indexBtn = makeTopBtn(topLobbyBar, "📖 INDEX", -356, 104, Color3.fromRGB(224, 148, 36))
+local shopBtn = makeTopBtn(topLobbyBar, "🪑 SHOP", -244, 102, Color3.fromRGB(228, 72, 132))
+local oddsBtn = makeTopBtn(topLobbyBar, "🍀 LUCK 1x [?]", -134, 134, Color3.fromRGB(145, 72, 255))
+
+-- Toast Banner
+local toastLabel = Instance.new("TextLabel")
+toastLabel.Size = UDim2.new(0, 500, 0, 38)
+toastLabel.Position = UDim2.new(0.5, -250, 0, 60)
+toastLabel.BackgroundColor3 = Color3.fromRGB(24, 28, 44)
+toastLabel.TextColor3 = Color3.fromRGB(255, 224, 92)
+toastLabel.Font = Enum.Font.GothamBold
+toastLabel.TextSize = 14
+toastLabel.Visible = false
+toastLabel.ZIndex = 25
+toastLabel.Parent = screenGui
+corner(toastLabel, 8)
+stroke(toastLabel, Color3.fromRGB(255, 210, 75), 1.5)
+
+local function showToast(msg: string)
+	toastLabel.Text = msg
+	toastLabel.Visible = true
+	task.delay(3.2, function()
+		if toastLabel.Text == msg then
+			toastLabel.Visible = false
+		end
+	end)
+end
+
+-- Modal Helper
+local function createModalFrame(name: string, w: number, h: number, strokeColor: Color3): (Frame, TextButton)
+	local f = Instance.new("Frame")
+	f.Name = name
+	f.Size = UDim2.new(0, w, 0, h)
+	f.Position = UDim2.new(0.5, -w / 2, 0.5, -h / 2)
+	f.BackgroundColor3 = Color3.fromRGB(15, 19, 30)
+	f.Visible = false
+	f.ZIndex = 20
+	f.Parent = screenGui
+	corner(f, 14)
+	stroke(f, strokeColor, 2)
+
+	local closeBtn = Instance.new("TextButton")
+	closeBtn.Size = UDim2.new(0, 110, 0, 34)
+	closeBtn.Position = UDim2.new(0.5, -55, 1, -44)
+	closeBtn.BackgroundColor3 = Color3.fromRGB(58, 68, 94)
+	closeBtn.TextColor3 = Color3.new(1, 1, 1)
+	closeBtn.Font = Enum.Font.GothamBold
+	closeBtn.TextSize = 13
+	closeBtn.Text = "CLOSE"
+	closeBtn.ZIndex = 22
+	closeBtn.Parent = f
+	corner(closeBtn, 8)
+	closeBtn.Activated:Connect(function()
+		SFX.Click:Play()
+		f.Visible = false
+	end)
+	return f, closeBtn
+end
+
+-- 1. Mandatory Dynamic Odds Modal
+local oddsModal = createModalFrame("OddsModal", 420, 330, Color3.fromRGB(156, 92, 255))
+local oddsBody = Instance.new("TextLabel")
+oddsBody.Size = UDim2.new(1, -32, 1, -68)
+oddsBody.Position = UDim2.new(0, 16, 0, 16)
+oddsBody.BackgroundTransparency = 1
+oddsBody.TextColor3 = Color3.new(1, 1, 1)
+oddsBody.Font = Enum.Font.GothamMedium
+oddsBody.TextSize = 14
+oddsBody.TextXAlignment = Enum.TextXAlignment.Left
+oddsBody.TextYAlignment = Enum.TextYAlignment.Top
+oddsBody.ZIndex = 21
+oddsBody.Parent = oddsModal
+
+local function refreshOddsModal()
+	local ctx: OddsCalculator.PlayerLuckContext = {
+		Has2xLuckPass = myProfile.Has2xLuckPass == true,
+		HasCollectorBonus = myProfile.HasCollectorLuck == true,
+		ComebackPityActive = (myProfile.LossStreak or 0) >= GameConfig.PITY.ConsecutiveLossesForComeback,
+		FirstMatchPityActive = (myProfile.MatchesPlayed or 0) == 0,
+	}
+	local _, mult = OddsCalculator.ResolveTierKey(ctx)
+	oddsBtn.Text = string.format("🍀 LUCK %.2gx [?]", mult)
+
+	local dist = OddsCalculator.GetExactPercentages(ctx, false, false)
+	local lines = {
+		string.format("LIVE STREAMER ROLL ODDS (Active Luck: %.2gx)", mult),
+		"----------------------------------------",
+	}
+	for _, rarity in ipairs(GameConfig.RARITY_ORDER) do
+		table.insert(lines, string.format("• %-10s : %5.1f%%", rarity, dist[rarity]))
+	end
+	table.insert(lines, "----------------------------------------")
+	if ctx.ComebackPityActive then
+		table.insert(lines, "🔥 COMEBACK PITY ACTIVE: Round 3 is 100% Epic+!")
+	else
+		table.insert(lines, "Pity Rule: 2 losses in a row guarantees Epic+ on Round 3.")
+	end
+	if myProfile.ArePaidRandomItemsRestricted then
+		table.insert(lines, "🛡️ Region Policy: Paid random spins hidden; Free Tokens active.")
+	end
+	oddsBody.Text = table.concat(lines, "\n")
+end
+
+-- 2. 75-Streamer Index & Milestone Modal
+local indexModal = createModalFrame("IndexModal", 640, 440, Color3.fromRGB(235, 168, 42))
+local indexHeader = Instance.new("TextLabel")
+indexHeader.Size = UDim2.new(1, -24, 0, 28)
+indexHeader.Position = UDim2.new(0, 12, 0, 10)
+indexHeader.BackgroundTransparency = 1
+indexHeader.TextColor3 = Color3.new(1, 1, 1)
+indexHeader.Font = Enum.Font.GothamBlack
+indexHeader.TextSize = 18
+indexHeader.Text = "📖 STREAMER INDEX (0 / 75)"
+indexHeader.ZIndex = 21
+indexHeader.Parent = indexModal
+
+local milestoneRow = Instance.new("Frame")
+milestoneRow.Size = UDim2.new(1, -24, 0, 38)
+milestoneRow.Position = UDim2.new(0, 12, 0, 42)
+milestoneRow.BackgroundTransparency = 1
+milestoneRow.ZIndex = 21
+milestoneRow.Parent = indexModal
+
+local milestoneButtons: { [number]: TextButton } = {}
+for idx, m in ipairs(GameConfig.INDEX_MILESTONES) do
+	local mb = Instance.new("TextButton")
+	mb.Size = UDim2.new(0.25, -6, 1, 0)
+	mb.Position = UDim2.new((idx - 1) * 0.25, 3, 0, 0)
+	mb.BackgroundColor3 = Color3.fromRGB(36, 44, 68)
+	mb.TextColor3 = Color3.new(1, 1, 1)
+	mb.Font = Enum.Font.GothamBold
+	mb.TextSize = 11
+	mb.TextWrapped = true
+	mb.Text = string.format("🎁 %d/75\n%s", m.Count, m.Label)
+	mb.ZIndex = 22
+	mb.Parent = milestoneRow
+	corner(mb, 8)
+	milestoneButtons[m.Count] = mb
+	mb.Activated:Connect(function()
+		SFX.Click:Play()
+		Remotes.GetEvent("ClaimMilestone"):FireServer({ MilestoneCount = m.Count })
+	end)
+end
+
+local indexScroll = Instance.new("ScrollingFrame")
+indexScroll.Size = UDim2.new(1, -24, 1, -142)
+indexScroll.Position = UDim2.new(0, 12, 0, 88)
+indexScroll.BackgroundColor3 = Color3.fromRGB(10, 14, 24)
+indexScroll.BorderSizePixel = 0
+indexScroll.ScrollBarThickness = 6
+indexScroll.CanvasSize = UDim2.new(0, 0, 0, 25 * 44 + 12)
+indexScroll.ZIndex = 21
+indexScroll.Parent = indexModal
+corner(indexScroll, 8)
+
+local indexGrid = Instance.new("UIGridLayout")
+indexGrid.CellSize = UDim2.new(0.32, 0, 0, 38)
+indexGrid.CellPadding = UDim2.new(0.015, 0, 0, 6)
+indexGrid.Parent = indexScroll
+
+local indexCells: { [string]: TextLabel } = {}
+for i = 1, 75 do
+	local id = string.format("STR_%03d", i)
+	local cell = Instance.new("TextLabel")
+	cell.BackgroundColor3 = Color3.fromRGB(22, 28, 44)
+	cell.TextColor3 = Color3.fromRGB(140, 150, 175)
+	cell.Font = Enum.Font.GothamBold
+	cell.TextSize = 12
+	cell.Text = "🔒 ???"
+	cell.ZIndex = 22
+	cell.Parent = indexScroll
+	corner(cell, 6)
+	indexCells[id] = cell
+end
+
+local function refreshIndexModal()
+	indexHeader.Text = string.format("📖 STREAMER INDEX (%d / 75 DISCOVERED)", myProfile.DiscoveredCount or 0)
+	local disc = myProfile.DiscoveredStreamers or {}
+	for i = 1, 75 do
+		local id = string.format("STR_%03d", i)
+		local cell = indexCells[id]
+		local pub = StreamerPublicConfig.ROSTER[id]
+		if disc[id] and pub then
+			cell.Text = pub.DisplayName .. " (" .. pub.Rarity .. ")"
+			cell.TextColor3 = (GameConfig.RARITY_COLORS :: any)[pub.Rarity] or Color3.new(1, 1, 1)
+			cell.BackgroundColor3 = Color3.fromRGB(28, 38, 58)
+		else
+			cell.Text = id .. " • ???"
+			cell.TextColor3 = Color3.fromRGB(115, 125, 148)
+			cell.BackgroundColor3 = Color3.fromRGB(18, 22, 34)
+		end
+	end
+
+	local claimed = myProfile.ClaimedMilestones or {}
+	for count, mb in pairs(milestoneButtons) do
+		if claimed[tostring(count)] then
+			mb.BackgroundColor3 = Color3.fromRGB(42, 130, 74)
+		elseif (myProfile.DiscoveredCount or 0) >= count then
+			mb.BackgroundColor3 = Color3.fromRGB(235, 168, 38)
+		else
+			mb.BackgroundColor3 = Color3.fromRGB(36, 44, 68)
+		end
+	end
+end
+
+-- 3. Cash Cosmetics Shop Modal
+local shopModal = createModalFrame("ShopModal", 500, 390, Color3.fromRGB(228, 72, 132))
+local shopHeader = Instance.new("TextLabel")
+shopHeader.Size = UDim2.new(1, -24, 0, 30)
+shopHeader.Position = UDim2.new(0, 12, 0, 10)
+shopHeader.BackgroundTransparency = 1
+shopHeader.TextColor3 = Color3.new(1, 1, 1)
+shopHeader.Font = Enum.Font.GothamBlack
+shopHeader.TextSize = 18
+shopHeader.Text = "🪑 STREAMER SETUP & TITLE SHOP (F2P CASH)"
+shopHeader.ZIndex = 21
+shopHeader.Parent = shopModal
+
+local shopScroll = Instance.new("ScrollingFrame")
+shopScroll.Size = UDim2.new(1, -24, 1, -98)
+shopScroll.Position = UDim2.new(0, 12, 0, 44)
+shopScroll.BackgroundTransparency = 1
+shopScroll.BorderSizePixel = 0
+shopScroll.ScrollBarThickness = 6
+shopScroll.CanvasSize = UDim2.new(0, 0, 0, 380)
+shopScroll.ZIndex = 21
+shopScroll.Parent = shopModal
+
+local shopLayout = Instance.new("UIListLayout")
+shopLayout.Padding = UDim.new(0, 6)
+shopLayout.Parent = shopScroll
+
+local shopItemBtns: { [string]: TextButton } = {}
+for cosId, info in pairs(GameConfig.COSMETIC_SHOP) do
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(1, -10, 0, 40)
+	b.BackgroundColor3 = Color3.fromRGB(26, 32, 50)
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 13
+	b.Text = string.format("%s [%s] — 💵 %d", info.Name, info.Category, info.CostCash)
+	b.ZIndex = 22
+	b.Parent = shopScroll
+	corner(b, 8)
+	shopItemBtns[cosId] = b
+	b.Activated:Connect(function()
+		SFX.Click:Play()
+		Remotes.GetEvent("BuyCosmetic"):FireServer({ CosmeticId = cosId })
+	end)
+end
+
+local function refreshShopModal()
+	local owned = myProfile.OwnedCosmetics or {}
+	for cosId, btn in pairs(shopItemBtns) do
+		local info = (GameConfig.COSMETIC_SHOP :: any)[cosId]
+		if myProfile.EquippedChair == cosId or myProfile.EquippedTitle == info.Name then
+			btn.Text = "✅ EQUIPPED: " .. info.Name
+			btn.BackgroundColor3 = Color3.fromRGB(38, 148, 82)
+		elseif owned[cosId] then
+			btn.Text = "EQUIP " .. info.Name
+			btn.BackgroundColor3 = Color3.fromRGB(52, 88, 165)
+		else
+			btn.Text = string.format("%s [%s] — 💵 %d Cash", info.Name, info.Category, info.CostCash)
+			btn.BackgroundColor3 = Color3.fromRGB(26, 32, 50)
+		end
+	end
+end
+
+-- 4. Loss-Screen Streak Redemption Modal (Free Boss Bot vs Paid Instant Restore)
+local streakModal = createModalFrame("StreakModal", 440, 230, Color3.fromRGB(255, 78, 92))
+local streakTitle = Instance.new("TextLabel")
+streakTitle.Size = UDim2.new(1, -24, 0, 54)
+streakTitle.Position = UDim2.new(0, 12, 0, 14)
+streakTitle.BackgroundTransparency = 1
+streakTitle.TextColor3 = Color3.new(1, 1, 1)
+streakTitle.Font = Enum.Font.GothamBlack
+streakTitle.TextSize = 17
+streakTitle.TextWrapped = true
+streakTitle.Text = "💔 YOUR WIN STREAK IS AT RISK!"
+streakTitle.ZIndex = 21
+streakTitle.Parent = streakModal
+
+local freeBotRedeemBtn = Instance.new("TextButton")
+freeBotRedeemBtn.Size = UDim2.new(1, -32, 0, 44)
+freeBotRedeemBtn.Position = UDim2.new(0, 16, 0, 76)
+freeBotRedeemBtn.BackgroundColor3 = Color3.fromRGB(38, 186, 92)
+freeBotRedeemBtn.TextColor3 = Color3.new(1, 1, 1)
+freeBotRedeemBtn.Font = Enum.Font.GothamBlack
+freeBotRedeemBtn.TextSize = 14
+freeBotRedeemBtn.Text = "⚔️ BEAT REDEMPTION BOSS BOT (FREE)"
+freeBotRedeemBtn.ZIndex = 22
+freeBotRedeemBtn.Parent = streakModal
+corner(freeBotRedeemBtn, 10)
+
+local paidRestoreBtn = Instance.new("TextButton")
+paidRestoreBtn.Size = UDim2.new(1, -32, 0, 42)
+paidRestoreBtn.Position = UDim2.new(0, 16, 0, 128)
+paidRestoreBtn.BackgroundColor3 = Color3.fromRGB(235, 148, 32)
+paidRestoreBtn.TextColor3 = Color3.new(1, 1, 1)
+paidRestoreBtn.Font = Enum.Font.GothamBlack
+paidRestoreBtn.TextSize = 14
+paidRestoreBtn.Text = "⚡ INSTANT RESTORE (29 R$)"
+paidRestoreBtn.ZIndex = 22
+paidRestoreBtn.Parent = streakModal
+corner(paidRestoreBtn, 10)
+
+freeBotRedeemBtn.Activated:Connect(function()
+	streakModal.Visible = false
+	Remotes.GetEvent("TableAction"):FireServer({ Action = "StreakChoice", Choice = "FreeBotRedemption" })
+end)
+paidRestoreBtn.Activated:Connect(function()
+	streakModal.Visible = false
+	Remotes.GetEvent("TableAction"):FireServer({ Action = "StreakChoice", Choice = "PaidRestore" })
+end)
+
+oddsBtn.Activated:Connect(function()
+	SFX.Click:Play()
+	refreshOddsModal()
+	oddsModal.Visible = not oddsModal.Visible
+end)
+indexBtn.Activated:Connect(function()
+	SFX.Click:Play()
+	refreshIndexModal()
+	indexModal.Visible = not indexModal.Visible
+end)
+shopBtn.Activated:Connect(function()
+	SFX.Click:Play()
+	refreshShopModal()
+	shopModal.Visible = not shopModal.Visible
+end)
+
+-- Main Match Drafting Container
+local matchFrame = Instance.new("Frame")
+matchFrame.Size = UDim2.new(0, 860, 0, 500)
+matchFrame.Position = UDim2.new(0.5, -430, 0.5, -230)
+matchFrame.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
+matchFrame.BackgroundTransparency = 0.08
+matchFrame.Visible = false
+matchFrame.Parent = screenGui
+corner(matchFrame, 16)
+stroke(matchFrame, Color3.fromRGB(70, 88, 130), 2)
+
+local headerLabel = Instance.new("TextLabel")
+headerLabel.Size = UDim2.new(1, 0, 0, 34)
+headerLabel.Position = UDim2.new(0, 0, 0, 8)
+headerLabel.BackgroundTransparency = 1
+headerLabel.TextColor3 = Color3.new(1, 1, 1)
+headerLabel.Font = Enum.Font.GothamBlack
+headerLabel.TextSize = 22
+headerLabel.Text = "BUILD A STREAMER"
+headerLabel.Parent = matchFrame
+
+local trendingBanner = Instance.new("TextLabel")
+trendingBanner.Size = UDim2.new(0, 360, 0, 28)
+trendingBanner.Position = UDim2.new(0.5, -180, 0, 42)
+trendingBanner.BackgroundColor3 = Color3.fromRGB(255, 62, 85)
+trendingBanner.TextColor3 = Color3.new(1, 1, 1)
+trendingBanner.Font = Enum.Font.GothamBlack
+trendingBanner.TextSize = 14
+trendingBanner.Text = "🔥 TRENDING: DRAMA (2x PTS)"
+trendingBanner.Parent = matchFrame
+corner(trendingBanner, 8)
+
+local timerLabel = Instance.new("TextLabel")
+timerLabel.Size = UDim2.new(0, 80, 0, 36)
+timerLabel.Position = UDim2.new(0.5, -40, 0, 74)
+timerLabel.BackgroundTransparency = 1
+timerLabel.TextColor3 = Color3.new(1, 1, 1)
+timerLabel.Font = Enum.Font.GothamBlack
+timerLabel.TextSize = 28
+timerLabel.Text = "15"
+timerLabel.Parent = matchFrame
+
+local centerCard = Instance.new("Frame")
+centerCard.Size = UDim2.new(0, 210, 0, 230)
+centerCard.Position = UDim2.new(0.5, -105, 0, 120)
+centerCard.BackgroundColor3 = Color3.fromRGB(26, 32, 50)
+centerCard.Parent = matchFrame
+corner(centerCard, 14)
+local centerCardStroke = stroke(centerCard, Color3.new(1, 1, 1), 3)
+
+local cardNameLabel = Instance.new("TextLabel")
+cardNameLabel.Size = UDim2.new(1, -16, 0, 34)
+cardNameLabel.Position = UDim2.new(0, 8, 0, 14)
+cardNameLabel.BackgroundTransparency = 1
+cardNameLabel.TextColor3 = Color3.new(1, 1, 1)
+cardNameLabel.Font = Enum.Font.GothamBlack
+cardNameLabel.TextScaled = true
+cardNameLabel.Text = "ROLLING..."
+cardNameLabel.Parent = centerCard
+
+local cardMetaLabel = Instance.new("TextLabel")
+cardMetaLabel.Size = UDim2.new(1, -16, 0, 24)
+cardMetaLabel.Position = UDim2.new(0, 8, 0, 50)
+cardMetaLabel.BackgroundTransparency = 1
+cardMetaLabel.TextColor3 = Color3.fromRGB(185, 200, 235)
+cardMetaLabel.Font = Enum.Font.GothamBold
+cardMetaLabel.TextSize = 14
+cardMetaLabel.Text = ""
+cardMetaLabel.Parent = centerCard
+
+local cardTaglineLabel = Instance.new("TextLabel")
+cardTaglineLabel.Size = UDim2.new(1, -24, 0, 120)
+cardTaglineLabel.Position = UDim2.new(0, 12, 0, 82)
+cardTaglineLabel.BackgroundTransparency = 1
+cardTaglineLabel.TextColor3 = Color3.fromRGB(220, 228, 245)
+cardTaglineLabel.Font = Enum.Font.GothamMedium
+cardTaglineLabel.TextWrapped = true
+cardTaglineLabel.TextSize = 14
+cardTaglineLabel.Text = ""
+cardTaglineLabel.Parent = centerCard
+
+local statusPrompt = Instance.new("TextLabel")
+statusPrompt.Size = UDim2.new(0, 440, 0, 26)
+statusPrompt.Position = UDim2.new(0.5, -220, 0, 362)
+statusPrompt.BackgroundTransparency = 1
+statusPrompt.TextColor3 = Color3.fromRGB(255, 230, 110)
+statusPrompt.Font = Enum.Font.GothamBold
+statusPrompt.TextSize = 14
+statusPrompt.Text = "✨ CYAN GLOW = THIS STREAMER'S TOP 2 STATS!"
+statusPrompt.Parent = matchFrame
+
+local mySlotButtons: { [string]: TextButton } = {}
+local mySlotStrokes: { [string]: UIStroke } = {}
+local oppSlotButtons: { [string]: TextButton } = {}
+
+for idx, statKey in ipairs(GameConfig.STAT_ORDER) do
+	local yPos = 96 + (idx - 1) * 48
+	local meta = (GameConfig.STAT_META :: any)[statKey]
+
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(0, 260, 0, 42)
+	btn.Position = UDim2.new(0, 24, 0, yPos)
+	btn.BackgroundColor3 = Color3.fromRGB(24, 30, 46)
+	btn.TextColor3 = Color3.new(1, 1, 1)
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 14
+	btn.TextXAlignment = Enum.TextXAlignment.Left
+	btn.Text = "  " .. meta.Icon .. " " .. statKey
+	btn.Parent = matchFrame
+	corner(btn, 8)
+	mySlotStrokes[statKey] = stroke(btn, Color3.fromRGB(58, 70, 98), 2)
+	mySlotButtons[statKey] = btn
+
+	btn.Activated:Connect(function()
+		if not currentDraftState then
+			return
+		end
+		SFX.Click:Play()
+		if currentDraftState.Phase == "LastChance" and not currentDraftState.MyExtraSpin then
+			if not pendingShuffleSlot then
+				pendingShuffleSlot = statKey
+				showToast("Click second slot to swap with " .. statKey)
+			else
+				Remotes.GetEvent("TableAction"):FireServer({
+					Action = "SwapSlots",
+					SlotA = pendingShuffleSlot,
+					SlotB = statKey,
+				})
+				pendingShuffleSlot = nil
+			end
+		else
+			Remotes.GetEvent("TableAction"):FireServer({
+				Action = "SelectSlot",
+				StatKey = statKey,
+			})
+		end
+	end)
+
+	local oppBtn = Instance.new("TextButton")
+	oppBtn.Size = UDim2.new(0, 260, 0, 42)
+	oppBtn.Position = UDim2.new(1, -284, 0, yPos)
+	oppBtn.BackgroundColor3 = Color3.fromRGB(32, 24, 38)
+	oppBtn.TextColor3 = Color3.fromRGB(235, 235, 245)
+	oppBtn.Font = Enum.Font.GothamBold
+	oppBtn.TextSize = 13
+	oppBtn.TextXAlignment = Enum.TextXAlignment.Right
+	oppBtn.Text = statKey .. " — ...  "
+	oppBtn.Parent = matchFrame
+	corner(oppBtn, 8)
+	stroke(oppBtn, Color3.fromRGB(90, 52, 72), 1.5)
+	oppSlotButtons[statKey] = oppBtn
+
+	oppBtn.Activated:Connect(function()
+		local targetSeatId = oppBtn:GetAttribute("TargetSeatId")
+		if type(targetSeatId) == "string" and targetSeatId ~= "" then
+			SFX.Steal:Play()
+			Remotes.GetEvent("UsePowerup"):FireServer({
+				Powerup = "Steal",
+				TargetSeatId = targetSeatId,
+				StatKey = statKey,
+			})
+		end
+	end)
+end
+
+-- Contextual 3-Button Mobile Bar
+local actionBar = Instance.new("Frame")
+actionBar.Size = UDim2.new(0, 560, 0, 52)
+actionBar.Position = UDim2.new(0.5, -280, 1, -66)
+actionBar.BackgroundTransparency = 1
+actionBar.Parent = matchFrame
+
+local btnLeft = Instance.new("TextButton")
+btnLeft.Size = UDim2.new(0, 170, 1, 0)
+btnLeft.BackgroundColor3 = Color3.fromRGB(235, 164, 36)
+btnLeft.TextColor3 = Color3.new(1, 1, 1)
+btnLeft.Font = Enum.Font.GothamBlack
+btnLeft.TextSize = 14
+btnLeft.Text = "🔍 HINTS ▾"
+btnLeft.Parent = actionBar
+corner(btnLeft, 10)
+
+local btnCenter = Instance.new("TextButton")
+btnCenter.Size = UDim2.new(0, 200, 1, 4)
+btnCenter.Position = UDim2.new(0, 180, 0, -2)
+btnCenter.BackgroundColor3 = Color3.fromRGB(38, 204, 92)
+btnCenter.TextColor3 = Color3.new(1, 1, 1)
+btnCenter.Font = Enum.Font.GothamBlack
+btnCenter.TextSize = 16
+btnCenter.Text = "🎲 REROLL"
+btnCenter.Parent = actionBar
+corner(btnCenter, 12)
+
+local btnRight = Instance.new("TextButton")
+btnRight.Size = UDim2.new(0, 170, 1, 0)
+btnRight.Position = UDim2.new(0, 390, 0, 0)
+btnRight.BackgroundColor3 = Color3.fromRGB(228, 52, 72)
+btnRight.TextColor3 = Color3.new(1, 1, 1)
+btnRight.Font = Enum.Font.GothamBlack
+btnRight.TextSize = 14
+btnRight.Text = "🧲 STEAL"
+btnRight.Parent = actionBar
+corner(btnRight, 10)
+
+local hintsPopover = Instance.new("Frame")
+hintsPopover.Size = UDim2.new(0, 190, 0, 92)
+hintsPopover.Position = UDim2.new(0.5, -280, 1, -166)
+hintsPopover.BackgroundColor3 = Color3.fromRGB(22, 26, 42)
+hintsPopover.Visible = false
+hintsPopover.ZIndex = 10
+hintsPopover.Parent = matchFrame
+corner(hintsPopover, 10)
+stroke(hintsPopover, Color3.fromRGB(235, 164, 36), 1.5)
+
+local seeBestSubBtn = Instance.new("TextButton")
+seeBestSubBtn.Size = UDim2.new(1, -16, 0, 36)
+seeBestSubBtn.Position = UDim2.new(0, 8, 0, 8)
+seeBestSubBtn.BackgroundColor3 = Color3.fromRGB(215, 148, 28)
+seeBestSubBtn.TextColor3 = Color3.new(1, 1, 1)
+seeBestSubBtn.Font = Enum.Font.GothamBold
+seeBestSubBtn.TextSize = 13
+seeBestSubBtn.Text = "👑 SEE #1 BEST (15 R$)"
+seeBestSubBtn.ZIndex = 11
+seeBestSubBtn.Parent = hintsPopover
+corner(seeBestSubBtn, 8)
+
+local revealAllSubBtn = Instance.new("TextButton")
+revealAllSubBtn.Size = UDim2.new(1, -16, 0, 36)
+revealAllSubBtn.Position = UDim2.new(0, 8, 0, 48)
+revealAllSubBtn.BackgroundColor3 = Color3.fromRGB(142, 68, 235)
+revealAllSubBtn.TextColor3 = Color3.new(1, 1, 1)
+revealAllSubBtn.Font = Enum.Font.GothamBold
+revealAllSubBtn.TextSize = 13
+revealAllSubBtn.Text = "👁️ REVEAL ALL (39 R$)"
+revealAllSubBtn.ZIndex = 11
+revealAllSubBtn.Parent = hintsPopover
+corner(revealAllSubBtn, 8)
+
+seeBestSubBtn.Activated:Connect(function()
+	hintsPopover.Visible = false
+	Remotes.GetEvent("UsePowerup"):FireServer({ Powerup = "SeeBest" })
+end)
+revealAllSubBtn.Activated:Connect(function()
+	hintsPopover.Visible = false
+	Remotes.GetEvent("UsePowerup"):FireServer({ Powerup = "RevealAll" })
+end)
+
+-- Live 3D Showdown Overlay Banner (leaves center screen clear so players see the 3D Stage Cameos!)
+local showdownHudBanner = Instance.new("Frame")
+showdownHudBanner.Size = UDim2.new(0, 620, 0, 130)
+showdownHudBanner.Position = UDim2.new(0.5, -310, 1, -155)
+showdownHudBanner.BackgroundColor3 = Color3.fromRGB(14, 18, 30)
+showdownHudBanner.BackgroundTransparency = 0.12
+showdownHudBanner.Visible = false
+showdownHudBanner.ZIndex = 18
+showdownHudBanner.Parent = screenGui
+corner(showdownHudBanner, 14)
+stroke(showdownHudBanner, Color3.fromRGB(255, 198, 52), 2.5)
+
+local showdownBannerTitle = Instance.new("TextLabel")
+showdownBannerTitle.Size = UDim2.new(1, -24, 0, 34)
+showdownBannerTitle.Position = UDim2.new(0, 12, 0, 8)
+showdownBannerTitle.BackgroundTransparency = 1
+showdownBannerTitle.TextColor3 = Color3.fromRGB(255, 218, 68)
+showdownBannerTitle.Font = Enum.Font.GothamBlack
+showdownBannerTitle.TextSize = 20
+showdownBannerTitle.ZIndex = 19
+showdownBannerTitle.Parent = showdownHudBanner
+
+local showdownBannerDetails = Instance.new("TextLabel")
+showdownBannerDetails.Size = UDim2.new(1, -24, 0, 82)
+showdownBannerDetails.Position = UDim2.new(0, 12, 0, 42)
+showdownBannerDetails.BackgroundTransparency = 1
+showdownBannerDetails.TextColor3 = Color3.new(1, 1, 1)
+showdownBannerDetails.Font = Enum.Font.GothamBold
+showdownBannerDetails.TextSize = 15
+showdownBannerDetails.TextWrapped = true
+showdownBannerDetails.ZIndex = 19
+showdownBannerDetails.Parent = showdownHudBanner
+
+-- Caught in 4K Overlay
+local clippedOverlay = Instance.new("TextLabel")
+clippedOverlay.Size = UDim2.new(0, 520, 0, 120)
+clippedOverlay.Position = UDim2.new(0.5, -260, 0.25, 0)
+clippedOverlay.BackgroundColor3 = Color3.fromRGB(255, 48, 92)
+clippedOverlay.TextColor3 = Color3.new(1, 1, 1)
+clippedOverlay.Font = Enum.Font.GothamBlack
+clippedOverlay.TextSize = 28
+clippedOverlay.Visible = false
+clippedOverlay.ZIndex = 30
+clippedOverlay.Parent = screenGui
+corner(clippedOverlay, 16)
+stroke(clippedOverlay, Color3.new(1, 1, 1), 4)
+
+-- Spawns 3D Streamer Rig on Center Stage & triggers procedural Motor6D + VFX Gag!
+local function spawnTagInCameoRig(streamerId: string, category: GameConfig.StatKey, isWinner: boolean)
+	local rigsFolder = ReplicatedStorage:FindFirstChild("StreamerRigs")
+	local stageAnchors = Workspace:FindFirstChild("StageRigAnchors")
+	if not rigsFolder or not stageAnchors then
+		return
+	end
+	local template = rigsFolder:FindFirstChild(streamerId)
+	local anchor = stageAnchors:FindFirstChild(if isWinner then "WinnerAnchor" else "LoserAnchor") :: BasePart?
+	if not template or not anchor or not template:IsA("Model") then
+		return
+	end
+
+	local clone = template:Clone()
+	clone:PivotTo(anchor.CFrame)
+	clone.Parent = Workspace
+
+	RigAndGagGenerator.PlayCameoGag(clone, category, isWinner)
+
+	task.delay(GameConfig.TIMING.ClashCategorySeconds - 0.08, function()
+		if clone.Parent then
+			clone:Destroy()
+		end
+	end)
+end
+
+local lastRenderedCardId: string? = nil
+
+local function renderDraftHud(state: any)
+	currentDraftState = state
+	if state.Phase == "Idle" or state.Phase == "Showdown" then
+		matchFrame.Visible = false
+		if state.Phase == "Idle" then
+			matchBlur.Size = 0
+		end
+		return
+	end
+
+	matchFrame.Visible = true
+	matchBlur.Size = 12
+	trendingBanner.Text = "🔥 TRENDING: " .. string.upper(state.TrendingCategory) .. " (2x PTS!)"
+	timerLabel.Text = tostring(state.TimeRemaining)
+	timerLabel.TextColor3 = if state.TimeRemaining <= 5 then Color3.fromRGB(255, 72, 72) else Color3.new(1, 1, 1)
+
+	if state.Phase == "Queueing" then
+		headerLabel.Text = "WAITING FOR PLAYERS... (AI BOT IN " .. tostring(state.TimeRemaining) .. "s)"
+		cardNameLabel.Text = "GET READY!"
+		cardMetaLabel.Text = "Tap below to start vs AI immediately"
+		cardTaglineLabel.Text = ""
+		btnLeft.Visible = false
+		btnRight.Visible = false
+		btnCenter.Visible = true
+		btnCenter.Text = "🤖 PLAY AI NOW"
+		return
+	end
+
+	local mySeat: any = nil
+	local primaryOpp: any = nil
+	for _, s in ipairs(state.Seats) do
+		if s.SeatId == tostring(localPlayer.UserId) then
+			mySeat = s
+		elseif not primaryOpp then
+			primaryOpp = s
+		end
+	end
+	if not mySeat then
+		return
+	end
+
+	currentDraftState.MyExtraSpin = (mySeat.ExtraSpinCardId ~= nil)
+	local activeCardId = mySeat.ExtraSpinCardId or mySeat.CurrentCardId
+	if activeCardId and activeCardId ~= lastRenderedCardId then
+		lastRenderedCardId = activeCardId
+		bestCategoryHint = nil
+		revealedStatsForCurrent = nil
+		SFX.Roll:Play()
+	end
+
+	if activeCardId then
+		local pub = StreamerPublicConfig.ROSTER[activeCardId]
+		if pub then
+			cardNameLabel.Text = pub.DisplayName
+			cardMetaLabel.Text = pub.Platform .. "  •  " .. string.upper(pub.Rarity)
+			cardTaglineLabel.Text = pub.Tagline
+			centerCardStroke.Color = (GameConfig.RARITY_COLORS :: any)[pub.Rarity] or Color3.new(1, 1, 1)
+		end
+	else
+		cardNameLabel.Text = if state.Phase == "LastChance" then "LAST CHANCE!" else "LOCKED IN"
+		cardMetaLabel.Text = if state.Phase == "LastChance" then "Shuffle or +1 Extra Spin before Showdown!" else "Waiting for table..."
+		cardTaglineLabel.Text = ""
+	end
+
+	local topTwoSet = {}
+	if mySeat.CurrentTopTwo then
+		for _, k in ipairs(mySeat.CurrentTopTwo) do
+			topTwoSet[k] = true
+		end
+	end
+
+	for _, statKey in ipairs(GameConfig.STAT_ORDER) do
+		local btn = mySlotButtons[statKey]
+		local strk = mySlotStrokes[statKey]
+		local meta = (GameConfig.STAT_META :: any)[statKey]
+		local lockedId = mySeat.Slots[statKey]
+		local trendTag = if statKey == state.TrendingCategory then " 🔥2x" else ""
+
+		if lockedId then
+			local pub = StreamerPublicConfig.ROSTER[lockedId]
+			btn.Text = "  " .. meta.Icon .. " " .. statKey .. trendTag .. ": " .. (if pub then pub.DisplayName else lockedId)
+			strk.Color = Color3.fromRGB(80, 195, 110)
+			strk.Thickness = 2
+		else
+			local statNumSuffix = ""
+			if revealedStatsForCurrent and revealedStatsForCurrent[statKey] then
+				statNumSuffix = " [" .. tostring(revealedStatsForCurrent[statKey]) .. "]"
+			elseif bestCategoryHint == statKey then
+				statNumSuffix = " [👑 #1 BEST]"
+			elseif topTwoSet[statKey] then
+				statNumSuffix = " [✨ TOP 2]"
+			end
+
+			local selectedMark = if mySeat.SelectedSlotThisRound == statKey then " ✅" else ""
+			btn.Text = "  " .. meta.Icon .. " " .. statKey .. trendTag .. statNumSuffix .. selectedMark
+
+			if bestCategoryHint == statKey then
+				strk.Color = Color3.fromRGB(255, 208, 45)
+				strk.Thickness = 3
+			elseif topTwoSet[statKey] then
+				strk.Color = Color3.fromRGB(64, 224, 255)
+				strk.Thickness = 2.8
+			else
+				strk.Color = Color3.fromRGB(52, 62, 86)
+				strk.Thickness = 1.5
+			end
+		end
+	end
+
+	local hasValidStealTarget = false
+	for _, statKey in ipairs(GameConfig.STAT_ORDER) do
+		local oppBtn = oppSlotButtons[statKey]
+		if primaryOpp and primaryOpp.Slots[statKey] then
+			local pub = StreamerPublicConfig.ROSTER[primaryOpp.Slots[statKey]]
+			local nameStr = if pub then pub.DisplayName else primaryOpp.Slots[statKey]
+			if primaryOpp.StealShielded then
+				oppBtn.Text = "🛡️ " .. nameStr .. " (" .. statKey .. ")  "
+				oppBtn:SetAttribute("TargetSeatId", "")
+			else
+				oppBtn.Text = "🧲 STEAL " .. nameStr .. " (" .. statKey .. ")  "
+				oppBtn:SetAttribute("TargetSeatId", primaryOpp.SeatId)
+				hasValidStealTarget = true
+			end
+		else
+			oppBtn.Text = statKey .. " — ...  "
+			oppBtn:SetAttribute("TargetSeatId", "")
+		end
+	end
+
+	local restricted = myProfile.ArePaidRandomItemsRestricted == true
+	local freeRerolls = (myProfile.FreeTokens and myProfile.FreeTokens.Reroll) or 0
+	local creditRerolls = (myProfile.PaidCredits and myProfile.PaidCredits.Reroll) or 0
+	local freeSteals = (myProfile.FreeTokens and myProfile.FreeTokens.Steal) or 0
+	local creditSteals = (myProfile.PaidCredits and myProfile.PaidCredits.Steal) or 0
+
+	if state.Phase == "Drafting" then
+		headerLabel.Text = string.format("ROUND %d / 6  •  BUILD A STREAMER", state.Round)
+		btnLeft.Visible = true
+		btnLeft.Text = "🔍 HINTS ▾"
+
+		if freeRerolls + creditRerolls > 0 then
+			btnCenter.Visible = true
+			btnCenter.Text = string.format("🎲 REROLL (FREE x%d)", freeRerolls + creditRerolls)
+		elseif not restricted then
+			btnCenter.Visible = true
+			btnCenter.Text = "🎲 REROLL (29 R$)"
+		else
+			btnCenter.Visible = false
+		end
+
+		btnRight.Visible = hasValidStealTarget
+		btnRight.Text = if (freeSteals + creditSteals > 0)
+			then string.format("🧲 STEAL (FREE x%d)", freeSteals + creditSteals)
+			else "🧲 STEAL (49 R$)"
+
+	elseif state.Phase == "LastChance" then
+		headerLabel.Text = "⚡ LAST CHANCE BEFORE SHOWDOWN!"
+		hintsPopover.Visible = false
+		btnLeft.Visible = true
+		btnLeft.Text = "🔀 SHUFFLE (29 R$)"
+		btnCenter.Visible = not restricted
+		btnCenter.Text = "➕ +1 SPIN (49 R$)"
+		btnRight.Visible = true
+		btnRight.Text = "▶ READY!"
+	end
+end
+
+quick1v1Btn.Activated:Connect(function()
+	SFX.Click:Play()
+	Remotes.GetEvent("TableAction"):FireServer({ Action = "QuickJoin1v1" })
+end)
+quick4PBtn.Activated:Connect(function()
+	SFX.Click:Play()
+	Remotes.GetEvent("TableAction"):FireServer({ Action = "QuickJoin4P" })
+end)
+
+btnLeft.Activated:Connect(function()
+	if not currentDraftState then
+		return
+	end
+	SFX.Click:Play()
+	if currentDraftState.Phase == "Drafting" then
+		hintsPopoverOpen = not hintsPopoverOpen
+		hintsPopover.Visible = hintsPopoverOpen
+	elseif currentDraftState.Phase == "LastChance" then
+		Remotes.GetEvent("UsePowerup"):FireServer({ Powerup = "Shuffle" })
+	end
+end)
+
+btnCenter.Activated:Connect(function()
+	if not currentDraftState then
+		return
+	end
+	SFX.Click:Play()
+	if currentDraftState.Phase == "Queueing" then
+		Remotes.GetEvent("TableAction"):FireServer({ Action = "PlayAINow" })
+	elseif currentDraftState.Phase == "Drafting" then
+		Remotes.GetEvent("UsePowerup"):FireServer({ Powerup = "Reroll" })
+	elseif currentDraftState.Phase == "LastChance" then
+		Remotes.GetEvent("UsePowerup"):FireServer({ Powerup = "ExtraSpin" })
+	end
+end)
+
+btnRight.Activated:Connect(function()
+	if not currentDraftState then
+		return
+	end
+	SFX.Click:Play()
+	if currentDraftState.Phase == "LastChance" then
+		Remotes.GetEvent("TableAction"):FireServer({ Action = "ReadyShowdown" })
+	elseif currentDraftState.Phase == "Drafting" then
+		showToast("Tap any red 🧲 STEAL slot on the right board!")
+	end
+end)
+
+Remotes.GetEvent("ProfileUpdated").OnClientEvent:Connect(function(profile)
+	myProfile = profile
+	statsPill.Text = string.format(
+		"💵 %d  |  🏆 %d  |  🔥 Streak: %d  |  📖 %d/75",
+		profile.Cash,
+		profile.Trophies,
+		profile.WinStreak,
+		profile.DiscoveredCount
+	)
+	refreshOddsModal()
+	if indexModal.Visible then
+		refreshIndexModal()
+	end
+	if shopModal.Visible then
+		refreshShopModal()
+	end
+
+	-- Surface Loss-Screen Streak Redemption Modal when a 5+ streak just broke!
+	local broken = profile.PendingBrokenStreak or 0
+	if broken >= 5 then
+		streakTitle.Text = string.format("💔 %d-WIN STREAK BROKEN!\nSave it now or win a Free Boss Bot Redemption match!", broken)
+		freeBotRedeemBtn.Visible = not profile.RedemptionUsedThisRun
+		local robuxCost = if broken >= 25 then 99 elseif broken >= 10 then 59 else 29
+		paidRestoreBtn.Text = string.format("⚡ INSTANT RESTORE (%d R$)", robuxCost)
+		streakModal.Visible = true
+	end
+end)
+
+Remotes.GetEvent("DraftStateUpdate").OnClientEvent:Connect(renderDraftHud)
+
+Remotes.GetEvent("PrivateStatReveal").OnClientEvent:Connect(function(payload)
+	if payload.Type == "SeeBest" then
+		bestCategoryHint = payload.BestCategory
+	elseif payload.Type == "RevealAll" then
+		revealedStatsForCurrent = payload.Stats
+	end
+	if currentDraftState then
+		renderDraftHud(currentDraftState)
+	end
+end)
+
+Remotes.GetEvent("ShowdownSequence").OnClientEvent:Connect(function(result)
+	hintsPopover.Visible = false
+	matchFrame.Visible = false
+	matchBlur.Size = 0
+	showdownHudBanner.Visible = true
+
+	-- Swoop camera onto the 3D Showdown Mainstage!
+	local cam = Workspace.CurrentCamera
+	local stageAnchors = Workspace:FindFirstChild("StageRigAnchors")
+	local camAnchor = stageAnchors and stageAnchors:FindFirstChild("StageCameraAnchor") :: BasePart?
+	if cam and camAnchor then
+		cam.CameraType = Enum.CameraType.Scriptable
+		TweenService:Create(cam, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			CFrame = camAnchor.CFrame,
+		}):Play()
+	end
+
+	task.spawn(function()
+		for _, step in ipairs(result.Steps) do
+			SFX.Clash:Play()
+			local multTag = if step.IsTrending then " (🔥 2x POINTS!)" else " (1 PT)"
+			showdownBannerTitle.Text = "⚡ CLASH: " .. string.upper(step.Category) .. multTag
+
+			local lines = {}
+			local spawnedWin = false
+			local spawnedLose = false
+			for _, entry in ipairs(step.Entries) do
+				local pub = StreamerPublicConfig.ROSTER[entry.StreamerId]
+				local sName = if pub then pub.DisplayName else entry.StreamerId
+				local syn = if #entry.SynergyTags > 0 then (" [" .. table.concat(entry.SynergyTags, ", ") .. "]") else ""
+				table.insert(lines, string.format("%s: %d (+%.1f pts)%s", sName, entry.EffectiveStat, entry.PointsAwarded, syn))
+
+				local isWinner = table.find(step.WinningSeatIds, entry.SeatId) ~= nil
+				if isWinner and not spawnedWin then
+					spawnedWin = true
+					spawnTagInCameoRig(entry.StreamerId, step.Category, true)
+				elseif (not isWinner) and not spawnedLose then
+					spawnedLose = true
+					spawnTagInCameoRig(entry.StreamerId, step.Category, false)
+				end
+			end
+
+			showdownBannerDetails.Text = table.concat(lines, "\n")
+			task.wait(GameConfig.TIMING.ClashCategorySeconds)
+		end
+
+		local winner = result.Standings[1]
+		SFX.Victory:Play()
+		showdownBannerTitle.Text = string.format("🏆 WINNER: %s!", winner.DisplayName)
+		showdownBannerDetails.Text = string.format("Final Points: %.1f  •  Tiebreaker AVG: %.1f", winner.TotalPoints, winner.AvgScore)
+		task.wait(1.5)
+
+		showdownHudBanner.Visible = false
+		if cam then
+			cam.CameraType = Enum.CameraType.Custom
+		end
+	end)
+end)
+
+Remotes.GetEvent("ToastNotification").OnClientEvent:Connect(function(payload)
+	if type(payload) == "table" and type(payload.Message) == "string" then
+		showToast(payload.Message)
+	end
+end)
+
+Remotes.GetEvent("ClipItEffect").OnClientEvent:Connect(function(payload)
+	local who = (type(payload) == "table" and payload.ClippedBy) or "Someone"
+	clippedOverlay.Text = "📸 CAUGHT IN 4K!\nCLIPPED BY " .. string.upper(tostring(who))
+	clippedOverlay.Visible = true
+	task.delay(2.0, function()
+		clippedOverlay.Visible = false
+	end)
+end)
+]]></string>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="Workspace" referent="26">
+    <Properties>
+      <string name="Name">Workspace</string>
+      <bool name="FilteringEnabled">true</bool>
+      <bool name="NeedsPivotMigration">false</bool>
+    </Properties>
+  </Item>
+</roblox>

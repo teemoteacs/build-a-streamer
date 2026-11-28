@@ -1,7 +1,23 @@
 {
-  "name": "build-a-streamer",
+  "name": "BuildAStreamer",
   "tree": {
     "$className": "DataModel",
+    "Workspace": {
+      "$className": "Workspace",
+      "$properties": {
+        "FilteringEnabled": true
+      }
+    },
+    "Lighting": {
+      "$className": "Lighting",
+      "$properties": {
+        "Brightness": 2.4,
+        "ClockTime": 14.2,
+        "Ambient": [0.42, 0.45, 0.54],
+        "OutdoorAmbient": [0.52, 0.56, 0.65],
+        "GlobalShadows": true
+      }
+    },
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
       "Shared": {
@@ -27,6 +43,9 @@
         "$className": "StarterPlayerScripts",
         "$path": "src/StarterPlayer/StarterPlayerScripts"
       }
+    },
+    "SoundService": {
+      "$className": "SoundService"
     }
   }
 }

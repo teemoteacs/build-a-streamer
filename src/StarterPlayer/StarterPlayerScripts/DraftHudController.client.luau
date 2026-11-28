@@ -1,15 +1,17 @@
 --!strict
--- Mobile-Clean Client HUD & 3D Tag-In Clash Controller for BUILD A STREAMER (v2.0)
--- Works immediately in Roblox Studio with zero pre-built GUI instances required:
--- - Lobby Quick-Join bar (1v1 / 4P FFA / Index / Odds [?])
--- - Symmetric Drafting Board with Top-2 Glowing Stat Tells, 2x TRENDING badge, & Shield/Steal overlays
--- - Contextual 3-Button Mobile Action Bar (hides restricted paid random items automatically)
--- - 9-Second Hybrid Clash Sequencer (spawns 3D rigs from ReplicatedStorage.StreamerRigs if present)
--- - 2-Second "CAUGHT IN 4K / CLIPPED!" Paparazzi overlay
+-- Complete Client Game UI, 3D Stage Camera, & Sound Controller for BUILD A STREAMER (v2.0)
+-- Includes:
+-- 1. Top Bar: Live Stats + Quick 1v1 / Quick 4P / 75-Streamer Index / Cash Shop / Dynamic Odds [?]
+-- 2. Drafting HUD: 2x TRENDING banner, Top-2 Glowing Stat Tells, Shield/Steal overlays, 3-Button Mobile Bar
+-- 3. 3D Showdown Camera + Procedural Motor6D/Particle Gag Cameos on Center Stage
+-- 4. 75-Streamer Index + Milestone Claim Modal, Cash Cosmetics Shop Modal, & Streak Redemption Modal
+-- 5. Zero-permission built-in rbxasset://sounds/* audio feedback
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local localPlayer = Players.LocalPlayer
@@ -19,16 +21,44 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local OddsCalculator = require(Shared:WaitForChild("OddsCalculator"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local RigAndGagGenerator = require(Shared:WaitForChild("RigAndGagGenerator"))
 local StreamerPublicConfig = require(Shared:WaitForChild("StreamerPublicConfig"))
+
+-- Built-in engine audio (works offline & across all accounts without asset permission issues)
+local function makeSound(name: string, soundId: string, volume: number, pitch: number): Sound
+	local s = Instance.new("Sound")
+	s.Name = name
+	s.SoundId = soundId
+	s.Volume = volume
+	s.PlaybackSpeed = pitch
+	s.Parent = SoundService
+	return s
+end
+
+local SFX = {
+	Click = makeSound("ClickSFX", "rbxasset://sounds/electronicpingshort.wav", 0.45, 1.25),
+	Roll = makeSound("RollSFX", "rbxasset://sounds/electronicpingshort.wav", 0.55, 0.92),
+	Steal = makeSound("StealSFX", "rbxasset://sounds/uuhhh.mp3", 0.7, 1.15),
+	Clash = makeSound("ClashSFX", "rbxasset://sounds/button.wav", 0.65, 1.05),
+	Victory = makeSound("VictorySFX", "rbxasset://sounds/victory.wav", 0.7, 1.0),
+}
 
 -- Client state cache
 local myProfile: any = {
 	Cash = 100,
 	Trophies = 0,
 	Wins = 0,
+	MatchesPlayed = 0,
 	WinStreak = 0,
 	LossStreak = 0,
+	PendingBrokenStreak = 0,
+	RedemptionUsedThisRun = false,
 	DiscoveredCount = 0,
+	DiscoveredStreamers = {},
+	ClaimedMilestones = {},
+	OwnedCosmetics = { Chair_PlasticLawn = true },
+	EquippedChair = "Chair_PlasticLawn",
+	EquippedTitle = "",
 	HasCollectorLuck = false,
 	Has2xLuckPass = false,
 	ArePaidRandomItemsRestricted = false,
@@ -42,13 +72,11 @@ local revealedStatsForCurrent: { [string]: number }? = nil
 local pendingShuffleSlot: string? = nil
 local hintsPopoverOpen = false
 
--- Depth-of-field blur during active matches
 local matchBlur = Instance.new("BlurEffect")
 matchBlur.Name = "BuildAStreamerMatchBlur"
 matchBlur.Size = 0
 matchBlur.Parent = Lighting
 
--- Root ScreenGui
 local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "BuildAStreamerHUD"
 screenGui.IgnoreGuiInset = true
@@ -69,66 +97,54 @@ local function stroke(parent: GuiObject, color: Color3, thickness: number): UISt
 	return s
 end
 
--- Top Lobby Bar (Always visible outside Showdown)
+local function makeTopBtn(parent: Instance, text: string, xRightOffset: number, width: number, bg: Color3): TextButton
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(0, width, 1, 0)
+	b.Position = UDim2.new(1, xRightOffset, 0, 0)
+	b.BackgroundColor3 = bg
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.Font = Enum.Font.GothamBlack
+	b.TextSize = 13
+	b.Text = text
+	b.Parent = parent
+	corner(b, 10)
+	return b
+end
+
+-- Top Persistent Bar
 local topLobbyBar = Instance.new("Frame")
-topLobbyBar.Size = UDim2.new(1, -32, 0, 44)
-topLobbyBar.Position = UDim2.new(0, 16, 0, 12)
+topLobbyBar.Size = UDim2.new(1, -24, 0, 42)
+topLobbyBar.Position = UDim2.new(0, 12, 0, 10)
 topLobbyBar.BackgroundTransparency = 1
 topLobbyBar.Parent = screenGui
 
 local statsPill = Instance.new("TextLabel")
-statsPill.Size = UDim2.new(0, 360, 1, 0)
-statsPill.BackgroundColor3 = Color3.fromRGB(18, 22, 34)
-statsPill.TextColor3 = Color3.fromRGB(255, 255, 255)
+statsPill.Size = UDim2.new(0, 340, 1, 0)
+statsPill.BackgroundColor3 = Color3.fromRGB(16, 20, 32)
+statsPill.TextColor3 = Color3.new(1, 1, 1)
 statsPill.Font = Enum.Font.GothamBold
-statsPill.TextSize = 14
+statsPill.TextSize = 13
 statsPill.Text = "💵 100  |  🏆 0  |  🔥 Streak: 0  |  📖 0/75"
 statsPill.Parent = topLobbyBar
 corner(statsPill, 10)
 stroke(statsPill, Color3.fromRGB(65, 78, 110), 1.5)
 
-local quick1v1Btn = Instance.new("TextButton")
-quick1v1Btn.Size = UDim2.new(0, 130, 1, 0)
-quick1v1Btn.Position = UDim2.new(1, -410, 0, 0)
-quick1v1Btn.BackgroundColor3 = Color3.fromRGB(42, 188, 96)
-quick1v1Btn.TextColor3 = Color3.new(1, 1, 1)
-quick1v1Btn.Font = Enum.Font.GothamBlack
-quick1v1Btn.TextSize = 14
-quick1v1Btn.Text = "⚔️ PLAY 1v1"
-quick1v1Btn.Parent = topLobbyBar
-corner(quick1v1Btn, 10)
-
-local quick4PBtn = Instance.new("TextButton")
-quick4PBtn.Size = UDim2.new(0, 130, 1, 0)
-quick4PBtn.Position = UDim2.new(1, -270, 0, 0)
-quick4PBtn.BackgroundColor3 = Color3.fromRGB(66, 135, 255)
-quick4PBtn.TextColor3 = Color3.new(1, 1, 1)
-quick4PBtn.Font = Enum.Font.GothamBlack
-quick4PBtn.TextSize = 14
-quick4PBtn.Text = "👑 PLAY 4P FFA"
-quick4PBtn.Parent = topLobbyBar
-corner(quick4PBtn, 10)
-
-local oddsBtn = Instance.new("TextButton")
-oddsBtn.Size = UDim2.new(0, 130, 1, 0)
-oddsBtn.Position = UDim2.new(1, -130, 0, 0)
-oddsBtn.BackgroundColor3 = Color3.fromRGB(145, 72, 255)
-oddsBtn.TextColor3 = Color3.new(1, 1, 1)
-oddsBtn.Font = Enum.Font.GothamBold
-oddsBtn.TextSize = 13
-oddsBtn.Text = "🍀 LUCK 1x [?]"
-oddsBtn.Parent = topLobbyBar
-corner(oddsBtn, 10)
+local quick1v1Btn = makeTopBtn(topLobbyBar, "⚔️ 1v1", -576, 98, Color3.fromRGB(42, 188, 96))
+local quick4PBtn = makeTopBtn(topLobbyBar, "👑 4P FFA", -470, 106, Color3.fromRGB(66, 135, 255))
+local indexBtn = makeTopBtn(topLobbyBar, "📖 INDEX", -356, 104, Color3.fromRGB(224, 148, 36))
+local shopBtn = makeTopBtn(topLobbyBar, "🪑 SHOP", -244, 102, Color3.fromRGB(228, 72, 132))
+local oddsBtn = makeTopBtn(topLobbyBar, "🍀 LUCK 1x [?]", -134, 134, Color3.fromRGB(145, 72, 255))
 
 -- Toast Banner
 local toastLabel = Instance.new("TextLabel")
-toastLabel.Size = UDim2.new(0, 480, 0, 38)
-toastLabel.Position = UDim2.new(0.5, -240, 0, 64)
-toastLabel.BackgroundColor3 = Color3.fromRGB(28, 32, 48)
+toastLabel.Size = UDim2.new(0, 500, 0, 38)
+toastLabel.Position = UDim2.new(0.5, -250, 0, 60)
+toastLabel.BackgroundColor3 = Color3.fromRGB(24, 28, 44)
 toastLabel.TextColor3 = Color3.fromRGB(255, 224, 92)
 toastLabel.Font = Enum.Font.GothamBold
-toastLabel.TextSize = 15
+toastLabel.TextSize = 14
 toastLabel.Visible = false
+toastLabel.ZIndex = 25
 toastLabel.Parent = screenGui
 corner(toastLabel, 8)
 stroke(toastLabel, Color3.fromRGB(255, 210, 75), 1.5)
@@ -136,26 +152,48 @@ stroke(toastLabel, Color3.fromRGB(255, 210, 75), 1.5)
 local function showToast(msg: string)
 	toastLabel.Text = msg
 	toastLabel.Visible = true
-	task.delay(3, function()
+	task.delay(3.2, function()
 		if toastLabel.Text == msg then
 			toastLabel.Visible = false
 		end
 	end)
 end
 
--- Mandatory Pre-Purchase Dynamic Odds Modal (Risk A Compliance)
-local oddsModal = Instance.new("Frame")
-oddsModal.Size = UDim2.new(0, 420, 0, 330)
-oddsModal.Position = UDim2.new(0.5, -210, 0.5, -165)
-oddsModal.BackgroundColor3 = Color3.fromRGB(16, 20, 32)
-oddsModal.Visible = false
-oddsModal.ZIndex = 20
-oddsModal.Parent = screenGui
-corner(oddsModal, 14)
-stroke(oddsModal, Color3.fromRGB(156, 92, 255), 2)
+-- Modal Helper
+local function createModalFrame(name: string, w: number, h: number, strokeColor: Color3): (Frame, TextButton)
+	local f = Instance.new("Frame")
+	f.Name = name
+	f.Size = UDim2.new(0, w, 0, h)
+	f.Position = UDim2.new(0.5, -w / 2, 0.5, -h / 2)
+	f.BackgroundColor3 = Color3.fromRGB(15, 19, 30)
+	f.Visible = false
+	f.ZIndex = 20
+	f.Parent = screenGui
+	corner(f, 14)
+	stroke(f, strokeColor, 2)
 
+	local closeBtn = Instance.new("TextButton")
+	closeBtn.Size = UDim2.new(0, 110, 0, 34)
+	closeBtn.Position = UDim2.new(0.5, -55, 1, -44)
+	closeBtn.BackgroundColor3 = Color3.fromRGB(58, 68, 94)
+	closeBtn.TextColor3 = Color3.new(1, 1, 1)
+	closeBtn.Font = Enum.Font.GothamBold
+	closeBtn.TextSize = 13
+	closeBtn.Text = "CLOSE"
+	closeBtn.ZIndex = 22
+	closeBtn.Parent = f
+	corner(closeBtn, 8)
+	closeBtn.Activated:Connect(function()
+		SFX.Click:Play()
+		f.Visible = false
+	end)
+	return f, closeBtn
+end
+
+-- 1. Mandatory Dynamic Odds Modal
+local oddsModal = createModalFrame("OddsModal", 420, 330, Color3.fromRGB(156, 92, 255))
 local oddsBody = Instance.new("TextLabel")
-oddsBody.Size = UDim2.new(1, -32, 1, -70)
+oddsBody.Size = UDim2.new(1, -32, 1, -68)
 oddsBody.Position = UDim2.new(0, 16, 0, 16)
 oddsBody.BackgroundTransparency = 1
 oddsBody.TextColor3 = Color3.new(1, 1, 1)
@@ -165,18 +203,6 @@ oddsBody.TextXAlignment = Enum.TextXAlignment.Left
 oddsBody.TextYAlignment = Enum.TextYAlignment.Top
 oddsBody.ZIndex = 21
 oddsBody.Parent = oddsModal
-
-local closeOddsBtn = Instance.new("TextButton")
-closeOddsBtn.Size = UDim2.new(0, 120, 0, 36)
-closeOddsBtn.Position = UDim2.new(0.5, -60, 1, -46)
-closeOddsBtn.BackgroundColor3 = Color3.fromRGB(60, 70, 96)
-closeOddsBtn.TextColor3 = Color3.new(1, 1, 1)
-closeOddsBtn.Font = Enum.Font.GothamBold
-closeOddsBtn.TextSize = 14
-closeOddsBtn.Text = "CLOSE"
-closeOddsBtn.ZIndex = 21
-closeOddsBtn.Parent = oddsModal
-corner(closeOddsBtn, 8)
 
 local function refreshOddsModal()
 	local ctx: OddsCalculator.PlayerLuckContext = {
@@ -208,18 +234,238 @@ local function refreshOddsModal()
 	oddsBody.Text = table.concat(lines, "\n")
 end
 
+-- 2. 75-Streamer Index & Milestone Modal
+local indexModal = createModalFrame("IndexModal", 640, 440, Color3.fromRGB(235, 168, 42))
+local indexHeader = Instance.new("TextLabel")
+indexHeader.Size = UDim2.new(1, -24, 0, 28)
+indexHeader.Position = UDim2.new(0, 12, 0, 10)
+indexHeader.BackgroundTransparency = 1
+indexHeader.TextColor3 = Color3.new(1, 1, 1)
+indexHeader.Font = Enum.Font.GothamBlack
+indexHeader.TextSize = 18
+indexHeader.Text = "📖 STREAMER INDEX (0 / 75)"
+indexHeader.ZIndex = 21
+indexHeader.Parent = indexModal
+
+local milestoneRow = Instance.new("Frame")
+milestoneRow.Size = UDim2.new(1, -24, 0, 38)
+milestoneRow.Position = UDim2.new(0, 12, 0, 42)
+milestoneRow.BackgroundTransparency = 1
+milestoneRow.ZIndex = 21
+milestoneRow.Parent = indexModal
+
+local milestoneButtons: { [number]: TextButton } = {}
+for idx, m in ipairs(GameConfig.INDEX_MILESTONES) do
+	local mb = Instance.new("TextButton")
+	mb.Size = UDim2.new(0.25, -6, 1, 0)
+	mb.Position = UDim2.new((idx - 1) * 0.25, 3, 0, 0)
+	mb.BackgroundColor3 = Color3.fromRGB(36, 44, 68)
+	mb.TextColor3 = Color3.new(1, 1, 1)
+	mb.Font = Enum.Font.GothamBold
+	mb.TextSize = 11
+	mb.TextWrapped = true
+	mb.Text = string.format("🎁 %d/75\n%s", m.Count, m.Label)
+	mb.ZIndex = 22
+	mb.Parent = milestoneRow
+	corner(mb, 8)
+	milestoneButtons[m.Count] = mb
+	mb.Activated:Connect(function()
+		SFX.Click:Play()
+		Remotes.GetEvent("ClaimMilestone"):FireServer({ MilestoneCount = m.Count })
+	end)
+end
+
+local indexScroll = Instance.new("ScrollingFrame")
+indexScroll.Size = UDim2.new(1, -24, 1, -142)
+indexScroll.Position = UDim2.new(0, 12, 0, 88)
+indexScroll.BackgroundColor3 = Color3.fromRGB(10, 14, 24)
+indexScroll.BorderSizePixel = 0
+indexScroll.ScrollBarThickness = 6
+indexScroll.CanvasSize = UDim2.new(0, 0, 0, 25 * 44 + 12)
+indexScroll.ZIndex = 21
+indexScroll.Parent = indexModal
+corner(indexScroll, 8)
+
+local indexGrid = Instance.new("UIGridLayout")
+indexGrid.CellSize = UDim2.new(0.32, 0, 0, 38)
+indexGrid.CellPadding = UDim2.new(0.015, 0, 0, 6)
+indexGrid.Parent = indexScroll
+
+local indexCells: { [string]: TextLabel } = {}
+for i = 1, 75 do
+	local id = string.format("STR_%03d", i)
+	local cell = Instance.new("TextLabel")
+	cell.BackgroundColor3 = Color3.fromRGB(22, 28, 44)
+	cell.TextColor3 = Color3.fromRGB(140, 150, 175)
+	cell.Font = Enum.Font.GothamBold
+	cell.TextSize = 12
+	cell.Text = "🔒 ???"
+	cell.ZIndex = 22
+	cell.Parent = indexScroll
+	corner(cell, 6)
+	indexCells[id] = cell
+end
+
+local function refreshIndexModal()
+	indexHeader.Text = string.format("📖 STREAMER INDEX (%d / 75 DISCOVERED)", myProfile.DiscoveredCount or 0)
+	local disc = myProfile.DiscoveredStreamers or {}
+	for i = 1, 75 do
+		local id = string.format("STR_%03d", i)
+		local cell = indexCells[id]
+		local pub = StreamerPublicConfig.ROSTER[id]
+		if disc[id] and pub then
+			cell.Text = pub.DisplayName .. " (" .. pub.Rarity .. ")"
+			cell.TextColor3 = (GameConfig.RARITY_COLORS :: any)[pub.Rarity] or Color3.new(1, 1, 1)
+			cell.BackgroundColor3 = Color3.fromRGB(28, 38, 58)
+		else
+			cell.Text = id .. " • ???"
+			cell.TextColor3 = Color3.fromRGB(115, 125, 148)
+			cell.BackgroundColor3 = Color3.fromRGB(18, 22, 34)
+		end
+	end
+
+	local claimed = myProfile.ClaimedMilestones or {}
+	for count, mb in pairs(milestoneButtons) do
+		if claimed[tostring(count)] then
+			mb.BackgroundColor3 = Color3.fromRGB(42, 130, 74)
+		elseif (myProfile.DiscoveredCount or 0) >= count then
+			mb.BackgroundColor3 = Color3.fromRGB(235, 168, 38)
+		else
+			mb.BackgroundColor3 = Color3.fromRGB(36, 44, 68)
+		end
+	end
+end
+
+-- 3. Cash Cosmetics Shop Modal
+local shopModal = createModalFrame("ShopModal", 500, 390, Color3.fromRGB(228, 72, 132))
+local shopHeader = Instance.new("TextLabel")
+shopHeader.Size = UDim2.new(1, -24, 0, 30)
+shopHeader.Position = UDim2.new(0, 12, 0, 10)
+shopHeader.BackgroundTransparency = 1
+shopHeader.TextColor3 = Color3.new(1, 1, 1)
+shopHeader.Font = Enum.Font.GothamBlack
+shopHeader.TextSize = 18
+shopHeader.Text = "🪑 STREAMER SETUP & TITLE SHOP (F2P CASH)"
+shopHeader.ZIndex = 21
+shopHeader.Parent = shopModal
+
+local shopScroll = Instance.new("ScrollingFrame")
+shopScroll.Size = UDim2.new(1, -24, 1, -98)
+shopScroll.Position = UDim2.new(0, 12, 0, 44)
+shopScroll.BackgroundTransparency = 1
+shopScroll.BorderSizePixel = 0
+shopScroll.ScrollBarThickness = 6
+shopScroll.CanvasSize = UDim2.new(0, 0, 0, 380)
+shopScroll.ZIndex = 21
+shopScroll.Parent = shopModal
+
+local shopLayout = Instance.new("UIListLayout")
+shopLayout.Padding = UDim.new(0, 6)
+shopLayout.Parent = shopScroll
+
+local shopItemBtns: { [string]: TextButton } = {}
+for cosId, info in pairs(GameConfig.COSMETIC_SHOP) do
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(1, -10, 0, 40)
+	b.BackgroundColor3 = Color3.fromRGB(26, 32, 50)
+	b.TextColor3 = Color3.new(1, 1, 1)
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 13
+	b.Text = string.format("%s [%s] — 💵 %d", info.Name, info.Category, info.CostCash)
+	b.ZIndex = 22
+	b.Parent = shopScroll
+	corner(b, 8)
+	shopItemBtns[cosId] = b
+	b.Activated:Connect(function()
+		SFX.Click:Play()
+		Remotes.GetEvent("BuyCosmetic"):FireServer({ CosmeticId = cosId })
+	end)
+end
+
+local function refreshShopModal()
+	local owned = myProfile.OwnedCosmetics or {}
+	for cosId, btn in pairs(shopItemBtns) do
+		local info = (GameConfig.COSMETIC_SHOP :: any)[cosId]
+		if myProfile.EquippedChair == cosId or myProfile.EquippedTitle == info.Name then
+			btn.Text = "✅ EQUIPPED: " .. info.Name
+			btn.BackgroundColor3 = Color3.fromRGB(38, 148, 82)
+		elseif owned[cosId] then
+			btn.Text = "EQUIP " .. info.Name
+			btn.BackgroundColor3 = Color3.fromRGB(52, 88, 165)
+		else
+			btn.Text = string.format("%s [%s] — 💵 %d Cash", info.Name, info.Category, info.CostCash)
+			btn.BackgroundColor3 = Color3.fromRGB(26, 32, 50)
+		end
+	end
+end
+
+-- 4. Loss-Screen Streak Redemption Modal (Free Boss Bot vs Paid Instant Restore)
+local streakModal = createModalFrame("StreakModal", 440, 230, Color3.fromRGB(255, 78, 92))
+local streakTitle = Instance.new("TextLabel")
+streakTitle.Size = UDim2.new(1, -24, 0, 54)
+streakTitle.Position = UDim2.new(0, 12, 0, 14)
+streakTitle.BackgroundTransparency = 1
+streakTitle.TextColor3 = Color3.new(1, 1, 1)
+streakTitle.Font = Enum.Font.GothamBlack
+streakTitle.TextSize = 17
+streakTitle.TextWrapped = true
+streakTitle.Text = "💔 YOUR WIN STREAK IS AT RISK!"
+streakTitle.ZIndex = 21
+streakTitle.Parent = streakModal
+
+local freeBotRedeemBtn = Instance.new("TextButton")
+freeBotRedeemBtn.Size = UDim2.new(1, -32, 0, 44)
+freeBotRedeemBtn.Position = UDim2.new(0, 16, 0, 76)
+freeBotRedeemBtn.BackgroundColor3 = Color3.fromRGB(38, 186, 92)
+freeBotRedeemBtn.TextColor3 = Color3.new(1, 1, 1)
+freeBotRedeemBtn.Font = Enum.Font.GothamBlack
+freeBotRedeemBtn.TextSize = 14
+freeBotRedeemBtn.Text = "⚔️ BEAT REDEMPTION BOSS BOT (FREE)"
+freeBotRedeemBtn.ZIndex = 22
+freeBotRedeemBtn.Parent = streakModal
+corner(freeBotRedeemBtn, 10)
+
+local paidRestoreBtn = Instance.new("TextButton")
+paidRestoreBtn.Size = UDim2.new(1, -32, 0, 42)
+paidRestoreBtn.Position = UDim2.new(0, 16, 0, 128)
+paidRestoreBtn.BackgroundColor3 = Color3.fromRGB(235, 148, 32)
+paidRestoreBtn.TextColor3 = Color3.new(1, 1, 1)
+paidRestoreBtn.Font = Enum.Font.GothamBlack
+paidRestoreBtn.TextSize = 14
+paidRestoreBtn.Text = "⚡ INSTANT RESTORE (29 R$)"
+paidRestoreBtn.ZIndex = 22
+paidRestoreBtn.Parent = streakModal
+corner(paidRestoreBtn, 10)
+
+freeBotRedeemBtn.Activated:Connect(function()
+	streakModal.Visible = false
+	Remotes.GetEvent("TableAction"):FireServer({ Action = "StreakChoice", Choice = "FreeBotRedemption" })
+end)
+paidRestoreBtn.Activated:Connect(function()
+	streakModal.Visible = false
+	Remotes.GetEvent("TableAction"):FireServer({ Action = "StreakChoice", Choice = "PaidRestore" })
+end)
+
 oddsBtn.Activated:Connect(function()
+	SFX.Click:Play()
 	refreshOddsModal()
 	oddsModal.Visible = not oddsModal.Visible
 end)
-closeOddsBtn.Activated:Connect(function()
-	oddsModal.Visible = false
+indexBtn.Activated:Connect(function()
+	SFX.Click:Play()
+	refreshIndexModal()
+	indexModal.Visible = not indexModal.Visible
+end)
+shopBtn.Activated:Connect(function()
+	SFX.Click:Play()
+	refreshShopModal()
+	shopModal.Visible = not shopModal.Visible
 end)
 
--- Main Match Container
+-- Main Match Drafting Container
 local matchFrame = Instance.new("Frame")
 matchFrame.Size = UDim2.new(0, 860, 0, 500)
-matchFrame.Position = UDim2.new(0.5, -430, 0.5, -235)
+matchFrame.Position = UDim2.new(0.5, -430, 0.5, -230)
 matchFrame.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
 matchFrame.BackgroundTransparency = 0.08
 matchFrame.Visible = false
@@ -238,8 +484,8 @@ headerLabel.Text = "BUILD A STREAMER"
 headerLabel.Parent = matchFrame
 
 local trendingBanner = Instance.new("TextLabel")
-trendingBanner.Size = UDim2.new(0, 340, 0, 28)
-trendingBanner.Position = UDim2.new(0.5, -170, 0, 42)
+trendingBanner.Size = UDim2.new(0, 360, 0, 28)
+trendingBanner.Position = UDim2.new(0.5, -180, 0, 42)
 trendingBanner.BackgroundColor3 = Color3.fromRGB(255, 62, 85)
 trendingBanner.TextColor3 = Color3.new(1, 1, 1)
 trendingBanner.Font = Enum.Font.GothamBlack
@@ -258,7 +504,6 @@ timerLabel.TextSize = 28
 timerLabel.Text = "15"
 timerLabel.Parent = matchFrame
 
--- Center Rolled Card Display
 local centerCard = Instance.new("Frame")
 centerCard.Size = UDim2.new(0, 210, 0, 230)
 centerCard.Position = UDim2.new(0.5, -105, 0, 120)
@@ -268,19 +513,18 @@ corner(centerCard, 14)
 local centerCardStroke = stroke(centerCard, Color3.new(1, 1, 1), 3)
 
 local cardNameLabel = Instance.new("TextLabel")
-cardNameLabel.Size = UDim2.new(1, -16, 0, 32)
+cardNameLabel.Size = UDim2.new(1, -16, 0, 34)
 cardNameLabel.Position = UDim2.new(0, 8, 0, 14)
 cardNameLabel.BackgroundTransparency = 1
 cardNameLabel.TextColor3 = Color3.new(1, 1, 1)
 cardNameLabel.Font = Enum.Font.GothamBlack
-cardNameLabel.TextSize = 20
 cardNameLabel.TextScaled = true
 cardNameLabel.Text = "ROLLING..."
 cardNameLabel.Parent = centerCard
 
 local cardMetaLabel = Instance.new("TextLabel")
 cardMetaLabel.Size = UDim2.new(1, -16, 0, 24)
-cardMetaLabel.Position = UDim2.new(0, 8, 0, 48)
+cardMetaLabel.Position = UDim2.new(0, 8, 0, 50)
 cardMetaLabel.BackgroundTransparency = 1
 cardMetaLabel.TextColor3 = Color3.fromRGB(185, 200, 235)
 cardMetaLabel.Font = Enum.Font.GothamBold
@@ -289,8 +533,8 @@ cardMetaLabel.Text = ""
 cardMetaLabel.Parent = centerCard
 
 local cardTaglineLabel = Instance.new("TextLabel")
-cardTaglineLabel.Size = UDim2.new(1, -24, 0, 90)
-cardTaglineLabel.Position = UDim2.new(0, 12, 0, 84)
+cardTaglineLabel.Size = UDim2.new(1, -24, 0, 120)
+cardTaglineLabel.Position = UDim2.new(0, 12, 0, 82)
 cardTaglineLabel.BackgroundTransparency = 1
 cardTaglineLabel.TextColor3 = Color3.fromRGB(220, 228, 245)
 cardTaglineLabel.Font = Enum.Font.GothamMedium
@@ -300,16 +544,15 @@ cardTaglineLabel.Text = ""
 cardTaglineLabel.Parent = centerCard
 
 local statusPrompt = Instance.new("TextLabel")
-statusPrompt.Size = UDim2.new(0, 420, 0, 26)
-statusPrompt.Position = UDim2.new(0.5, -210, 0, 362)
+statusPrompt.Size = UDim2.new(0, 440, 0, 26)
+statusPrompt.Position = UDim2.new(0.5, -220, 0, 362)
 statusPrompt.BackgroundTransparency = 1
 statusPrompt.TextColor3 = Color3.fromRGB(255, 230, 110)
 statusPrompt.Font = Enum.Font.GothamBold
-statusPrompt.TextSize = 15
-statusPrompt.Text = "GLOWING SLOTS = TOP 2 STATS!"
+statusPrompt.TextSize = 14
+statusPrompt.Text = "✨ CYAN GLOW = THIS STREAMER'S TOP 2 STATS!"
 statusPrompt.Parent = matchFrame
 
--- Left Column (My 6 Stat Slots) & Right Column (Primary Opponent Slots + STEAL tags)
 local mySlotButtons: { [string]: TextButton } = {}
 local mySlotStrokes: { [string]: UIStroke } = {}
 local oppSlotButtons: { [string]: TextButton } = {}
@@ -326,7 +569,7 @@ for idx, statKey in ipairs(GameConfig.STAT_ORDER) do
 	btn.Font = Enum.Font.GothamBold
 	btn.TextSize = 14
 	btn.TextXAlignment = Enum.TextXAlignment.Left
-	btn.Text = "  " .. meta.Icon .. " " .. statKey .. " — [Select]"
+	btn.Text = "  " .. meta.Icon .. " " .. statKey
 	btn.Parent = matchFrame
 	corner(btn, 8)
 	mySlotStrokes[statKey] = stroke(btn, Color3.fromRGB(58, 70, 98), 2)
@@ -336,8 +579,8 @@ for idx, statKey in ipairs(GameConfig.STAT_ORDER) do
 		if not currentDraftState then
 			return
 		end
+		SFX.Click:Play()
 		if currentDraftState.Phase == "LastChance" and not currentDraftState.MyExtraSpin then
-			-- Shuffle swap mode
 			if not pendingShuffleSlot then
 				pendingShuffleSlot = statKey
 				showToast("Click second slot to swap with " .. statKey)
@@ -365,7 +608,7 @@ for idx, statKey in ipairs(GameConfig.STAT_ORDER) do
 	oppBtn.Font = Enum.Font.GothamBold
 	oppBtn.TextSize = 13
 	oppBtn.TextXAlignment = Enum.TextXAlignment.Right
-	oppBtn.Text = statKey .. " — Empty  "
+	oppBtn.Text = statKey .. " — ...  "
 	oppBtn.Parent = matchFrame
 	corner(oppBtn, 8)
 	stroke(oppBtn, Color3.fromRGB(90, 52, 72), 1.5)
@@ -374,6 +617,7 @@ for idx, statKey in ipairs(GameConfig.STAT_ORDER) do
 	oppBtn.Activated:Connect(function()
 		local targetSeatId = oppBtn:GetAttribute("TargetSeatId")
 		if type(targetSeatId) == "string" and targetSeatId ~= "" then
+			SFX.Steal:Play()
 			Remotes.GetEvent("UsePowerup"):FireServer({
 				Powerup = "Steal",
 				TargetSeatId = targetSeatId,
@@ -383,7 +627,7 @@ for idx, statKey in ipairs(GameConfig.STAT_ORDER) do
 	end)
 end
 
--- Contextual 3-Button Mobile Action Bar (Bottom of Match Frame)
+-- Contextual 3-Button Mobile Bar
 local actionBar = Instance.new("Frame")
 actionBar.Size = UDim2.new(0, 560, 0, 52)
 actionBar.Position = UDim2.new(0.5, -280, 1, -66)
@@ -392,7 +636,6 @@ actionBar.Parent = matchFrame
 
 local btnLeft = Instance.new("TextButton")
 btnLeft.Size = UDim2.new(0, 170, 1, 0)
-btnLeft.Position = UDim2.new(0, 0, 0, 0)
 btnLeft.BackgroundColor3 = Color3.fromRGB(235, 164, 36)
 btnLeft.TextColor3 = Color3.new(1, 1, 1)
 btnLeft.Font = Enum.Font.GothamBlack
@@ -408,7 +651,7 @@ btnCenter.BackgroundColor3 = Color3.fromRGB(38, 204, 92)
 btnCenter.TextColor3 = Color3.new(1, 1, 1)
 btnCenter.Font = Enum.Font.GothamBlack
 btnCenter.TextSize = 16
-btnCenter.Text = "🎲 REROLL (29 R$)"
+btnCenter.Text = "🎲 REROLL"
 btnCenter.Parent = actionBar
 corner(btnCenter, 12)
 
@@ -419,11 +662,10 @@ btnRight.BackgroundColor3 = Color3.fromRGB(228, 52, 72)
 btnRight.TextColor3 = Color3.new(1, 1, 1)
 btnRight.Font = Enum.Font.GothamBlack
 btnRight.TextSize = 14
-btnRight.Text = "🧲 STEAL (49 R$)"
+btnRight.Text = "🧲 STEAL"
 btnRight.Parent = actionBar
 corner(btnRight, 10)
 
--- Hints Popover (See Best 15 R$ | Reveal All 39 R$)
 local hintsPopover = Instance.new("Frame")
 hintsPopover.Size = UDim2.new(0, 190, 0, 92)
 hintsPopover.Position = UDim2.new(0.5, -280, 1, -166)
@@ -467,7 +709,40 @@ revealAllSubBtn.Activated:Connect(function()
 	Remotes.GetEvent("UsePowerup"):FireServer({ Powerup = "RevealAll" })
 end)
 
--- Caught in 4K / Clipped! Overlay (Clip-It Bazooka Safe Effect)
+-- Live 3D Showdown Overlay Banner (leaves center screen clear so players see the 3D Stage Cameos!)
+local showdownHudBanner = Instance.new("Frame")
+showdownHudBanner.Size = UDim2.new(0, 620, 0, 130)
+showdownHudBanner.Position = UDim2.new(0.5, -310, 1, -155)
+showdownHudBanner.BackgroundColor3 = Color3.fromRGB(14, 18, 30)
+showdownHudBanner.BackgroundTransparency = 0.12
+showdownHudBanner.Visible = false
+showdownHudBanner.ZIndex = 18
+showdownHudBanner.Parent = screenGui
+corner(showdownHudBanner, 14)
+stroke(showdownHudBanner, Color3.fromRGB(255, 198, 52), 2.5)
+
+local showdownBannerTitle = Instance.new("TextLabel")
+showdownBannerTitle.Size = UDim2.new(1, -24, 0, 34)
+showdownBannerTitle.Position = UDim2.new(0, 12, 0, 8)
+showdownBannerTitle.BackgroundTransparency = 1
+showdownBannerTitle.TextColor3 = Color3.fromRGB(255, 218, 68)
+showdownBannerTitle.Font = Enum.Font.GothamBlack
+showdownBannerTitle.TextSize = 20
+showdownBannerTitle.ZIndex = 19
+showdownBannerTitle.Parent = showdownHudBanner
+
+local showdownBannerDetails = Instance.new("TextLabel")
+showdownBannerDetails.Size = UDim2.new(1, -24, 0, 82)
+showdownBannerDetails.Position = UDim2.new(0, 12, 0, 42)
+showdownBannerDetails.BackgroundTransparency = 1
+showdownBannerDetails.TextColor3 = Color3.new(1, 1, 1)
+showdownBannerDetails.Font = Enum.Font.GothamBold
+showdownBannerDetails.TextSize = 15
+showdownBannerDetails.TextWrapped = true
+showdownBannerDetails.ZIndex = 19
+showdownBannerDetails.Parent = showdownHudBanner
+
+-- Caught in 4K Overlay
 local clippedOverlay = Instance.new("TextLabel")
 clippedOverlay.Size = UDim2.new(0, 520, 0, 120)
 clippedOverlay.Position = UDim2.new(0.5, -260, 0.25, 0)
@@ -481,8 +756,8 @@ clippedOverlay.Parent = screenGui
 corner(clippedOverlay, 16)
 stroke(clippedOverlay, Color3.new(1, 1, 1), 4)
 
--- Optional 3D Tag-In Rig Spawner (uses ReplicatedStorage.StreamerRigs if populated by Builder)
-local function spawnTagInCameoRig(streamerId: string, category: string, isWinner: boolean)
+-- Spawns 3D Streamer Rig on Center Stage & triggers procedural Motor6D + VFX Gag!
+local function spawnTagInCameoRig(streamerId: string, category: GameConfig.StatKey, isWinner: boolean)
 	local rigsFolder = ReplicatedStorage:FindFirstChild("StreamerRigs")
 	local stageAnchors = Workspace:FindFirstChild("StageRigAnchors")
 	if not rigsFolder or not stageAnchors then
@@ -498,39 +773,37 @@ local function spawnTagInCameoRig(streamerId: string, category: string, isWinner
 	clone:PivotTo(anchor.CFrame)
 	clone.Parent = Workspace
 
-	local hum = clone:FindFirstChildOfClass("Humanoid")
-	local animId = (GameConfig.SHARED_GAGS :: any)[category .. (if isWinner then "_Win" else "_Lose")]
-	if hum and type(animId) == "string" and animId ~= "rbxassetid://0" then
-		local animator = hum:FindFirstChildOfClass("Animator") or Instance.new("Animator", hum)
-		local anim = Instance.new("Animation")
-		anim.AnimationId = animId
-		local track = animator:LoadAnimation(anim)
-		track:Play()
-	end
+	RigAndGagGenerator.PlayCameoGag(clone, category, isWinner)
 
-	task.delay(GameConfig.TIMING.ClashCategorySeconds - 0.1, function()
-		clone:Destroy()
+	task.delay(GameConfig.TIMING.ClashCategorySeconds - 0.08, function()
+		if clone.Parent then
+			clone:Destroy()
+		end
 	end)
 end
 
+local lastRenderedCardId: string? = nil
+
 local function renderDraftHud(state: any)
 	currentDraftState = state
-	if state.Phase == "Idle" then
+	if state.Phase == "Idle" or state.Phase == "Showdown" then
 		matchFrame.Visible = false
-		matchBlur.Size = 0
+		if state.Phase == "Idle" then
+			matchBlur.Size = 0
+		end
 		return
 	end
 
 	matchFrame.Visible = true
-	matchBlur.Size = 14
+	matchBlur.Size = 12
 	trendingBanner.Text = "🔥 TRENDING: " .. string.upper(state.TrendingCategory) .. " (2x PTS!)"
 	timerLabel.Text = tostring(state.TimeRemaining)
 	timerLabel.TextColor3 = if state.TimeRemaining <= 5 then Color3.fromRGB(255, 72, 72) else Color3.new(1, 1, 1)
 
 	if state.Phase == "Queueing" then
-		headerLabel.Text = "WAITING FOR PLAYERS... (AI IN " .. tostring(state.TimeRemaining) .. "s)"
-		cardNameLabel.Text = "GET READY"
-		cardMetaLabel.Text = "Click Center Button to Start AI Now"
+		headerLabel.Text = "WAITING FOR PLAYERS... (AI BOT IN " .. tostring(state.TimeRemaining) .. "s)"
+		cardNameLabel.Text = "GET READY!"
+		cardMetaLabel.Text = "Tap below to start vs AI immediately"
 		cardTaglineLabel.Text = ""
 		btnLeft.Visible = false
 		btnRight.Visible = false
@@ -554,6 +827,12 @@ local function renderDraftHud(state: any)
 
 	currentDraftState.MyExtraSpin = (mySeat.ExtraSpinCardId ~= nil)
 	local activeCardId = mySeat.ExtraSpinCardId or mySeat.CurrentCardId
+	if activeCardId and activeCardId ~= lastRenderedCardId then
+		lastRenderedCardId = activeCardId
+		bestCategoryHint = nil
+		revealedStatsForCurrent = nil
+		SFX.Roll:Play()
+	end
 
 	if activeCardId then
 		local pub = StreamerPublicConfig.ROSTER[activeCardId]
@@ -569,7 +848,6 @@ local function renderDraftHud(state: any)
 		cardTaglineLabel.Text = ""
 	end
 
-	-- Update My 6 Stat Slots + Top-2 Glowing Tells!
 	local topTwoSet = {}
 	if mySeat.CurrentTopTwo then
 		for _, k in ipairs(mySeat.CurrentTopTwo) do
@@ -582,8 +860,7 @@ local function renderDraftHud(state: any)
 		local strk = mySlotStrokes[statKey]
 		local meta = (GameConfig.STAT_META :: any)[statKey]
 		local lockedId = mySeat.Slots[statKey]
-		local isTrending = (statKey == state.TrendingCategory)
-		local trendTag = if isTrending then " 🔥2x" else ""
+		local trendTag = if statKey == state.TrendingCategory then " 🔥2x" else ""
 
 		if lockedId then
 			local pub = StreamerPublicConfig.ROSTER[lockedId]
@@ -616,7 +893,6 @@ local function renderDraftHud(state: any)
 		end
 	end
 
-	-- Update Opponent Slots + STEAL / SHIELDED badges
 	local hasValidStealTarget = false
 	for _, statKey in ipairs(GameConfig.STAT_ORDER) do
 		local oppBtn = oppSlotButtons[statKey]
@@ -637,7 +913,6 @@ local function renderDraftHud(state: any)
 		end
 	end
 
-	-- Contextual 3-Button Mobile Bar (respects ArePaidRandomItemsRestricted!)
 	local restricted = myProfile.ArePaidRandomItemsRestricted == true
 	local freeRerolls = (myProfile.FreeTokens and myProfile.FreeTokens.Reroll) or 0
 	local creditRerolls = (myProfile.PaidCredits and myProfile.PaidCredits.Reroll) or 0
@@ -660,35 +935,28 @@ local function renderDraftHud(state: any)
 		end
 
 		btnRight.Visible = hasValidStealTarget
-		if freeSteals + creditSteals > 0 then
-			btnRight.Text = string.format("🧲 STEAL (FREE x%d)", freeSteals + creditSteals)
-		else
-			btnRight.Text = "🧲 STEAL (49 R$)"
-		end
+		btnRight.Text = if (freeSteals + creditSteals > 0)
+			then string.format("🧲 STEAL (FREE x%d)", freeSteals + creditSteals)
+			else "🧲 STEAL (49 R$)"
 
 	elseif state.Phase == "LastChance" then
 		headerLabel.Text = "⚡ LAST CHANCE BEFORE SHOWDOWN!"
 		hintsPopover.Visible = false
 		btnLeft.Visible = true
 		btnLeft.Text = "🔀 SHUFFLE (29 R$)"
-
-		if not restricted then
-			btnCenter.Visible = true
-			btnCenter.Text = "➕ +1 SPIN (49 R$)"
-		else
-			btnCenter.Visible = false
-		end
-
+		btnCenter.Visible = not restricted
+		btnCenter.Text = "➕ +1 SPIN (49 R$)"
 		btnRight.Visible = true
 		btnRight.Text = "▶ READY!"
 	end
 end
 
--- Button Actions
 quick1v1Btn.Activated:Connect(function()
+	SFX.Click:Play()
 	Remotes.GetEvent("TableAction"):FireServer({ Action = "QuickJoin1v1" })
 end)
 quick4PBtn.Activated:Connect(function()
+	SFX.Click:Play()
 	Remotes.GetEvent("TableAction"):FireServer({ Action = "QuickJoin4P" })
 end)
 
@@ -696,6 +964,7 @@ btnLeft.Activated:Connect(function()
 	if not currentDraftState then
 		return
 	end
+	SFX.Click:Play()
 	if currentDraftState.Phase == "Drafting" then
 		hintsPopoverOpen = not hintsPopoverOpen
 		hintsPopover.Visible = hintsPopoverOpen
@@ -708,6 +977,7 @@ btnCenter.Activated:Connect(function()
 	if not currentDraftState then
 		return
 	end
+	SFX.Click:Play()
 	if currentDraftState.Phase == "Queueing" then
 		Remotes.GetEvent("TableAction"):FireServer({ Action = "PlayAINow" })
 	elseif currentDraftState.Phase == "Drafting" then
@@ -721,6 +991,7 @@ btnRight.Activated:Connect(function()
 	if not currentDraftState then
 		return
 	end
+	SFX.Click:Play()
 	if currentDraftState.Phase == "LastChance" then
 		Remotes.GetEvent("TableAction"):FireServer({ Action = "ReadyShowdown" })
 	elseif currentDraftState.Phase == "Drafting" then
@@ -728,7 +999,6 @@ btnRight.Activated:Connect(function()
 	end
 end)
 
--- Remote Listeners
 Remotes.GetEvent("ProfileUpdated").OnClientEvent:Connect(function(profile)
 	myProfile = profile
 	statsPill.Text = string.format(
@@ -739,14 +1009,25 @@ Remotes.GetEvent("ProfileUpdated").OnClientEvent:Connect(function(profile)
 		profile.DiscoveredCount
 	)
 	refreshOddsModal()
+	if indexModal.Visible then
+		refreshIndexModal()
+	end
+	if shopModal.Visible then
+		refreshShopModal()
+	end
+
+	-- Surface Loss-Screen Streak Redemption Modal when a 5+ streak just broke!
+	local broken = profile.PendingBrokenStreak or 0
+	if broken >= 5 then
+		streakTitle.Text = string.format("💔 %d-WIN STREAK BROKEN!\nSave it now or win a Free Boss Bot Redemption match!", broken)
+		freeBotRedeemBtn.Visible = not profile.RedemptionUsedThisRun
+		local robuxCost = if broken >= 25 then 99 elseif broken >= 10 then 59 else 29
+		paidRestoreBtn.Text = string.format("⚡ INSTANT RESTORE (%d R$)", robuxCost)
+		streakModal.Visible = true
+	end
 end)
 
-Remotes.GetEvent("DraftStateUpdate").OnClientEvent:Connect(function(state)
-	-- Reset single-card hints when card changes
-	bestCategoryHint = nil
-	revealedStatsForCurrent = nil
-	renderDraftHud(state)
-end)
+Remotes.GetEvent("DraftStateUpdate").OnClientEvent:Connect(renderDraftHud)
 
 Remotes.GetEvent("PrivateStatReveal").OnClientEvent:Connect(function(payload)
 	if payload.Type == "SeeBest" then
@@ -761,39 +1042,60 @@ end)
 
 Remotes.GetEvent("ShowdownSequence").OnClientEvent:Connect(function(result)
 	hintsPopover.Visible = false
-	actionBar.Visible = false
-	headerLabel.Text = "⚡ SHOWDOWN!"
+	matchFrame.Visible = false
+	matchBlur.Size = 0
+	showdownHudBanner.Visible = true
+
+	-- Swoop camera onto the 3D Showdown Mainstage!
+	local cam = Workspace.CurrentCamera
+	local stageAnchors = Workspace:FindFirstChild("StageRigAnchors")
+	local camAnchor = stageAnchors and stageAnchors:FindFirstChild("StageCameraAnchor") :: BasePart?
+	if cam and camAnchor then
+		cam.CameraType = Enum.CameraType.Scriptable
+		TweenService:Create(cam, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			CFrame = camAnchor.CFrame,
+		}):Play()
+	end
 
 	task.spawn(function()
-		local runningPts: { [string]: number } = {}
 		for _, step in ipairs(result.Steps) do
-			local multTag = if step.IsTrending then " (🔥 2x PTS!)" else ""
-			trendingBanner.Text = "CLASHING: " .. string.upper(step.Category) .. multTag
+			SFX.Clash:Play()
+			local multTag = if step.IsTrending then " (🔥 2x POINTS!)" else " (1 PT)"
+			showdownBannerTitle.Text = "⚡ CLASH: " .. string.upper(step.Category) .. multTag
 
 			local lines = {}
+			local spawnedWin = false
+			local spawnedLose = false
 			for _, entry in ipairs(step.Entries) do
-				runningPts[entry.SeatId] = (runningPts[entry.SeatId] or 0) + entry.PointsAwarded
 				local pub = StreamerPublicConfig.ROSTER[entry.StreamerId]
 				local sName = if pub then pub.DisplayName else entry.StreamerId
 				local syn = if #entry.SynergyTags > 0 then (" [" .. table.concat(entry.SynergyTags, ", ") .. "]") else ""
 				table.insert(lines, string.format("%s: %d (+%.1f pts)%s", sName, entry.EffectiveStat, entry.PointsAwarded, syn))
 
 				local isWinner = table.find(step.WinningSeatIds, entry.SeatId) ~= nil
-				spawnTagInCameoRig(entry.StreamerId, step.Category, isWinner)
+				if isWinner and not spawnedWin then
+					spawnedWin = true
+					spawnTagInCameoRig(entry.StreamerId, step.Category, true)
+				elseif (not isWinner) and not spawnedLose then
+					spawnedLose = true
+					spawnTagInCameoRig(entry.StreamerId, step.Category, false)
+				end
 			end
 
-			cardNameLabel.Text = step.Category
-			cardMetaLabel.Text = if step.IsTrending then "🔥 DOUBLE POINTS!" else "1 PT TO WINNER"
-			cardTaglineLabel.Text = table.concat(lines, "\n")
+			showdownBannerDetails.Text = table.concat(lines, "\n")
 			task.wait(GameConfig.TIMING.ClashCategorySeconds)
 		end
 
 		local winner = result.Standings[1]
-		headerLabel.Text = string.format("🏆 WINNER: %s (%.1f PTS | AVG %.1f)", winner.DisplayName, winner.TotalPoints, winner.AvgScore)
-		task.wait(1.4)
-		actionBar.Visible = true
-		matchFrame.Visible = false
-		matchBlur.Size = 0
+		SFX.Victory:Play()
+		showdownBannerTitle.Text = string.format("🏆 WINNER: %s!", winner.DisplayName)
+		showdownBannerDetails.Text = string.format("Final Points: %.1f  •  Tiebreaker AVG: %.1f", winner.TotalPoints, winner.AvgScore)
+		task.wait(1.5)
+
+		showdownHudBanner.Visible = false
+		if cam then
+			cam.CameraType = Enum.CameraType.Custom
+		end
 	end)
 end)
 

@@ -167,6 +167,8 @@ function DataService.SyncToClient(player: Player)
 		WinStreak = data.WinStreak,
 		BestStreak = data.BestStreak,
 		LossStreak = data.LossStreak,
+		PendingBrokenStreak = data.PendingBrokenStreak,
+		RedemptionUsedThisRun = data.RedemptionUsedThisRun,
 		DiscoveredCount = DataService.CountDiscovered(data),
 		DiscoveredStreamers = data.DiscoveredStreamers,
 		ClaimedMilestones = data.ClaimedMilestones,
