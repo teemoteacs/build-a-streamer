@@ -4,20 +4,19 @@
 local Players = game:GetService("Players")
 
 local RateLimiter = {}
-RateLimiter.__index = RateLimiter
 
 export type Limiter = {
 	Allow: (self: Limiter, player: Player) -> boolean,
 }
 
-local allBuckets: { { [ number ]: { Count: number, WindowStart: number } } } = {}
+local allBuckets: { { [number]: { Count: number, WindowStart: number } } } = {}
 
 function RateLimiter.New(maxRequests: number, windowSeconds: number): Limiter
 	local state: { [number]: { Count: number, WindowStart: number } } = {}
 	table.insert(allBuckets, state)
 
-	local self = {}
-	function self:Allow(player: Player): boolean
+	local limiter = {} :: Limiter
+	function limiter.Allow(_self: Limiter, player: Player): boolean
 		local now = os.clock()
 		local entry = state[player.UserId]
 		if not entry or (now - entry.WindowStart) >= windowSeconds then
@@ -31,7 +30,7 @@ function RateLimiter.New(maxRequests: number, windowSeconds: number): Limiter
 		return true
 	end
 
-	return self
+	return limiter
 end
 
 Players.PlayerRemoving:Connect(function(player)

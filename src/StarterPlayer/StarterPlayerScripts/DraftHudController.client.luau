@@ -8,6 +8,7 @@
 -- - Left & Right 6-Slot Columns with Square Mini-Portrait Boxes, Cyan Top-2 Tells, & Overlaid Red "STEAL" Badges
 -- - Hybrid 2D + 3D Stage Showdown Sequence, 75-Card Photo Index, Cash Shop, Streak Redemption, & Odds Compliance Modal
 
+local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,6 +26,7 @@ local OddsCalculator = require(Shared:WaitForChild("OddsCalculator"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local RigAndGagGenerator = require(Shared:WaitForChild("RigAndGagGenerator"))
 local StreamerPublicConfig = require(Shared:WaitForChild("StreamerPublicConfig"))
+local UIKit = require(script.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
 
 local ALL_STREAMER_IDS: { string } = {}
 for id in pairs(StreamerPublicConfig.ROSTER) do
@@ -93,6 +95,7 @@ screenGui.Name = "BuildAStreamerHUD"
 screenGui.IgnoreGuiInset = true
 screenGui.ResetOnSpawn = false
 screenGui.DisplayOrder = 10
+screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 screenGui.Parent = playerGui
 
 local uiScale = Instance.new("UIScale")
@@ -234,6 +237,55 @@ local quick4PBtn = makeTopBtn("👑 4P FFA", -470, 106, Color3.fromRGB(66, 135, 
 local indexBtn = makeTopBtn("📖 INDEX", -356, 104, Color3.fromRGB(224, 148, 36))
 local shopBtn = makeTopBtn("🪑 SHOP", -244, 102, Color3.fromRGB(228, 72, 132))
 local oddsBtn = makeTopBtn("🍀 LUCK 1x [?]", -134, 134, Color3.fromRGB(145, 72, 255))
+local helpBtn = makeTopBtn("❓", 0, 96, Color3.fromRGB(70, 84, 120))
+
+-- LOBBY LAYOUT
+-- Roblox's own topbar (menu/chat buttons) sits in the top-left ~58px, and the old full-width bar collided with it.
+-- Currency moves to a top-center pill; actions move to a left-side icon dock (standard Roblox lobby layout).
+statsPill.Parent = screenGui
+statsPill.AnchorPoint = Vector2.new(0.5, 0)
+statsPill.Size = UDim2.new(0, 440, 0, 40)
+statsPill.Position = UDim2.new(0.5, 0, 0, math.max(8, GuiService:GetGuiInset().Y - 50))
+statsPill.Font = Enum.Font.GothamBlack
+statsPill.TextSize = 15
+UIKit.Shade(statsPill, 0.8)
+
+local lobbyDock = Instance.new("Frame")
+lobbyDock.Name = "LobbyDock"
+lobbyDock.AnchorPoint = Vector2.new(0, 0.5)
+lobbyDock.Position = UDim2.new(0, 12, 0.5, 24)
+lobbyDock.Size = UDim2.new(0, 96, 0, 84 + 5 * 68 + 5 * 8)
+lobbyDock.BackgroundTransparency = 1
+lobbyDock.Parent = screenGui
+
+local dockLayout = Instance.new("UIListLayout")
+dockLayout.SortOrder = Enum.SortOrder.LayoutOrder
+dockLayout.Padding = UDim.new(0, 8)
+dockLayout.Parent = lobbyDock
+
+local function dockify(btn: TextButton, order: number, label: string, height: number)
+	btn.Parent = lobbyDock
+	btn.LayoutOrder = order
+	btn.Size = UDim2.new(1, 0, 0, height)
+	btn.Text = label
+	btn.TextSize = if height > 70 then 15 else 13
+	btn.TextWrapped = true
+	UIKit.Shade(btn, 0.7)
+end
+
+dockify(quick1v1Btn, 1, "⚔️\nPLAY 1v1", 84)
+dockify(quick4PBtn, 2, "👑\n4P FFA", 68)
+dockify(indexBtn, 3, "📖\nINDEX", 68)
+dockify(shopBtn, 4, "🪑\nSHOP", 68)
+dockify(oddsBtn, 5, "🍀\nLUCK 1x", 68)
+dockify(helpBtn, 6, "❓\nHOW TO", 68)
+topLobbyBar:Destroy()
+
+-- The lobby HUD hides during drafting/showdown so the match has the whole screen.
+local function setLobbyHudVisible(visible: boolean)
+	lobbyDock.Visible = visible
+	statsPill.Visible = visible
+end
 
 -- Toast Notification
 local toastLabel = Instance.new("TextLabel")
@@ -249,15 +301,14 @@ toastLabel.Parent = screenGui
 corner(toastLabel, 8)
 stroke(toastLabel, Color3.fromRGB(255, 210, 75), 1.5)
 
+-- Toasts now stack and animate instead of overwriting one label.
+toastLabel:Destroy()
+local toaster = UIKit.NewToaster(screenGui)
 local function showToast(msg: string)
-	toastLabel.Text = msg
-	toastLabel.Visible = true
-	task.delay(3.2, function()
-		if toastLabel.Text == msg then
-			toastLabel.Visible = false
-		end
-	end)
+	toaster:Push(msg)
 end
+
+local modals = UIKit.NewModalManager(screenGui)
 
 -- Modal Builder
 local function createModalFrame(name: string, w: number, h: number, strokeColor: Color3): Frame
@@ -283,10 +334,31 @@ local function createModalFrame(name: string, w: number, h: number, strokeColor:
 	closeBtn.ZIndex = 27
 	closeBtn.Parent = f
 	corner(closeBtn, 8)
+	closeBtn.Name = "CloseBtn"
 	closeBtn.Activated:Connect(function()
 		SFX.Click:Play()
-		f.Visible = false
+		modals:Close()
 	end)
+
+	local xBtn = Instance.new("TextButton")
+	xBtn.Name = "XBtn"
+	xBtn.Size = UDim2.new(0, 32, 0, 32)
+	xBtn.Position = UDim2.new(1, -40, 0, 8)
+	xBtn.BackgroundColor3 = Color3.fromRGB(205, 52, 70)
+	xBtn.TextColor3 = Color3.new(1, 1, 1)
+	xBtn.Font = Enum.Font.GothamBlack
+	xBtn.TextSize = 16
+	xBtn.Text = "✕"
+	xBtn.ZIndex = 28
+	xBtn.Parent = f
+	corner(xBtn, 8)
+	xBtn.Activated:Connect(function()
+		SFX.Click:Play()
+		modals:Close()
+	end)
+
+	UIKit.Shade(f, 0.85)
+	modals:Register(f)
 	return f
 end
 
@@ -312,7 +384,7 @@ local function refreshOddsModal()
 		FirstMatchPityActive = (myProfile.MatchesPlayed or 0) == 0,
 	}
 	local _, mult = OddsCalculator.ResolveTierKey(ctx)
-	oddsBtn.Text = string.format("🍀 LUCK %.2gx [?]", mult)
+	oddsBtn.Text = string.format("🍀\nLUCK %.2gx", mult)
 
 	local dist = OddsCalculator.GetExactPercentages(ctx, false, false)
 	local lines = {
@@ -320,7 +392,7 @@ local function refreshOddsModal()
 		"----------------------------------------",
 	}
 	for _, rarity in ipairs(GameConfig.RARITY_ORDER) do
-		table.insert(lines, string.format("• %-10s : %5.1f%%", rarity, dist[rarity]))
+		table.insert(lines, string.format("• %-10s : %5.1f%%", rarity, (dist :: any)[rarity] :: number))
 	end
 	table.insert(lines, "----------------------------------------")
 	if ctx.ComebackPityActive then
@@ -557,28 +629,241 @@ paidRestoreBtn.Parent = streakModal
 corner(paidRestoreBtn, 10)
 
 freeBotRedeemBtn.Activated:Connect(function()
-	streakModal.Visible = false
+	modals:Close()
 	Remotes.GetEvent("TableAction"):FireServer({ Action = "StreakChoice", Choice = "FreeBotRedemption" })
 end)
 paidRestoreBtn.Activated:Connect(function()
-	streakModal.Visible = false
+	modals:Close()
 	Remotes.GetEvent("TableAction"):FireServer({ Action = "StreakChoice", Choice = "PaidRestore" })
+end)
+
+-- 5. How To Play (auto-opens on a player's very first visit)
+local howToModal = createModalFrame("HowToModal", 540, 380, Color3.fromRGB(66, 140, 255))
+local howTitle = Instance.new("TextLabel")
+howTitle.Size = UDim2.new(1, -24, 0, 36)
+howTitle.Position = UDim2.new(0, 12, 0, 12)
+howTitle.BackgroundTransparency = 1
+howTitle.TextColor3 = Color3.new(1, 1, 1)
+howTitle.Font = Enum.Font.GothamBlack
+howTitle.TextSize = 24
+howTitle.Text = "HOW TO PLAY"
+howTitle.ZIndex = 26
+howTitle.Parent = howToModal
+applyTextOutline(howTitle, 2)
+
+local HOW_TO_STEPS = {
+	{ Icon = "🎲", Color = Color3.fromRGB(66, 140, 255), Title = "SPIN", Body = "Each round rolls a random streamer. Cyan-glowing slots are that streamer's TOP 2 stats." },
+	{ Icon = "📌", Color = Color3.fromRGB(46, 204, 96), Title = "LOCK", Body = "Put every streamer in ONE of 6 slots. The 🔥 Trending slot is worth 2x points!" },
+	{ Icon = "⚡", Color = Color3.fromRGB(255, 206, 52), Title = "SHOWDOWN", Body = "Slots clash one by one. Most points wins Cash, Trophies and a win streak." },
+}
+for i, stepInfo in ipairs(HOW_TO_STEPS) do
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, -40, 0, 72)
+	row.Position = UDim2.new(0, 20, 0, 56 + (i - 1) * 80)
+	row.BackgroundColor3 = Color3.fromRGB(24, 30, 48)
+	row.ZIndex = 26
+	row.Parent = howToModal
+	corner(row, 12)
+
+	local badge = Instance.new("TextLabel")
+	badge.Size = UDim2.new(0, 56, 0, 56)
+	badge.Position = UDim2.new(0, 8, 0.5, -28)
+	badge.BackgroundColor3 = stepInfo.Color
+	badge.Text = stepInfo.Icon
+	badge.TextSize = 28
+	badge.Font = Enum.Font.GothamBlack
+	badge.ZIndex = 27
+	badge.Parent = row
+	corner(badge, 12)
+
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.new(1, -80, 0, 22)
+	t.Position = UDim2.new(0, 74, 0, 6)
+	t.BackgroundTransparency = 1
+	t.TextColor3 = stepInfo.Color
+	t.Font = Enum.Font.GothamBlack
+	t.TextSize = 17
+	t.TextXAlignment = Enum.TextXAlignment.Left
+	t.Text = string.format("%d. %s", i, stepInfo.Title)
+	t.ZIndex = 27
+	t.Parent = row
+
+	local b = Instance.new("TextLabel")
+	b.Size = UDim2.new(1, -84, 0, 40)
+	b.Position = UDim2.new(0, 74, 0, 28)
+	b.BackgroundTransparency = 1
+	b.TextColor3 = Color3.fromRGB(205, 214, 238)
+	b.Font = Enum.Font.GothamBold
+	b.TextSize = 13
+	b.TextWrapped = true
+	b.TextXAlignment = Enum.TextXAlignment.Left
+	b.TextYAlignment = Enum.TextYAlignment.Top
+	b.Text = stepInfo.Body
+	b.ZIndex = 27
+	b.Parent = row
+end
+local howClose = howToModal:FindFirstChild("CloseBtn") :: TextButton?
+if howClose then
+	howClose.Text = "LET'S GO!"
+	howClose.BackgroundColor3 = Color3.fromRGB(46, 204, 96)
+end
+
+-- 6. Match Results (shown after every showdown)
+local resultsModal = createModalFrame("ResultsModal", 440, 330, Color3.fromRGB(255, 206, 52))
+local resultsTitle = Instance.new("TextLabel")
+resultsTitle.Size = UDim2.new(1, -24, 0, 48)
+resultsTitle.Position = UDim2.new(0, 12, 0, 16)
+resultsTitle.BackgroundTransparency = 1
+resultsTitle.TextColor3 = Color3.fromRGB(255, 206, 52)
+resultsTitle.Font = Enum.Font.GothamBlack
+resultsTitle.TextSize = 34
+resultsTitle.ZIndex = 26
+resultsTitle.Parent = resultsModal
+applyTextOutline(resultsTitle, 2.6)
+
+local resultsSub = Instance.new("TextLabel")
+resultsSub.Size = UDim2.new(1, -24, 0, 22)
+resultsSub.Position = UDim2.new(0, 12, 0, 64)
+resultsSub.BackgroundTransparency = 1
+resultsSub.TextColor3 = Color3.fromRGB(200, 210, 235)
+resultsSub.Font = Enum.Font.GothamBold
+resultsSub.TextSize = 15
+resultsSub.ZIndex = 26
+resultsSub.Parent = resultsModal
+
+local function makeRewardRow(y: number, color: Color3): TextLabel
+	local r = Instance.new("TextLabel")
+	r.Size = UDim2.new(1, -60, 0, 42)
+	r.Position = UDim2.new(0, 30, 0, y)
+	r.BackgroundColor3 = Color3.fromRGB(24, 30, 48)
+	r.TextColor3 = color
+	r.Font = Enum.Font.GothamBlack
+	r.TextSize = 19
+	r.ZIndex = 26
+	r.Parent = resultsModal
+	corner(r, 10)
+	return r
+end
+local cashRow = makeRewardRow(100, Color3.fromRGB(92, 240, 128))
+local trophyRow = makeRewardRow(150, Color3.fromRGB(255, 206, 52))
+local streakRow = makeRewardRow(200, Color3.fromRGB(255, 132, 72))
+local resultsContinue = resultsModal:FindFirstChild("CloseBtn") :: TextButton?
+if resultsContinue then
+	resultsContinue.Text = "CONTINUE"
+	resultsContinue.BackgroundColor3 = Color3.fromRGB(46, 204, 96)
+end
+
+local resultsState: any = nil
+local pendingStreakPrompt: number? = nil
+local lastPromptedBroken = 0
+local shownOnboarding = false
+
+local function openStreakPrompt()
+	local broken = pendingStreakPrompt
+	if not broken then
+		return
+	end
+	pendingStreakPrompt = nil
+	streakTitle.Text = string.format("💔 %d-WIN STREAK BROKEN!\nSave it now or win a Free Boss Bot Redemption match!", broken)
+	freeBotRedeemBtn.Visible = not myProfile.RedemptionUsedThisRun
+	local robuxCost = if broken >= 25 then 99 elseif broken >= 10 then 59 else 29
+	paidRestoreBtn.Text = string.format("⚡ INSTANT RESTORE (%d R$)", robuxCost)
+	modals:Open(streakModal)
+end
+
+local function beginResultsTracking(result: any)
+	local myId = tostring(localPlayer.UserId)
+	resultsState = nil
+	for _, row in ipairs(result.Standings) do
+		if row.SeatId == myId then
+			resultsState = {
+				Placement = row.Placement,
+				Points = row.TotalPoints,
+				Avg = row.AvgScore,
+				Count = #result.Standings,
+				Pre = {
+					Cash = myProfile.Cash or 0,
+					Trophies = myProfile.Trophies or 0,
+					Streak = myProfile.WinStreak or 0,
+				},
+			}
+		end
+	end
+end
+
+local function signed(n: number): string
+	return (if n >= 0 then "+" else "") .. tostring(n)
+end
+
+local function refreshResultsRewards()
+	if not resultsState then
+		return
+	end
+	local pre = resultsState.Pre
+	local dCash = (myProfile.Cash or 0) - pre.Cash
+	local dTrophies = (myProfile.Trophies or 0) - pre.Trophies
+	-- Payouts land a moment after the showdown ends; this refreshes again when ProfileUpdated arrives.
+	cashRow.Text = if dCash ~= 0 then ("💵 " .. signed(dCash) .. " Cash") else "💵 Counting cash..."
+	trophyRow.Text = "🏆 " .. signed(dTrophies) .. " Trophies"
+	streakRow.Text = string.format("🔥 Win Streak: %d → %d", pre.Streak, myProfile.WinStreak or 0)
+end
+
+local function showResults()
+	if not resultsState then
+		setLobbyHudVisible(true)
+		return
+	end
+	local placement = resultsState.Placement
+	if placement == 1 then
+		resultsTitle.Text = "🏆 VICTORY!"
+		resultsTitle.TextColor3 = Color3.fromRGB(255, 206, 52)
+		SFX.Victory:Play()
+	elseif placement == 2 and resultsState.Count > 2 then
+		resultsTitle.Text = "🥈 2ND PLACE"
+		resultsTitle.TextColor3 = Color3.fromRGB(205, 215, 235)
+	else
+		resultsTitle.Text = "💀 DEFEAT"
+		resultsTitle.TextColor3 = Color3.fromRGB(255, 82, 96)
+	end
+	local placeText = if resultsState.Count > 2 then string.format("Place %d of %d  •  ", placement, resultsState.Count) else ""
+	resultsSub.Text = string.format("%s%.1f pts  •  AVG %.1f", placeText, resultsState.Points, resultsState.Avg)
+	refreshResultsRewards()
+	modals:Open(resultsModal)
+
+	local token = resultsState
+	task.delay(10, function()
+		if modals.Current == resultsModal and resultsState == token then
+			modals:Close()
+		end
+	end)
+end
+
+modals:SetOnClose(resultsModal, function()
+	resultsState = nil
+	setLobbyHudVisible(true)
+	if pendingStreakPrompt and modals.Current == nil then
+		openStreakPrompt()
+	end
 end)
 
 oddsBtn.Activated:Connect(function()
 	SFX.Click:Play()
 	refreshOddsModal()
-	oddsModal.Visible = not oddsModal.Visible
+	modals:Toggle(oddsModal)
 end)
 indexBtn.Activated:Connect(function()
 	SFX.Click:Play()
 	refreshIndexModal()
-	indexModal.Visible = not indexModal.Visible
+	modals:Toggle(indexModal)
 end)
 shopBtn.Activated:Connect(function()
 	SFX.Click:Play()
 	refreshShopModal()
-	shopModal.Visible = not shopModal.Visible
+	modals:Toggle(shopModal)
+end)
+helpBtn.Activated:Connect(function()
+	SFX.Click:Play()
+	modals:Toggle(howToModal)
 end)
 
 --------------------------------------------------------------------------------
@@ -641,6 +926,10 @@ local timerOutline = Instance.new("UIStroke")
 timerOutline.Color = Color3.fromRGB(16, 18, 28)
 timerOutline.Thickness = 3.2
 timerOutline.Parent = timerLabel
+
+-- Draining timer bar under the countdown (kept narrower than the gap between the two avatar heads)
+local timerBar = UIKit.NewProgressBar(matchOverlay, UDim2.new(0, 170, 0, 8), UDim2.new(0.5, -85, 0, 120))
+local phaseMaxTime: { [string]: number } = {}
 
 -- TWIN SQUARE PORTRAIT CARDS + GOLDEN COMIC "VS" BADGE (Center Stage!)
 type BigHeroCardWidget = {
@@ -782,6 +1071,103 @@ vsBadge.ZIndex = 8
 vsBadge.Parent = matchOverlay
 corner(vsBadge, 14)
 stroke(vsBadge, Color3.fromRGB(16, 18, 26), 4)
+
+-- 4-PLAYER RIVAL SWITCHER
+-- 4P FFA used to show only the first rival. Tap a rival chip to view (and steal from) their board.
+local focusedOppSeatId: string? = nil
+local requestRerender: () -> () = function() end
+
+local oppStrip = Instance.new("Frame")
+oppStrip.Size = UDim2.new(0, 3 * 156 + 2 * 8, 0, 54)
+oppStrip.Position = UDim2.new(0.5, -(3 * 156 + 2 * 8) / 2, 0, 432)
+oppStrip.BackgroundTransparency = 1
+oppStrip.Visible = false
+oppStrip.Parent = matchOverlay
+
+local stripLayout = Instance.new("UIListLayout")
+stripLayout.FillDirection = Enum.FillDirection.Horizontal
+stripLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+stripLayout.SortOrder = Enum.SortOrder.LayoutOrder
+stripLayout.Padding = UDim.new(0, 8)
+stripLayout.Parent = oppStrip
+
+type OppChip = { Button: TextButton, Avatar: ImageLabel, NameLbl: TextLabel, Info: TextLabel, Stroke: UIStroke }
+local oppChips: { OppChip } = {}
+for i = 1, 3 do
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(0, 156, 1, 0)
+	b.BackgroundColor3 = Color3.fromRGB(22, 27, 44)
+	b.AutoButtonColor = false
+	b.Text = ""
+	b.LayoutOrder = i
+	b.Visible = false
+	b.Parent = oppStrip
+	corner(b, 10)
+	local st = stroke(b, Color3.fromRGB(70, 80, 110), 2)
+
+	local av = Instance.new("ImageLabel")
+	av.Size = UDim2.new(0, 40, 0, 40)
+	av.Position = UDim2.new(0, 7, 0.5, -20)
+	av.BackgroundColor3 = Color3.fromRGB(14, 18, 30)
+	av.Parent = b
+	corner(av, 99)
+
+	local nm = Instance.new("TextLabel")
+	nm.Size = UDim2.new(1, -60, 0, 20)
+	nm.Position = UDim2.new(0, 54, 0, 7)
+	nm.BackgroundTransparency = 1
+	nm.TextColor3 = Color3.new(1, 1, 1)
+	nm.Font = Enum.Font.GothamBlack
+	nm.TextSize = 13
+	nm.TextXAlignment = Enum.TextXAlignment.Left
+	nm.TextTruncate = Enum.TextTruncate.AtEnd
+	nm.Parent = b
+
+	local info = Instance.new("TextLabel")
+	info.Size = UDim2.new(1, -60, 0, 18)
+	info.Position = UDim2.new(0, 54, 0, 27)
+	info.BackgroundTransparency = 1
+	info.TextColor3 = Color3.fromRGB(180, 192, 222)
+	info.Font = Enum.Font.GothamBold
+	info.TextSize = 11
+	info.TextXAlignment = Enum.TextXAlignment.Left
+	info.Parent = b
+
+	oppChips[i] = { Button = b, Avatar = av, NameLbl = nm, Info = info, Stroke = st }
+	b.Activated:Connect(function()
+		local sid = b:GetAttribute("SeatId")
+		if type(sid) == "string" then
+			SFX.Click:Play()
+			focusedOppSeatId = sid
+			requestRerender()
+		end
+	end)
+end
+
+local function refreshOpponentStrip(opponents: { any }, focused: any)
+	local multi = #opponents > 1
+	oppStrip.Visible = multi
+	for i, chip in ipairs(oppChips) do
+		local o = opponents[i]
+		if o and multi then
+			chip.Button.Visible = true
+			chip.Button:SetAttribute("SeatId", o.SeatId)
+			chip.NameLbl.Text = o.DisplayName
+			local locked = 0
+			for _ in pairs(o.Slots) do
+				locked += 1
+			end
+			chip.Info.Text = string.format("%d/6 locked%s", locked, if o.StealShielded then "  •  🛡️" else "")
+			local uid = tonumber(o.SeatId)
+			chip.Avatar.Image = if uid then string.format("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150", uid) else ""
+			local isFocus = focused ~= nil and focused.SeatId == o.SeatId
+			chip.Stroke.Color = if isFocus then Color3.fromRGB(255, 208, 48) else Color3.fromRGB(70, 80, 110)
+			chip.Stroke.Thickness = if isFocus then 3 else 2
+		else
+			chip.Button.Visible = false
+		end
+	end
+end
 
 -- "NEW STREAMER! INDEX N / 75" Discovery Banner (below cards)
 local discoveryBanner = Instance.new("TextLabel")
@@ -1249,16 +1635,29 @@ local function renderDraftHud(state: any)
 		matchOverlay.Visible = false
 		if state.Phase == "Idle" then
 			matchBlur.Size = 0
+			setLobbyHudVisible(true)
 		end
 		return
 	end
 
 	matchOverlay.Visible = true
 	matchBlur.Size = 15
+	setLobbyHudVisible(false)
+	if modals.Current and modals.Current ~= resultsModal then
+		modals:Close()
+	end
 	modeSubtitle.Text = if state.MaxSeats == 4 then "4-PLAYER FFA MODE" else "DEFAULT 1V1 MODE"
 	trendingPill.Text = "🔥 TRENDING: " .. string.upper(state.TrendingCategory) .. " (2x PTS!)"
 	timerLabel.Text = tostring(state.TimeRemaining)
 	timerLabel.TextColor3 = if state.TimeRemaining <= 5 then Color3.fromRGB(255, 68, 68) else Color3.new(1, 1, 1)
+
+	local phaseKey = tostring(state.TableId) .. "_" .. tostring(state.Phase) .. "_" .. tostring(state.Round)
+	local maxT: number = phaseMaxTime[phaseKey] or 0
+	if maxT == 0 or state.TimeRemaining > maxT then
+		maxT = math.max(state.TimeRemaining, 1)
+		phaseMaxTime[phaseKey] = maxT
+	end
+	timerBar:Set(state.TimeRemaining / maxT)
 
 	if state.Phase == "Queueing" then
 		statusPrompt.Text = "WAITING FOR PLAYERS... (AI BOT IN " .. tostring(state.TimeRemaining) .. "s)"
@@ -1274,17 +1673,25 @@ local function renderDraftHud(state: any)
 	end
 
 	local mySeat: any = nil
-	local primaryOpp: any = nil
+	local opponents: { any } = {}
 	for _, s in ipairs(state.Seats) do
 		if s.SeatId == tostring(localPlayer.UserId) then
 			mySeat = s
-		elseif not primaryOpp then
-			primaryOpp = s
+		else
+			table.insert(opponents, s)
 		end
 	end
 	if not mySeat then
 		return
 	end
+
+	local primaryOpp: any = opponents[1]
+	for _, o in ipairs(opponents) do
+		if o.SeatId == focusedOppSeatId then
+			primaryOpp = o
+		end
+	end
+	refreshOpponentStrip(opponents, primaryOpp)
 
 	-- Avatar Headshots above Twin Cards
 	myCenterCard.PlayerNameTag.Text = mySeat.DisplayName
@@ -1448,6 +1855,12 @@ local function renderDraftHud(state: any)
 	end
 end
 
+requestRerender = function()
+	if currentDraftState then
+		renderDraftHud(currentDraftState)
+	end
+end
+
 quick1v1Btn.Activated:Connect(function()
 	SFX.Click:Play()
 	Remotes.GetEvent("TableAction"):FireServer({ Action = "QuickJoin1v1" })
@@ -1514,13 +1927,29 @@ Remotes.GetEvent("ProfileUpdated").OnClientEvent:Connect(function(profile)
 		refreshShopModal()
 	end
 
+	-- Only prompt once per broken streak (this handler fires on every profile sync, which used to re-open
+	-- the streak modal on every card roll), and never on top of the results screen.
 	local broken = profile.PendingBrokenStreak or 0
-	if broken >= 5 then
-		streakTitle.Text = string.format("💔 %d-WIN STREAK BROKEN!\nSave it now or win a Free Boss Bot Redemption match!", broken)
-		freeBotRedeemBtn.Visible = not profile.RedemptionUsedThisRun
-		local robuxCost = if broken >= 25 then 99 elseif broken >= 10 then 59 else 29
-		paidRestoreBtn.Text = string.format("⚡ INSTANT RESTORE (%d R$)", robuxCost)
-		streakModal.Visible = true
+	if broken >= 5 and broken ~= lastPromptedBroken then
+		lastPromptedBroken = broken
+		pendingStreakPrompt = broken
+		if modals.Current == nil and not resultsState then
+			openStreakPrompt()
+		end
+	elseif broken == 0 then
+		lastPromptedBroken = 0
+		pendingStreakPrompt = nil
+	end
+
+	if resultsState and modals.Current == resultsModal then
+		refreshResultsRewards()
+	end
+
+	if not shownOnboarding then
+		shownOnboarding = true
+		if (profile.MatchesPlayed or 0) == 0 and modals.Current == nil then
+			modals:Open(howToModal)
+		end
 	end
 end)
 
@@ -1543,21 +1972,243 @@ Remotes.GetEvent("OpenClientModal").OnClientEvent:Connect(function(payload)
 	end
 	if payload.Modal == "Shop" then
 		refreshShopModal()
-		shopModal.Visible = true
+		modals:Open(shopModal)
 	elseif payload.Modal == "Odds" then
 		refreshOddsModal()
-		oddsModal.Visible = true
+		modals:Open(oddsModal)
 	elseif payload.Modal == "Index" then
 		refreshIndexModal()
-		indexModal.Visible = true
+		modals:Open(indexModal)
 	end
 end)
+
+--------------------------------------------------------------------------------
+-- SHOWDOWN SCOREBOARD
+-- Replaces the old text dump: one column per player with avatar, live points, and a 3x2 grid of
+-- category cells that fill in (portrait + stat, green = won, red = lost) as each clash resolves.
+--------------------------------------------------------------------------------
+local scoreboardPanel = Instance.new("Frame")
+scoreboardPanel.Name = "ShowdownScoreboard"
+scoreboardPanel.Size = UDim2.new(0, 680, 0, 200)
+scoreboardPanel.Position = UDim2.new(0.5, -340, 1, -210)
+scoreboardPanel.BackgroundColor3 = Color3.fromRGB(14, 18, 30)
+scoreboardPanel.BackgroundTransparency = 0.08
+scoreboardPanel.Visible = false
+scoreboardPanel.ZIndex = 20
+scoreboardPanel.Parent = screenGui
+corner(scoreboardPanel, 14)
+stroke(scoreboardPanel, Color3.fromRGB(255, 204, 48), 2)
+
+type ScoreCell = { Frame: Frame, Stroke: UIStroke, Portrait: PortraitPair, Value: TextLabel, Synergy: TextLabel }
+type ScoreColumn = { Root: Frame, Stroke: UIStroke, Points: TextLabel, PointsScale: UIScale, Cells: { [string]: ScoreCell } }
+local scoreColumns: { [string]: ScoreColumn } = {}
+
+local function formatPoints(v: number): string
+	return if v % 1 == 0 then string.format("%d", v) else string.format("%.1f", v)
+end
+
+local function buildScoreboard(result: any)
+	for _, child in ipairs(scoreboardPanel:GetChildren()) do
+		if child:IsA("Frame") then
+			child:Destroy()
+		end
+	end
+	table.clear(scoreColumns)
+
+	local names: { [string]: string } = {}
+	for _, row in ipairs(result.Standings) do
+		names[row.SeatId] = row.DisplayName
+	end
+	local order: { string } = {}
+	local firstStep = result.Steps[1]
+	if firstStep then
+		for _, e in ipairs(firstStep.Entries) do
+			table.insert(order, e.SeatId)
+		end
+	end
+
+	local n = math.max(#order, 1)
+	local gap = 8
+	local colW = math.floor((680 - 16 - gap * (n - 1)) / n)
+	local myId = tostring(localPlayer.UserId)
+
+	for idx, seatId in ipairs(order) do
+		local col = Instance.new("Frame")
+		col.Size = UDim2.new(0, colW, 1, -16)
+		col.Position = UDim2.new(0, 8 + (idx - 1) * (colW + gap), 0, 8)
+		col.BackgroundColor3 = Color3.fromRGB(24, 30, 48)
+		col.Parent = scoreboardPanel
+		corner(col, 10)
+		local colStroke = stroke(col, if seatId == myId then Color3.fromRGB(66, 160, 255) else Color3.fromRGB(60, 70, 96), 2)
+
+		local avatar = Instance.new("ImageLabel")
+		avatar.Size = UDim2.new(0, 34, 0, 34)
+		avatar.Position = UDim2.new(0, 6, 0, 6)
+		avatar.BackgroundColor3 = Color3.fromRGB(14, 18, 30)
+		avatar.Parent = col
+		corner(avatar, 99)
+		local uid = tonumber(seatId)
+		if uid then
+			avatar.Image = string.format("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150", uid)
+		end
+
+		local nameLbl = Instance.new("TextLabel")
+		nameLbl.Size = UDim2.new(1, -104, 0, 18)
+		nameLbl.Position = UDim2.new(0, 46, 0, 6)
+		nameLbl.BackgroundTransparency = 1
+		nameLbl.TextColor3 = Color3.new(1, 1, 1)
+		nameLbl.Font = Enum.Font.GothamBlack
+		nameLbl.TextSize = 13
+		nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+		nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
+		nameLbl.Text = names[seatId] or seatId
+		nameLbl.Parent = col
+
+		local tagLbl = Instance.new("TextLabel")
+		tagLbl.Size = UDim2.new(1, -104, 0, 14)
+		tagLbl.Position = UDim2.new(0, 46, 0, 24)
+		tagLbl.BackgroundTransparency = 1
+		tagLbl.TextColor3 = if seatId == myId then Color3.fromRGB(110, 180, 255) else Color3.fromRGB(160, 170, 195)
+		tagLbl.Font = Enum.Font.GothamBold
+		tagLbl.TextSize = 11
+		tagLbl.TextXAlignment = Enum.TextXAlignment.Left
+		tagLbl.Text = if seatId == myId then "YOU" elseif uid == nil then "AI BOT" else "RIVAL"
+		tagLbl.Parent = col
+
+		local pts = Instance.new("TextLabel")
+		pts.Size = UDim2.new(0, 54, 0, 34)
+		pts.Position = UDim2.new(1, -60, 0, 6)
+		pts.BackgroundTransparency = 1
+		pts.TextColor3 = Color3.fromRGB(255, 214, 64)
+		pts.Font = Enum.Font.GothamBlack
+		pts.TextSize = 28
+		pts.TextXAlignment = Enum.TextXAlignment.Right
+		pts.Text = "0"
+		pts.Parent = col
+		applyTextOutline(pts, 2)
+		local ptsScale = Instance.new("UIScale")
+		ptsScale.Parent = pts
+
+		local cells: { [string]: ScoreCell } = {}
+		local cellGap = 4
+		local cellW = math.floor((colW - 12 - cellGap * 2) / 3)
+		local cellH = 66
+		for ci, statKey in ipairs(GameConfig.STAT_ORDER) do
+			local r = math.floor((ci - 1) / 3)
+			local c = (ci - 1) % 3
+			local isTrending = statKey == result.TrendingCategory
+
+			local cell = Instance.new("Frame")
+			cell.Size = UDim2.new(0, cellW, 0, cellH)
+			cell.Position = UDim2.new(0, 6 + c * (cellW + cellGap), 0, 46 + r * (cellH + cellGap))
+			cell.BackgroundColor3 = Color3.fromRGB(18, 22, 36)
+			cell.Parent = col
+			corner(cell, 8)
+			local cellStroke = stroke(cell, if isTrending then Color3.fromRGB(255, 120, 60) else Color3.fromRGB(48, 56, 78), 1.5)
+
+			local side = math.max(16, math.min(cellW - 8, cellH - 24))
+			local port = createPortraitBox(cell, UDim2.new(0, side, 0, side), UDim2.new(0.5, -side / 2, 0, 3), 6)
+
+			local icon = Instance.new("TextLabel")
+			icon.Size = UDim2.new(0, 18, 0, 18)
+			icon.Position = UDim2.new(0, 1, 0, 1)
+			icon.BackgroundTransparency = 1
+			icon.TextSize = 12
+			icon.Text = (GameConfig.STAT_META :: any)[statKey].Icon .. (if isTrending then "2x" else "")
+			icon.TextColor3 = Color3.new(1, 1, 1)
+			icon.Font = Enum.Font.GothamBlack
+			icon.TextXAlignment = Enum.TextXAlignment.Left
+			icon.ZIndex = 5
+			icon.Parent = cell
+
+			local value = Instance.new("TextLabel")
+			value.Size = UDim2.new(1, 0, 0, 18)
+			value.Position = UDim2.new(0, 0, 1, -19)
+			value.BackgroundTransparency = 1
+			value.TextColor3 = Color3.fromRGB(110, 120, 145)
+			value.Font = Enum.Font.GothamBlack
+			value.TextSize = 14
+			value.Text = "?"
+			value.ZIndex = 5
+			value.Parent = cell
+			applyTextOutline(value, 1.4)
+
+			local syn = Instance.new("TextLabel")
+			syn.Size = UDim2.new(0, 16, 0, 16)
+			syn.Position = UDim2.new(1, -17, 0, 1)
+			syn.BackgroundTransparency = 1
+			syn.Text = "✦"
+			syn.TextColor3 = Color3.fromRGB(255, 120, 230)
+			syn.Font = Enum.Font.GothamBlack
+			syn.TextSize = 14
+			syn.Visible = false
+			syn.ZIndex = 6
+			syn.Parent = cell
+
+			cells[statKey] = { Frame = cell, Stroke = cellStroke, Portrait = port, Value = value, Synergy = syn }
+		end
+
+		scoreColumns[seatId] = { Root = col, Stroke = colStroke, Points = pts, PointsScale = ptsScale, Cells = cells }
+	end
+	scoreboardPanel.Visible = true
+end
+
+local function applyScoreboardStep(step: any, runningPts: { [string]: number })
+	local synergyNote: string? = nil
+	for _, entry in ipairs(step.Entries) do
+		local col = scoreColumns[entry.SeatId]
+		if col then
+			local cell = col.Cells[step.Category]
+			if cell then
+				local won = table.find(step.WinningSeatIds, entry.SeatId) ~= nil
+				setPortraitStreamer(cell.Portrait, entry.StreamerId)
+				cell.Value.Text = tostring(entry.EffectiveStat)
+				cell.Value.TextColor3 = Color3.new(1, 1, 1)
+				cell.Stroke.Color = if won then Color3.fromRGB(70, 230, 120) else Color3.fromRGB(150, 60, 75)
+				cell.Stroke.Thickness = if won then 2.6 else 1.6
+				cell.Frame.BackgroundColor3 = if won then Color3.fromRGB(24, 58, 40) else Color3.fromRGB(44, 22, 30)
+				if #entry.SynergyTags > 0 then
+					cell.Synergy.Visible = true
+					synergyNote = synergyNote or entry.SynergyTags[1]
+				end
+			end
+			col.Points.Text = formatPoints(runningPts[entry.SeatId] or 0)
+			col.PointsScale.Scale = 1.35
+			TweenService:Create(col.PointsScale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		end
+	end
+	if synergyNote then
+		showdownBannerTitle.Text ..= "   " .. synergyNote
+	end
+end
+
+local function markScoreboardWinner(seatId: string)
+	for sid, col in pairs(scoreColumns) do
+		if sid == seatId then
+			col.Stroke.Color = Color3.fromRGB(255, 206, 52)
+			col.Stroke.Thickness = 3.5
+		else
+			col.Root.BackgroundTransparency = 0.35
+		end
+	end
+end
 
 Remotes.GetEvent("ShowdownSequence").OnClientEvent:Connect(function(result)
 	hintsPopover.Visible = false
 	matchOverlay.Visible = false
 	matchBlur.Size = 0
+	setLobbyHudVisible(false)
+	if modals.Current then
+		modals:Close()
+	end
+	beginResultsTracking(result)
+
+	-- Banner becomes a slim caption above the scoreboard; the 3D stage stays visible above both.
+	showdownHudBanner.Size = UDim2.new(0, 680, 0, 46)
+	showdownHudBanner.Position = UDim2.new(0.5, -340, 1, -264)
+	showdownBannerDetails.Visible = false
 	showdownHudBanner.Visible = true
+	buildScoreboard(result)
 
 	local cam = Workspace.CurrentCamera
 	local stageAnchors = Workspace:FindFirstChild("StageRigAnchors")
@@ -1600,19 +2251,23 @@ Remotes.GetEvent("ShowdownSequence").OnClientEvent:Connect(function(result)
 			end
 
 			showdownBannerDetails.Text = table.concat(lines, "\n")
+			applyScoreboardStep(step, runningPts)
 			task.wait(GameConfig.TIMING.ClashCategorySeconds)
 		end
 
 		local winner = result.Standings[1]
 		SFX.Victory:Play()
 		showdownBannerTitle.Text = string.format("🏆 WINNER: %s!", winner.DisplayName)
+		markScoreboardWinner(winner.SeatId)
 		showdownBannerDetails.Text = string.format("Final Points: %.1f  •  Tiebreaker AVG SCORE: %.1f", winner.TotalPoints, winner.AvgScore)
 		task.wait(1.5)
 
 		showdownHudBanner.Visible = false
+		scoreboardPanel.Visible = false
 		if cam then
 			cam.CameraType = Enum.CameraType.Custom
 		end
+		showResults()
 	end)
 end)
 
@@ -1630,3 +2285,43 @@ Remotes.GetEvent("ClipItEffect").OnClientEvent:Connect(function(payload)
 		clippedOverlay.Visible = false
 	end)
 end)
+
+-- Bottom-Right Live Stream Chat Emote Bar (visible in Lobby & during 3D Showdown!)
+local chatReactionBar = Instance.new("Frame")
+chatReactionBar.Name = "ChatReactionBar"
+chatReactionBar.AnchorPoint = Vector2.new(1, 1)
+chatReactionBar.Position = UDim2.new(1, -14, 1, -14)
+chatReactionBar.Size = UDim2.new(0, 232, 0, 42)
+chatReactionBar.BackgroundTransparency = 1
+chatReactionBar.Parent = screenGui
+
+local chatLayout = Instance.new("UIListLayout")
+chatLayout.FillDirection = Enum.FillDirection.Horizontal
+chatLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+chatLayout.Padding = UDim.new(0, 6)
+chatLayout.Parent = chatReactionBar
+
+for _, rInfo in ipairs({
+	{ Key = "W", Label = "💬 W", Color = Color3.fromRGB(42, 188, 96) },
+	{ Key = "L", Label = "💀 L", Color = Color3.fromRGB(218, 54, 72) },
+	{ Key = "HYPE", Label = "🔥 CLIP", Color = Color3.fromRGB(238, 154, 34) },
+}) do
+	local rb = Instance.new("TextButton")
+	rb.Size = UDim2.new(0, 72, 1, 0)
+	rb.BackgroundColor3 = rInfo.Color
+	rb.TextColor3 = Color3.new(1, 1, 1)
+	rb.Font = Enum.Font.GothamBlack
+	rb.TextSize = 13
+	rb.Text = rInfo.Label
+	rb.Parent = chatReactionBar
+	corner(rb, 10)
+	UIKit.Shade(rb, 0.75)
+	applyTextOutline(rb, 1.4)
+	rb.Activated:Connect(function()
+		SFX.Click:Play()
+		Remotes.GetEvent("ChatReaction"):FireServer({ Reaction = rInfo.Key })
+	end)
+end
+
+-- Hover grow + press squish on every button, including ones created later (chips, modal buttons).
+UIKit.AutoFeedback(screenGui)

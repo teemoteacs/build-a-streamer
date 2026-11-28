@@ -3,18 +3,19 @@
 
 local GameConfig = {}
 
-export type StatKey = "Popularity" | "Wealth" | "Comedy" | "Influence" | "Drama" | "Grind"
-export type PlatformKey = "Twich" | "Kickoff" | "BloxTube" | "Shorts"
-export type RarityKey = "Common" | "Rare" | "Epic" | "Legendary" | "Mythic" | "Secret"
+export type StatKey = string
+export type PlatformKey = string
+export type RarityKey = string
 
-GameConfig.STAT_ORDER = {
+local STAT_ORDER: { StatKey } = {
 	"Popularity",
 	"Wealth",
 	"Comedy",
 	"Influence",
 	"Drama",
 	"Grind",
-} :: { StatKey }
+}
+GameConfig.STAT_ORDER = STAT_ORDER
 
 GameConfig.STAT_META = {
 	Popularity = { Icon = "👑", Color = Color3.fromRGB(255, 196, 45), WinAnimKey = "Popularity_Win", LoseAnimKey = "Popularity_Lose" },
@@ -25,14 +26,15 @@ GameConfig.STAT_META = {
 	Grind      = { Icon = "🎧", Color = Color3.fromRGB(178, 102, 255),WinAnimKey = "Grind_Win",      LoseAnimKey = "Grind_Lose" },
 }
 
-GameConfig.RARITY_ORDER = {
+local RARITY_ORDER: { RarityKey } = {
 	"Common",
 	"Rare",
 	"Epic",
 	"Legendary",
 	"Mythic",
 	"Secret",
-} :: { RarityKey }
+}
+GameConfig.RARITY_ORDER = RARITY_ORDER
 
 GameConfig.RARITY_COLORS = {
 	Common    = Color3.fromRGB(195, 203, 214),
@@ -93,19 +95,35 @@ GameConfig.TROPHY_RANKS = {
 	{ Name = "Hall of Clout",   MinTrophies = 1500, CashMultiplier = 1.50 },
 }
 
-GameConfig.INDEX_MILESTONES = {
+export type IndexMilestone = {
+	Count: number,
+	RewardType: string,
+	Label: string,
+	Cash: number?,
+	FreeRerolls: number?,
+	FreeSteals: number?,
+	CosmeticId: string?,
+	BonusLuck: number?,
+	Title: string?,
+}
+
+local INDEX_MILESTONES: { IndexMilestone } = {
 	{ Count = 10, RewardType = "CashAndReroll", Cash = 1000, FreeRerolls = 1, Label = "+1,000 Cash & +1 Free Reroll" },
 	{ Count = 25, RewardType = "CosmeticAndSteal", CosmeticId = "Chair_RGBRingLight", FreeSteals = 1, Label = "RGB Ring-Light Chair & +1 Free Steal" },
 	{ Count = 50, RewardType = "CollectorLuck", BonusLuck = 0.25, Label = "Permanent +0.25x Collector Luck" },
 	{ Count = 75, RewardType = "MaxIndexFlex", CosmeticId = "Chair_DiamondFeastDesk", Title = "100% INDEXED", Label = "Diamond Feast Desk & Golden Title" },
 }
+GameConfig.INDEX_MILESTONES = INDEX_MILESTONES
+
+export type GamepassInfo = { Id: number, PriceRobux: number, Name: string }
 
 -- Replace 0 placeholders with real Studio Developer Product & GamePass IDs before publishing
-GameConfig.GAMEPASSES = {
+local GAMEPASSES: { [string]: GamepassInfo } = {
 	ProRooftopVIP = { Id = 0, PriceRobux = 99,  Name = "Instant Pro Rooftop VIP" },
 	MythicLuck2x  = { Id = 0, PriceRobux = 149, Name = "2x Mythic Luck" },
 	ClipItBazooka = { Id = 0, PriceRobux = 199, Name = "Clip-It Paparazzi Bazooka" },
 }
+GameConfig.GAMEPASSES = GAMEPASSES
 
 GameConfig.DEV_PRODUCTS = {
 	SeeBest          = { Id = 0, PriceRobux = 15, Name = "See Best Stat", IsRandom = false },

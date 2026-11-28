@@ -19,6 +19,7 @@ local EVENT_NAMES = {
 	"BuyCosmetic",       -- Client -> Server: { CosmeticId = string }
 	"ClipItEffect",      -- Server -> Target Client: triggers 2s "CAUGHT IN 4K / CLIPPED!" camera frame
 	"OpenClientModal",   -- Server -> Client: { Modal = "Shop" | "Odds" | "Index" } from physical 3D stands
+	"ChatReaction",      -- Client -> Server: { Reaction = "W" | "L" | "HYPE" } pops 3D stream chat bubble overhead
 	"ToastNotification", -- Server -> Client: { Message = string, Color = Color3? }
 }
 

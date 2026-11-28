@@ -154,11 +154,77 @@ function DataService.GetProfile(player: Player): PlayerProfileData?
 	return profiles[player.UserId]
 end
 
+function DataService.GetRankName(trophies: number): string
+	local name = GameConfig.TROPHY_RANKS[1].Name
+	for _, rank in ipairs(GameConfig.TROPHY_RANKS) do
+		if trophies >= rank.MinTrophies then
+			name = rank.Name
+		end
+	end
+	return name
+end
+
+function DataService.RefreshOverheadTag(player: Player)
+	local data = profiles[player.UserId]
+	local char = player.Character
+	local head = char and char:FindFirstChild("Head") :: BasePart?
+	if not data or not head then
+		return
+	end
+
+	local existingBb = head:FindFirstChild("StreamerRankBillboard") :: BillboardGui?
+	local bb: BillboardGui
+	if existingBb then
+		bb = existingBb
+	else
+		local created = Instance.new("BillboardGui")
+		created.Name = "StreamerRankBillboard"
+		created.Size = UDim2.new(0, 220, 0, 52)
+		created.StudsOffset = Vector3.new(0, 2.7, 0)
+		created.MaxDistance = 90
+		created.Parent = head
+
+		local topLine = Instance.new("TextLabel")
+		topLine.Name = "TopLine"
+		topLine.Size = UDim2.new(1, 0, 0, 24)
+		topLine.BackgroundTransparency = 1
+		topLine.TextColor3 = Color3.fromRGB(255, 214, 64)
+		topLine.TextStrokeTransparency = 0.15
+		topLine.Font = Enum.Font.GothamBlack
+		topLine.TextSize = 14
+		topLine.Parent = created
+
+		local subLine = Instance.new("TextLabel")
+		subLine.Name = "SubLine"
+		subLine.Size = UDim2.new(1, 0, 0, 20)
+		subLine.Position = UDim2.new(0, 0, 0, 24)
+		subLine.BackgroundTransparency = 1
+		subLine.TextColor3 = Color3.fromRGB(220, 232, 255)
+		subLine.TextStrokeTransparency = 0.2
+		subLine.Font = Enum.Font.GothamBold
+		subLine.TextSize = 12
+		subLine.Parent = created
+		bb = created
+	end
+
+	local topLbl = bb:FindFirstChild("TopLine") :: TextLabel?
+	local subLbl = bb:FindFirstChild("SubLine") :: TextLabel?
+	local rankStr = DataService.GetRankName(data.Trophies)
+	local titleSuffix = if data.EquippedTitle ~= "" then (" • [" .. data.EquippedTitle .. "]") else ""
+	if topLbl then
+		topLbl.Text = "🎬 " .. rankStr .. titleSuffix
+	end
+	if subLbl then
+		subLbl.Text = string.format("🏆 %d  |  🔥 Streak: %d  |  %dW", data.Trophies, data.WinStreak, data.Wins)
+	end
+end
+
 function DataService.SyncToClient(player: Player)
 	local data = profiles[player.UserId]
 	if not data then
 		return
 	end
+	DataService.RefreshOverheadTag(player)
 	Remotes.GetEvent("ProfileUpdated"):FireClient(player, {
 		Cash = data.Cash,
 		Trophies = data.Trophies,
@@ -276,7 +342,7 @@ function DataService.SavePlayer(playerId: number, releaseLock: boolean): boolean
 
 	local snapshot = deepCopy(data)
 	local ok = pcall(function()
-		store:UpdateAsync("u_" .. tostring(playerId), function(existing)
+		store:UpdateAsync("u_" .. tostring(playerId), function(existing: any): any
 			if type(existing) == "table" and existing._LockOwner and existing._LockOwner ~= SERVER_SESSION_ID then
 				local age = os.time() - (tonumber(existing._LockTime) or 0)
 				if age < SESSION_LOCK_EXPIRY_SECONDS then
@@ -304,7 +370,7 @@ function DataService.LoadPlayer(player: Player)
 		local claimed = false
 		for _ = 1, 3 do
 			local ok, result = pcall(function()
-				return store:UpdateAsync("u_" .. tostring(player.UserId), function(existing)
+				return store:UpdateAsync("u_" .. tostring(player.UserId), function(existing: any): any
 					-- Migrate legacy unwrapped table if encountered
 					local inner = if type(existing) == "table" and existing.Data then existing.Data else existing
 					if type(existing) == "table" and existing._LockOwner and existing._LockOwner ~= SERVER_SESSION_ID then

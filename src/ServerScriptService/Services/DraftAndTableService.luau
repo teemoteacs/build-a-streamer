@@ -450,11 +450,11 @@ local function runMatchLoop(session: TableSession)
 		for _, seat in ipairs(session.Seats) do
 			if seat.CurrentCardId then
 				local chosen = seat.SelectedSlotThisRound
-				if not chosen or seat.Slots[chosen] then
-					local open = getOpenSlots(seat)
-					chosen = open[rng:NextInteger(1, #open)]
-				end
-				seat.Slots[chosen] = seat.CurrentCardId
+				local open = getOpenSlots(seat)
+				local finalSlot: string = if chosen and not seat.Slots[chosen]
+					then chosen
+					else open[rng:NextInteger(1, #open)]
+				seat.Slots[finalSlot] = seat.CurrentCardId
 				seat.CurrentCardId = nil
 				seat.CurrentTopTwo = nil
 				seat.SelectedSlotThisRound = nil
@@ -661,12 +661,12 @@ function DraftAndTableService.SeatPlayer(player: Player, tableId: string, isRede
 		broadcastTableState(session)
 
 		task.spawn(function()
-			while session.Phase == "Queueing" and session.TimeRemaining > 0 and #session.Seats < session.MaxSeats do
+			while (session.Phase :: string) == "Queueing" and session.TimeRemaining > 0 and #session.Seats < session.MaxSeats do
 				task.wait(1)
 				session.TimeRemaining -= 1
 				broadcastTableState(session)
 			end
-			if session.Phase == "Queueing" and #session.Seats > 0 then
+			if (session.Phase :: string) == "Queueing" and #session.Seats > 0 then
 				runMatchLoop(session)
 			end
 		end)

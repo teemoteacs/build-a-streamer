@@ -21,6 +21,8 @@ Thumbs.db
 !.vscode/settings.json
 !.vscode/extensions.json
 
-# Build artifacts
+# Build artifacts & local analyzer binaries
 /build/
 /dist/
+/tools/
+*.lock

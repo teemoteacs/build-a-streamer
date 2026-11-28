@@ -6,10 +6,18 @@ local GameConfig = require(script.Parent.GameConfig)
 
 local OddsCalculator = {}
 
-export type LuckTierKey = "Base_1x" | "Collector_1_25x" | "Pass_2x" | "PassAndCollector_2_25x"
+export type LuckTierKey = string
 
--- Exact percentage tables (each row sums to exactly 100.0%)
-local WEIGHT_TABLES: { [LuckTierKey]: { [GameConfig.RarityKey]: number } } = {
+export type RarityDistribution = {
+	Common: number,
+	Rare: number,
+	Epic: number,
+	Legendary: number,
+	Mythic: number,
+	Secret: number,
+}
+
+local WEIGHT_TABLES: { [LuckTierKey]: RarityDistribution } = {
 	Base_1x = {
 		Common = 48.0,
 		Rare = 28.0,
@@ -47,28 +55,31 @@ local WEIGHT_TABLES: { [LuckTierKey]: { [GameConfig.RarityKey]: number } } = {
 export type PlayerLuckContext = {
 	Has2xLuckPass: boolean,
 	HasCollectorBonus: boolean,
-	ComebackPityActive: boolean, -- True when LossStreak >= 2 (Round 3 guaranteed Epic+)
-	FirstMatchPityActive: boolean, -- True on Match #1 vs AI (Round 4 guaranteed Mythic)
+	ComebackPityActive: boolean,
+	FirstMatchPityActive: boolean,
 }
 
 function OddsCalculator.ResolveTierKey(ctx: PlayerLuckContext): (LuckTierKey, number)
+	local key: LuckTierKey = "Base_1x"
+	local mult = 1.0
 	if ctx.Has2xLuckPass and ctx.HasCollectorBonus then
-		return "PassAndCollector_2_25x", 2.25
+		key = "PassAndCollector_2_25x"
+		mult = 2.25
 	elseif ctx.Has2xLuckPass then
-		return "Pass_2x", 2.0
+		key = "Pass_2x"
+		mult = 2.0
 	elseif ctx.HasCollectorBonus then
-		return "Collector_1_25x", 1.25
+		key = "Collector_1_25x"
+		mult = 1.25
 	end
-	return "Base_1x", 1.0
+	return key, mult
 end
 
--- Returns exact percentage distribution (summing to 100.0) for a given round & player state.
--- If isComebackPityRound is true, Common & Rare become 0% and Epic+ weights are normalized to 100%.
 function OddsCalculator.GetExactPercentages(
 	ctx: PlayerLuckContext,
 	isComebackPityRound: boolean?,
 	isFirstMatchMythicRound: boolean?
-): { [GameConfig.RarityKey]: number }
+): RarityDistribution
 	if isFirstMatchMythicRound then
 		return {
 			Common = 0,
@@ -87,7 +98,6 @@ function OddsCalculator.GetExactPercentages(
 		return table.clone(base)
 	end
 
-	-- Normalize Epic, Legendary, Mythic, Secret to 100%
 	local epicPlusSum = base.Epic + base.Legendary + base.Mythic + base.Secret
 	return {
 		Common = 0,
@@ -108,14 +118,15 @@ function OddsCalculator.RollRarity(
 	local dist = OddsCalculator.GetExactPercentages(ctx, isComebackPityRound, isFirstMatchMythicRound)
 	local total = 0
 	for _, rarity in ipairs(GameConfig.RARITY_ORDER) do
-		total += dist[rarity]
+		total += (dist :: any)[rarity] :: number
 	end
 
 	local roll = rng:NextNumber(0, total)
 	local cumulative = 0
 	for _, rarity in ipairs(GameConfig.RARITY_ORDER) do
-		cumulative += dist[rarity]
-		if roll <= cumulative and dist[rarity] > 0 then
+		local w = (dist :: any)[rarity] :: number
+		cumulative += w
+		if roll <= cumulative and w > 0 then
 			return rarity
 		end
 	end
