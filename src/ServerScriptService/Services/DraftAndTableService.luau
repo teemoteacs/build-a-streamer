@@ -17,6 +17,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local StreamerPublicConfig = require(ReplicatedStorage.Shared.StreamerPublicConfig)
 local StreamerSecretStats = require(ServerStorage.Private.StreamerSecretStats)
 
+local BattleService = require(script.Parent.BattleService)
 local ComplianceAndAnalytics = require(script.Parent.ComplianceAndAnalytics)
 local DataService = require(script.Parent.DataService)
 local MonetizationService = require(script.Parent.MonetizationService)
@@ -41,6 +42,7 @@ type SeatState = {
 	ShuffleUnlocked: boolean,
 	ExtraSpinCardId: string?,
 	ReadyForShowdown: boolean,
+	BotSkill: string?, -- "Easy" | "Normal" | "Hard" (GameConfig.BOT_SKILL), bots only
 }
 
 type TableSession = {
@@ -75,15 +77,18 @@ local function buildLuckContext(player: Player?): OddsCalculator.PlayerLuckConte
 	return {
 		Has2xLuckPass = DataService.HasPass(player, "MythicLuck2x"),
 		HasCollectorBonus = if profile then profile.HasCollectorLuck else false,
-		ComebackPityActive = if profile then (profile.LossStreak >= GameConfig.PITY.ConsecutiveLossesForComeback) else false,
+		ComebackPityActive = if profile
+			then (profile.LossStreak >= GameConfig.PITY.ConsecutiveLossesForComeback)
+			else false,
 		FirstMatchPityActive = if profile then (profile.MatchesPlayed == 0) else false,
 	}
 end
 
 local function rollStreamerForSeat(seat: SeatState, roundNum: number, excludeId: string?): string
 	local ctx = buildLuckContext(seat.Player)
-	local isFirstMatchMythic = ctx.FirstMatchPityActive and (roundNum == GameConfig.PITY.FirstMatchGuaranteedMythicRound)
-	local isComebackRound = (not isFirstMatchMythic)
+	local isFirstMatchMythic = ctx.FirstMatchPityActive
+		and (roundNum == GameConfig.PITY.FirstMatchGuaranteedMythicRound)
+	local isComebackRound = not isFirstMatchMythic
 		and ctx.ComebackPityActive
 		and (roundNum == GameConfig.PITY.ComebackGuaranteedRound)
 
@@ -115,25 +120,56 @@ local function getOpenSlots(seat: SeatState): { GameConfig.StatKey }
 	return open
 end
 
-local function chooseSmartBotSlot(seat: SeatState, streamerId: string, trending: GameConfig.StatKey): GameConfig.StatKey
+-- Roster-wide mean per stat, used by Hard bots to judge comparative advantage ("this card is unusually good at X").
+local ROSTER_STAT_MEAN: { [string]: number } = {}
+do
+	local n = 0
+	for _, stats in pairs(StreamerSecretStats.STATS) do
+		n += 1
+		for _, key in ipairs(GameConfig.STAT_ORDER) do
+			ROSTER_STAT_MEAN[key] = (ROSTER_STAT_MEAN[key] or 0) + (stats :: any)[key]
+		end
+	end
+	for _, key in ipairs(GameConfig.STAT_ORDER) do
+		ROSTER_STAT_MEAN[key] /= math.max(n, 1)
+	end
+end
+
+-- Best open slot for a card. `useAdvantage` scores (value - roster mean) instead of raw value.
+local function bestOpenSlot(
+	seat: SeatState,
+	streamerId: string,
+	trending: GameConfig.StatKey,
+	useAdvantage: boolean
+): GameConfig.StatKey
 	local open = getOpenSlots(seat)
 	local stats = StreamerSecretStats.GetStats(streamerId)
-	-- Bot uses realistic Top-2 intuition 75% of the time so matches feel authentic & winnable
-	if rng:NextNumber() < 0.75 then
-		local bestSlot = open[1]
-		local bestVal = -1
-		for _, slotKey in ipairs(open) do
-			local v = (stats :: any)[slotKey] :: number
-			if slotKey == trending then
-				v += 8
-			end
-			if v > bestVal then
-				bestVal = v
-				bestSlot = slotKey
-			end
+	local bestSlot = open[1]
+	local bestVal = -math.huge
+	for _, slotKey in ipairs(open) do
+		local v = (stats :: any)[slotKey] :: number
+		if useAdvantage then
+			v -= ROSTER_STAT_MEAN[slotKey]
 		end
-		return bestSlot
+		if slotKey == trending then
+			v += 8
+		end
+		if v > bestVal then
+			bestVal = v
+			bestSlot = slotKey
+		end
 	end
+	return bestSlot
+end
+
+-- Bot slot choice by skill level (GameConfig.BOT_SKILL): Easy / Normal / Hard.
+local function chooseSmartBotSlot(seat: SeatState, streamerId: string, trending: GameConfig.StatKey): GameConfig.StatKey
+	local skill = (GameConfig.BOT_SKILL :: any)[seat.BotSkill or GameConfig.BOT_SKILL.DefaultSkill]
+		or GameConfig.BOT_SKILL.Normal
+	if rng:NextNumber() < skill.BestPickChance then
+		return bestOpenSlot(seat, streamerId, trending, skill.UsesBattleWeights)
+	end
+	local open = getOpenSlots(seat)
 	return open[rng:NextInteger(1, #open)]
 end
 
@@ -200,7 +236,12 @@ local function findSeatForPlayer(player: Player): (TableSession?, SeatState?)
 end
 
 -- Executes a STEAL (Swap + Steal Shield + Victim +1 Free Reroll Next Match) inside session mutex
-local function executeStealSwap(session: TableSession, thiefSeat: SeatState, targetSeatId: string, statKey: GameConfig.StatKey): boolean
+local function executeStealSwap(
+	session: TableSession,
+	thiefSeat: SeatState,
+	targetSeatId: string,
+	statKey: GameConfig.StatKey
+): boolean
 	if session.MutexLocked or (session.Phase ~= "Drafting" and session.Phase ~= "LastChance") then
 		return false
 	end
@@ -308,7 +349,6 @@ local function applyPowerupInMatch(player: Player, productKey: string): boolean
 			BestCategory = bestCat,
 		})
 		return true
-
 	elseif productKey == "RevealAll" then
 		if session.Phase ~= "Drafting" then
 			return false
@@ -322,7 +362,6 @@ local function applyPowerupInMatch(player: Player, productKey: string): boolean
 			})
 		end
 		return true
-
 	elseif productKey == "Reroll" then
 		if session.Phase ~= "Drafting" or not seat.CurrentCardId then
 			return false
@@ -337,7 +376,6 @@ local function applyPowerupInMatch(player: Player, productKey: string): boolean
 		end
 		broadcastTableState(session)
 		return true
-
 	elseif productKey == "Shuffle" then
 		if session.Phase ~= "LastChance" and session.Phase ~= "Drafting" then
 			return false
@@ -345,7 +383,6 @@ local function applyPowerupInMatch(player: Player, productKey: string): boolean
 		seat.ShuffleUnlocked = true
 		broadcastTableState(session)
 		return true
-
 	elseif productKey == "ExtraSpin" then
 		if session.Phase ~= "LastChance" or seat.ExtraSpinCardId ~= nil then
 			return false
@@ -357,7 +394,6 @@ local function applyPowerupInMatch(player: Player, productKey: string): boolean
 		DataService.SyncToClient(player)
 		broadcastTableState(session)
 		return true
-
 	elseif productKey == "Steal" then
 		local intent = session.PendingStealIntent[player.UserId]
 		if not intent then
@@ -371,7 +407,19 @@ local function applyPowerupInMatch(player: Player, productKey: string): boolean
 end
 
 local function runMatchLoop(session: TableSession)
-	-- Fill remaining open seats with AI Bots
+	-- Fill remaining open seats with AI Bots. Skill: Hard for Redemption, Easy if any human is on match 1.
+	local botSkill = GameConfig.BOT_SKILL.DefaultSkill
+	if session.IsRedemptionMatch then
+		botSkill = GameConfig.BOT_SKILL.RedemptionSkill
+	else
+		for _, s in ipairs(session.Seats) do
+			local profile = if s.Player then DataService.GetProfile(s.Player) else nil
+			if profile and profile.MatchesPlayed == 0 then
+				botSkill = GameConfig.BOT_SKILL.FirstMatchSkill
+				break
+			end
+		end
+	end
 	local botIndex = 1
 	while #session.Seats < session.MaxSeats do
 		local botName = if session.IsRedemptionMatch
@@ -393,6 +441,7 @@ local function runMatchLoop(session: TableSession)
 			ShuffleUnlocked = false,
 			ExtraSpinCardId = nil,
 			ReadyForShowdown = false,
+			BotSkill = botSkill,
 		})
 		botIndex += 1
 	end
@@ -446,14 +495,14 @@ local function runMatchLoop(session: TableSession)
 			broadcastTableState(session)
 		end
 
-		-- Lock slots (AFK auto-assigns first random open slot so table never stalls)
+		-- Lock slots. Timeout / AFK auto-picks the card's best open slot so the table never stalls
+		-- and an AFK player is not punished with a random placement.
 		for _, seat in ipairs(session.Seats) do
 			if seat.CurrentCardId then
 				local chosen = seat.SelectedSlotThisRound
-				local open = getOpenSlots(seat)
 				local finalSlot: string = if chosen and not seat.Slots[chosen]
 					then chosen
-					else open[rng:NextInteger(1, #open)]
+					else bestOpenSlot(seat, seat.CurrentCardId, session.TrendingCategory, false)
 				seat.Slots[finalSlot] = seat.CurrentCardId
 				seat.CurrentCardId = nil
 				seat.CurrentTopTwo = nil
@@ -485,17 +534,31 @@ local function runMatchLoop(session: TableSession)
 
 	-- Phase 4: Hybrid Clash Showdown & Scoring
 	session.Phase = "Showdown"
-	local boardInputs: { ShowdownService.SeatBoardInput } = {}
+	local boardInputs: { BattleService.BattleBoardInput } = {}
 	for _, seat in ipairs(session.Seats) do
 		table.insert(boardInputs, {
 			SeatId = seat.SeatId,
 			DisplayName = seat.DisplayName,
 			IsBot = seat.IsBot,
 			Slots = seat.Slots,
+			StealShielded = seat.StealShielded,
 		})
 	end
 
-	local result = ShowdownService.ResolveMatch(boardInputs, session.TrendingCategory)
+	local result: any
+	local showdownSeconds: number
+	if GameConfig.BATTLE_MODE == "ArenaAutoBattle" then
+		result = BattleService.ResolveMatch(boardInputs, session.TrendingCategory)
+		local anim = GameConfig.ANIM
+		local eventSeconds = math.min(#result.Battle.Events * anim.BattleEventSeconds, anim.BattleMaxPlaybackSeconds)
+		showdownSeconds = anim.BattleIntroSeconds
+			+ #GameConfig.STAT_ORDER * anim.BattleStatRevealSeconds
+			+ eventSeconds
+			+ 2.5
+	else
+		result = ShowdownService.ResolveMatch(boardInputs, session.TrendingCategory)
+		showdownSeconds = #GameConfig.STAT_ORDER * GameConfig.TIMING.ClashCategorySeconds + 1.5
+	end
 
 	for _, seat in ipairs(session.Seats) do
 		if seat.Player then
@@ -503,7 +566,7 @@ local function runMatchLoop(session: TableSession)
 		end
 	end
 
-	task.wait(#GameConfig.STAT_ORDER * GameConfig.TIMING.ClashCategorySeconds + 1.5)
+	task.wait(showdownSeconds)
 
 	-- Phase 5: Payouts, Trophies, Free Steal Milestones & Streak Redemption Check
 	local isFFA = (session.MaxSeats == 4)
@@ -518,8 +581,12 @@ local function runMatchLoop(session: TableSession)
 
 					local mult = DataService.GetCashMultiplier(player, profile)
 					if standing.Placement == 1 then
-						local baseCash = if isFFA then GameConfig.REWARDS.Match4P_CashByPlace[1] else GameConfig.REWARDS.Match1v1WinCash
-						local trophies = if isFFA then GameConfig.REWARDS.Match4P_TrophiesByPlace[1] else GameConfig.REWARDS.Match1v1WinTrophies
+						local baseCash = if isFFA
+							then GameConfig.REWARDS.Match4P_CashByPlace[1]
+							else GameConfig.REWARDS.Match1v1WinCash
+						local trophies = if isFFA
+							then GameConfig.REWARDS.Match4P_TrophiesByPlace[1]
+							else GameConfig.REWARDS.Match1v1WinTrophies
 						profile.Cash += math.round(baseCash * mult)
 						profile.Trophies += trophies
 						profile.Wins += 1
@@ -538,11 +605,15 @@ local function runMatchLoop(session: TableSession)
 						end
 
 						-- Earnable Free Steal Token every 3-win streak!
-						if profile.WinStreak > 0 and (profile.WinStreak % GameConfig.PITY.FreeStealEveryNStreak == 0) then
+						if
+							profile.WinStreak > 0 and (profile.WinStreak % GameConfig.PITY.FreeStealEveryNStreak == 0)
+						then
 							if profile.FreeTokens.Steal < GameConfig.PITY.MaxHeldFreeStealTokens then
 								profile.FreeTokens.Steal += 1
 								Remotes.GetEvent("ToastNotification"):FireClient(player, {
-									Message = "🔥 " .. tostring(profile.WinStreak) .. "-Streak! Earned +1 FREE STEAL Token!",
+									Message = "🔥 "
+										.. tostring(profile.WinStreak)
+										.. "-Streak! Earned +1 FREE STEAL Token!",
 								})
 							end
 						end
@@ -552,7 +623,6 @@ local function runMatchLoop(session: TableSession)
 						elseif profile.Wins == 10 then
 							ComplianceAndAnalytics.LogOnboardingStep(player, "5_Reached10Wins")
 						end
-
 					elseif isFFA and standing.Placement == 2 then
 						-- 2nd Place in 4P FFA preserves WinStreak!
 						profile.Cash += math.round(GameConfig.REWARDS.Match4P_CashByPlace[2] * mult)
@@ -570,7 +640,9 @@ local function runMatchLoop(session: TableSession)
 							profile.PendingBrokenStreak = profile.WinStreak
 							profile.WinStreak = 0
 							Remotes.GetEvent("ToastNotification"):FireClient(player, {
-								Message = "💔 Streak at risk (" .. tostring(profile.PendingBrokenStreak) .. ")! Beat Redemption Bot FREE or Instant Restore!",
+								Message = "💔 Streak at risk ("
+									.. tostring(profile.PendingBrokenStreak)
+									.. ")! Beat Redemption Bot FREE or Instant Restore!",
 							})
 						else
 							profile.WinStreak = 0
@@ -661,7 +733,11 @@ function DraftAndTableService.SeatPlayer(player: Player, tableId: string, isRede
 		broadcastTableState(session)
 
 		task.spawn(function()
-			while (session.Phase :: string) == "Queueing" and session.TimeRemaining > 0 and #session.Seats < session.MaxSeats do
+			while
+				(session.Phase :: string) == "Queueing"
+				and session.TimeRemaining > 0
+				and #session.Seats < session.MaxSeats
+			do
 				task.wait(1)
 				session.TimeRemaining -= 1
 				broadcastTableState(session)
@@ -731,7 +807,6 @@ function DraftAndTableService.Init()
 					break
 				end
 			end
-
 		elseif action == "QuickJoin4P" then
 			for i = 1, 3 do
 				local id = "Table_4P_" .. tostring(i)
@@ -740,13 +815,11 @@ function DraftAndTableService.Init()
 					break
 				end
 			end
-
 		elseif action == "PlayAINow" then
 			local session = findSeatForPlayer(player)
 			if session and session.Phase == "Queueing" then
 				session.TimeRemaining = 0
 			end
-
 		elseif action == "SelectSlot" then
 			local session, seat = findSeatForPlayer(player)
 			local slotKey = payload.StatKey :: GameConfig.StatKey
@@ -762,7 +835,6 @@ function DraftAndTableService.Init()
 				seat.ExtraSpinCardId = nil
 				broadcastTableState(session)
 			end
-
 		elseif action == "SwapSlots" then
 			local session, seat = findSeatForPlayer(player)
 			local slotA = payload.SlotA :: GameConfig.StatKey
@@ -771,14 +843,12 @@ function DraftAndTableService.Init()
 				seat.Slots[slotA], seat.Slots[slotB] = seat.Slots[slotB], seat.Slots[slotA]
 				broadcastTableState(session)
 			end
-
 		elseif action == "ReadyShowdown" then
 			local session, seat = findSeatForPlayer(player)
 			if session and seat and session.Phase == "LastChance" then
 				seat.ReadyForShowdown = true
 				broadcastTableState(session)
 			end
-
 		elseif action == "StreakChoice" then
 			local profile = DataService.GetProfile(player)
 			if not profile or profile.PendingBrokenStreak < 5 then
@@ -790,7 +860,10 @@ function DraftAndTableService.Init()
 				DraftAndTableService.SeatPlayer(player, redId, true)
 			elseif payload.Choice == "PaidRestore" then
 				local s = profile.PendingBrokenStreak
-				local tier = if s >= 25 then "SaveStreakTier3" elseif s >= 10 then "SaveStreakTier2" else "SaveStreakTier1"
+				local tier = if s >= 25
+					then "SaveStreakTier3"
+					elseif s >= 10 then "SaveStreakTier2"
+					else "SaveStreakTier1"
 				MonetizationService.PromptPowerupPurchase(player, tier)
 			end
 		end
