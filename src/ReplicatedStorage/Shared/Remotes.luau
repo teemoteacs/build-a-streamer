@@ -18,6 +18,7 @@ local EVENT_NAMES = {
 	"ClaimMilestone",    -- Client -> Server: { MilestoneCount = 10 | 25 | 50 | 75 }
 	"BuyCosmetic",       -- Client -> Server: { CosmeticId = string }
 	"ClipItEffect",      -- Server -> Target Client: triggers 2s "CAUGHT IN 4K / CLIPPED!" camera frame
+	"OpenClientModal",   -- Server -> Client: { Modal = "Shop" | "Odds" | "Index" } from physical 3D stands
 	"ToastNotification", -- Server -> Client: { Message = string, Color = Color3? }
 }
 

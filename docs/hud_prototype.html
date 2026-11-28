@@ -84,7 +84,7 @@
   .card.Legendary { border-color: #ffae24; box-shadow: 0 0 24px rgba(255,174,36,0.55); }
   .card.Mythic { border-color: #ff3ad4; box-shadow: 0 0 26px rgba(255,58,212,0.65); }
   .card.Secret { border-color: #ffff78; box-shadow: 0 0 28px rgba(255,255,120,0.75); }
-  .avatar-emoji { font-size: 46px; margin: 6px 0; }
+  .avatar-photo { width: 118px; height: 118px; border-radius: 12px; object-fit: cover; margin: 6px auto; border: 2px solid rgba(255,255,255,0.25); }
   .c-name { font-size: 19px; font-weight: 900; }
   .c-meta { font-size: 12px; color: #b8c7ea; font-weight: 800; margin-top: 3px; }
   .c-tag { font-size: 12px; color: #dce5fa; margin-top: 8px; line-height: 1.35; }
@@ -146,7 +146,7 @@
 
     <div class="card Common" id="centerCard">
       <div class="c-meta" id="cardPlatform">TWICH • MYTHIC</div>
-      <div class="avatar-emoji" id="cardEmoji">🎬</div>
+      <img class="avatar-photo" id="cardPhoto" src="../assets/streamer_photos/STR_001.jpg" alt="Streamer" />
       <div>
         <div class="c-name" id="cardName">Rolling...</div>
         <div class="c-tag" id="cardTagline">Sit at a table to start drafting!</div>
@@ -354,13 +354,14 @@ function render() {
   if (activeCard) {
     cardEl.className = "card " + activeCard.rarity;
     document.getElementById("cardPlatform").textContent = `${activeCard.platform.toUpperCase()} • ${activeCard.rarity.toUpperCase()}`;
-    document.getElementById("cardEmoji").textContent = activeCard.emoji;
+    document.getElementById("cardPhoto").style.display = "block";
+    document.getElementById("cardPhoto").src = `../assets/streamer_photos/${activeCard.id}.jpg`;
     document.getElementById("cardName").textContent = activeCard.name;
     document.getElementById("cardTagline").textContent = activeCard.tag;
   } else {
     cardEl.className = "card Common";
     document.getElementById("cardPlatform").textContent = state.phase.toUpperCase();
-    document.getElementById("cardEmoji").textContent = state.phase === "Showdown" ? "🏆" : "⚡";
+    document.getElementById("cardPhoto").style.display = "none";
     document.getElementById("cardName").textContent = state.phase === "Showdown" ? "Match Complete" : "All 6 Locked!";
     document.getElementById("cardTagline").textContent = state.phase === "LastChance" ? "Use Shuffle / +1 Spin or press READY ▶" : "Click New Match above to play again!";
   }

@@ -1,10 +1,13 @@
 --!strict
--- Procedural 3D Blocky Streamer Rig Builder (75 Streamers) + Motor6D / Particle VFX Showdown Gag Animator.
--- Guarantees all 75 streamers and all 12 category win/lose gags render & animate out of the box in Studio
--- with ZERO external Animation Asset permission errors (while still supporting custom models/anims if added!).
+-- Dressed R15 Streamer Rig Loader + Procedural R15/R6 Keyframe & Beam/Particle VFX Gag Engine (v3.0).
+-- Uses Players:CreateHumanoidModelFromUserId() on the server to pull REAL dressed Roblox character outfits
+-- (hair, hats, faces, shirts, pants, accessories) for all 75 streamers, with instant offline fallback,
+-- plus multi-segment Beam sky lightning, sparkle bursts, sonic rings, and 3D comic callouts!
 
 local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -13,20 +16,19 @@ local StreamerPublicConfig = require(script.Parent.StreamerPublicConfig)
 
 local RigAndGagGenerator = {}
 
-local SKIN_TONES = {
-	Color3.fromRGB(255, 214, 176),
-	Color3.fromRGB(234, 184, 146),
-	Color3.fromRGB(198, 138, 96),
-	Color3.fromRGB(141, 90, 58),
-	Color3.fromRGB(102, 63, 41),
-	Color3.fromRGB(245, 205, 48), -- Classic Roblox yellow
-}
-
 local PLATFORM_SHIRT_PALETTE = {
 	Twich = Color3.fromRGB(145, 70, 255),
 	Kickoff = Color3.fromRGB(56, 224, 78),
 	BloxTube = Color3.fromRGB(235, 52, 64),
 	Shorts = Color3.fromRGB(255, 118, 42),
+}
+
+local SKIN_TONES = {
+	Color3.fromRGB(255, 214, 176),
+	Color3.fromRGB(234, 184, 146),
+	Color3.fromRGB(198, 138, 96),
+	Color3.fromRGB(141, 90, 58),
+	Color3.fromRGB(245, 205, 48),
 }
 
 local function makePart(name: string, size: Vector3, color: Color3, parent: Instance): Part
@@ -54,69 +56,13 @@ local function makeMotor(name: string, part0: BasePart, part1: BasePart, c0: CFr
 	return m
 end
 
-local function addSignatureProp(model: Model, head: Part, torso: Part, streamerId: string, rarity: GameConfig.RarityKey)
-	local num = tonumber(string.sub(streamerId, 5)) or 1
-
-	-- Special recognizable visual parodies for flagship streamers!
-	if streamerId == "STR_015" or streamerId == "STR_075" then
-		-- QuesoOh / Galactic QuesoOh: Giant Nacho Cheese Hoodie Block!
-		torso.Size = Vector3.new(3.2, 2.4, 2.2)
-		torso.Color = if streamerId == "STR_075" then Color3.fromRGB(120, 52, 255) else Color3.fromRGB(255, 176, 28)
-		head.Color = Color3.fromRGB(255, 204, 52)
-	elseif streamerId == "STR_001" then
-		-- IShowBark: Dog ears + red jersey
-		torso.Color = Color3.fromRGB(220, 36, 48)
-		for _, side in ipairs({ -0.45, 0.45 }) do
-			local ear = makePart("DogEar", Vector3.new(0.35, 0.55, 0.35), Color3.fromRGB(115, 72, 42), model)
-			makeMotor("EarWeld", head, ear, CFrame.new(side, 0.72, 0), CFrame.new())
-		end
-	elseif streamerId == "STR_028" or streamerId == "STR_074" then
-		-- Mr. Feast / 1B Gold Mr. Feast: Cyan/Gold Mogul Crown
-		torso.Color = if streamerId == "STR_074" then Color3.fromRGB(255, 212, 52) else Color3.fromRGB(36, 182, 255)
-		local crown = makePart("FeastCrown", Vector3.new(1.3, 0.55, 1.3), Color3.fromRGB(255, 214, 44), model)
-		crown.Material = Enum.Material.Neon
-		makeMotor("CrownWeld", head, crown, CFrame.new(0, 0.8, 0), CFrame.new())
-	elseif streamerId == "STR_040" then
-		-- Flamingoo: Bright Pink Flamingo Hat
-		local hat = makePart("FlamingoHat", Vector3.new(1.35, 0.65, 1.35), Color3.fromRGB(255, 96, 178), model)
-		makeMotor("HatWeld", head, hat, CFrame.new(0, 0.78, 0), CFrame.new())
-	elseif streamerId == "STR_057" then
-		-- TechnoCrown: Royal Gold Crown + Red Cape
-		local crown = makePart("RoyalCrown", Vector3.new(1.3, 0.5, 1.3), Color3.fromRGB(255, 215, 40), model)
-		makeMotor("CrownWeld", head, crown, CFrame.new(0, 0.78, 0), CFrame.new())
-		local cape = makePart("RoyalCape", Vector3.new(2.1, 2.3, 0.2), Color3.fromRGB(198, 28, 42), model)
-		makeMotor("CapeWeld", torso, cape, CFrame.new(0, -0.1, 0.62), CFrame.new())
-	else
-		-- Procedural Streamer Headset / Shades / Cap across all 75 rigs
-		if num % 3 == 0 then
-			-- RGB Streamer Headset
-			local band = makePart("HeadsetBand", Vector3.new(1.35, 0.2, 0.35), Color3.fromRGB(32, 36, 48), model)
-			makeMotor("BandWeld", head, band, CFrame.new(0, 0.68, 0), CFrame.new())
-			for _, side in ipairs({ -0.68, 0.68 }) do
-				local cup = makePart("EarCup", Vector3.new(0.25, 0.55, 0.55), (GameConfig.RARITY_COLORS :: any)[rarity], model)
-				cup.Material = Enum.Material.Neon
-				makeMotor("CupWeld", head, cup, CFrame.new(side, 0.1, 0), CFrame.new())
-			end
-		elseif num % 3 == 1 then
-			-- Clout Shades
-			local shades = makePart("CloutShades", Vector3.new(1.22, 0.32, 0.2), Color3.fromRGB(18, 20, 28), model)
-			makeMotor("ShadesWeld", head, shades, CFrame.new(0, 0.12, -0.55), CFrame.new())
-		else
-			-- Backwards Streamer Cap
-			local cap = makePart("StreamerCap", Vector3.new(1.28, 0.42, 1.45), (GameConfig.RARITY_COLORS :: any)[rarity], model)
-			makeMotor("CapWeld", head, cap, CFrame.new(0, 0.62, 0.12), CFrame.new())
-		end
-	end
-end
-
-function RigAndGagGenerator.BuildRigModel(info: StreamerPublicConfig.StreamerPublicInfo): Model
+local function buildOfflineFallbackRig(info: StreamerPublicConfig.StreamerPublicInfo): Model
 	local model = Instance.new("Model")
 	model.Name = info.Id
 
 	local num = tonumber(string.sub(info.Id, 5)) or 1
 	local skin = SKIN_TONES[((num - 1) % #SKIN_TONES) + 1]
 	local shirtColor = (PLATFORM_SHIRT_PALETTE :: any)[info.Platform] or Color3.fromRGB(80, 130, 240)
-	local pantsColor = Color3.fromRGB(34, 40, 56)
 
 	local hrp = makePart("HumanoidRootPart", Vector3.new(2, 2, 1), skin, model)
 	hrp.Transparency = 1
@@ -126,59 +72,125 @@ function RigAndGagGenerator.BuildRigModel(info: StreamerPublicConfig.StreamerPub
 	local head = makePart("Head", Vector3.new(1.2, 1.2, 1.2), skin, model)
 	local rightArm = makePart("Right Arm", Vector3.new(1, 2, 1), skin, model)
 	local leftArm = makePart("Left Arm", Vector3.new(1, 2, 1), skin, model)
-	local rightLeg = makePart("Right Leg", Vector3.new(1, 2, 1), pantsColor, model)
-	local leftLeg = makePart("Left Leg", Vector3.new(1, 2, 1), pantsColor, model)
+	local rightLeg = makePart("Right Leg", Vector3.new(1, 2, 1), Color3.fromRGB(32, 38, 54), model)
+	local leftLeg = makePart("Left Leg", Vector3.new(1, 2, 1), Color3.fromRGB(32, 38, 54), model)
 
 	local face = Instance.new("Decal")
 	face.Name = "face"
-	face.Face = Enum.NormalId.Front
 	face.Texture = "rbxasset://textures/face.png"
 	face.Parent = head
 
-	-- Standard blocky R6 Motor6D rig hierarchy so procedural C0 tweens & Humanoid animations both work
-	makeMotor("RootJoint", hrp, torso, CFrame.new(0, 0, 0), CFrame.new(0, 0, 0))
+	makeMotor("RootJoint", hrp, torso, CFrame.new(), CFrame.new())
 	makeMotor("Neck", torso, head, CFrame.new(0, 1.5, 0), CFrame.new(0, -0.1, 0))
 	makeMotor("Right Shoulder", torso, rightArm, CFrame.new(1.5, 0.5, 0), CFrame.new(0, 0.5, 0))
 	makeMotor("Left Shoulder", torso, leftArm, CFrame.new(-1.5, 0.5, 0), CFrame.new(0, 0.5, 0))
 	makeMotor("Right Hip", torso, rightLeg, CFrame.new(0.5, -1.0, 0), CFrame.new(0, 1.0, 0))
 	makeMotor("Left Hip", torso, leftLeg, CFrame.new(-0.5, -1.0, 0), CFrame.new(0, 1.0, 0))
 
-	addSignatureProp(model, head, torso, info.Id, info.Rarity)
-
 	local hum = Instance.new("Humanoid")
 	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	hum.Parent = model
 	Instance.new("Animator", hum)
-
-	-- Rarity Aura Highlight for Epic+
-	if info.Rarity ~= "Common" and info.Rarity ~= "Rare" then
-		local hl = Instance.new("Highlight")
-		hl.FillTransparency = 0.78
-		hl.OutlineTransparency = 0.1
-		hl.FillColor = (GameConfig.RARITY_COLORS :: any)[info.Rarity]
-		hl.OutlineColor = (GameConfig.RARITY_COLORS :: any)[info.Rarity]
-		hl.Parent = model
-	end
-
-	-- Overhead Streamer Nameplate
-	local bb = Instance.new("BillboardGui")
-	bb.Size = UDim2.new(0, 180, 0, 44)
-	bb.StudsOffset = Vector3.new(0, 3.1, 0)
-	bb.AlwaysOnTop = true
-	bb.Parent = head
-
-	local lbl = Instance.new("TextLabel")
-	lbl.Size = UDim2.new(1, 0, 1, 0)
-	lbl.BackgroundTransparency = 1
-	lbl.TextColor3 = (GameConfig.RARITY_COLORS :: any)[info.Rarity] or Color3.new(1, 1, 1)
-	lbl.TextStrokeTransparency = 0.15
-	lbl.Font = Enum.Font.GothamBlack
-	lbl.TextScaled = true
-	lbl.Text = info.DisplayName .. "\n[" .. string.upper(info.Rarity) .. "]"
-	lbl.Parent = bb
-
 	model.PrimaryPart = hrp
 	return model
+end
+
+local function decorateStreamerModel(model: Model, info: StreamerPublicConfig.StreamerPublicInfo)
+	model.Name = info.Id
+	for _, desc in ipairs(model:GetDescendants()) do
+		if desc:IsA("BasePart") then
+			desc.CanCollide = false
+			if desc.Name ~= "HumanoidRootPart" then
+				desc.Anchored = false
+				desc.Massless = true
+			else
+				desc.Anchored = true
+			end
+		elseif desc:IsA("Script") or desc:IsA("LocalScript") then
+			desc:Destroy()
+		end
+	end
+
+	local hrp = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local head = model:FindFirstChild("Head") :: BasePart?
+	if hrp then
+		model.PrimaryPart = hrp
+	end
+
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	end
+
+	-- Signature Parody Scale Mods (e.g., Galactic QuesoOh / QuesoOh wide titan build!)
+	if (info.Id == "STR_015" or info.Id == "STR_075") and hum then
+		local w = hum:FindFirstChild("BodyWidthScale") :: NumberValue?
+		local d = hum:FindFirstChild("BodyDepthScale") :: NumberValue?
+		if w then w.Value = 1.45 end
+		if d then d.Value = 1.35 end
+	end
+
+	-- Rarity Highlight + Orbiting Magic Aura for Epic+ (from animation-vfx.md!)
+	local rarityColor = (GameConfig.RARITY_COLORS :: any)[info.Rarity] or Color3.new(1, 1, 1)
+	if info.Rarity ~= "Common" and info.Rarity ~= "Rare" then
+		local hl = Instance.new("Highlight")
+		hl.FillTransparency = 0.8
+		hl.OutlineTransparency = 0.05
+		hl.FillColor = rarityColor
+		hl.OutlineColor = rarityColor
+		hl.Parent = model
+
+		if hrp and (info.Rarity == "Legendary" or info.Rarity == "Mythic" or info.Rarity == "Secret") then
+			local aura = Instance.new("ParticleEmitter")
+			aura.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+			aura.Rate = 22
+			aura.Lifetime = NumberRange.new(0.8, 1.4)
+			aura.Speed = NumberRange.new(1.5, 3.5)
+			aura.SpreadAngle = Vector2.new(180, 180)
+			aura.Color = ColorSequence.new(rarityColor)
+			aura.LightEmission = 1
+			aura.Size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0),
+				NumberSequenceKeypoint.new(0.35, 0.7),
+				NumberSequenceKeypoint.new(1, 0),
+			})
+			aura.Parent = hrp
+		end
+	end
+
+	if head then
+		local bb = Instance.new("BillboardGui")
+		bb.Size = UDim2.new(0, 200, 0, 48)
+		bb.StudsOffset = Vector3.new(0, 2.8, 0)
+		bb.AlwaysOnTop = true
+		bb.Parent = head
+
+		local lbl = Instance.new("TextLabel")
+		lbl.Size = UDim2.new(1, 0, 1, 0)
+		lbl.BackgroundTransparency = 1
+		lbl.TextColor3 = rarityColor
+		lbl.TextStrokeTransparency = 0.1
+		lbl.Font = Enum.Font.GothamBlack
+		lbl.TextScaled = true
+		lbl.Text = info.DisplayName .. "\n[" .. string.upper(info.Rarity) .. "]"
+		lbl.Parent = bb
+	end
+end
+
+function RigAndGagGenerator.BuildRigModel(info: StreamerPublicConfig.StreamerPublicInfo): Model
+	if RunService:IsServer() and info.RobloxUserId and info.RobloxUserId > 0 then
+		local ok, dressedModel = pcall(function()
+			return Players:CreateHumanoidModelFromUserId(info.RobloxUserId)
+		end)
+		if ok and dressedModel and dressedModel:IsA("Model") then
+			decorateStreamerModel(dressedModel, info)
+			return dressedModel
+		end
+	end
+
+	local fallback = buildOfflineFallbackRig(info)
+	decorateStreamerModel(fallback, info)
+	return fallback
 end
 
 function RigAndGagGenerator.EnsureAllRigsGenerated()
@@ -189,77 +201,155 @@ function RigAndGagGenerator.EnsureAllRigsGenerated()
 		folder.Parent = ReplicatedStorage
 	end
 
-	for id, info in pairs(StreamerPublicConfig.ROSTER) do
+	-- Load dressed Roblox outfits in parallel batches of 8 so all 75 finish in ~2-3 seconds!
+	local ids = {}
+	for id in pairs(StreamerPublicConfig.ROSTER) do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+
+	for idx, id in ipairs(ids) do
 		if not folder:FindFirstChild(id) then
-			local rig = RigAndGagGenerator.BuildRigModel(info)
-			rig.Parent = folder
+			local info = StreamerPublicConfig.ROSTER[id]
+			task.spawn(function()
+				if not folder:FindFirstChild(id) then
+					local rig = RigAndGagGenerator.BuildRigModel(info)
+					if not folder:FindFirstChild(id) then
+						rig.Parent = folder
+					else
+						rig:Destroy()
+					end
+				end
+			end)
+			if idx % 8 == 0 then
+				task.wait(0.25)
+			end
 		end
 	end
 end
 
-local function emitBurst(parentPart: BasePart, color: Color3, count: number, speedMax: number, rise: number)
+local function emitSparkleBurst(parentPart: BasePart, color: Color3, count: number, speedMax: number, accelY: number)
 	local att = Instance.new("Attachment")
 	att.Parent = parentPart
 
 	local pe = Instance.new("ParticleEmitter")
+	pe.Texture = "rbxasset://textures/particles/sparkles_main.dds"
 	pe.Color = ColorSequence.new(color)
+	pe.LightEmission = 1
 	pe.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.9),
+		NumberSequenceKeypoint.new(0, 1.05),
 		NumberSequenceKeypoint.new(1, 0.0),
 	})
-	pe.Lifetime = NumberRange.new(0.55, 1.05)
+	pe.Lifetime = NumberRange.new(0.55, 1.1)
 	pe.Speed = NumberRange.new(speedMax * 0.45, speedMax)
 	pe.SpreadAngle = Vector2.new(180, 180)
-	pe.Acceleration = Vector3.new(0, rise, 0)
+	pe.Acceleration = Vector3.new(0, accelY, 0)
 	pe.Rate = 0
 	pe.Parent = att
 	pe:Emit(count)
 end
 
--- Plays a punchy 1.4-second 3D gag + VFX sequence on a spawned cameo rig!
+local function spawnComicCallout(hrp: BasePart, text: string, color: Color3)
+	local p = Instance.new("Part")
+	p.Anchored = true
+	p.CanCollide = false
+	p.Transparency = 1
+	p.Size = Vector3.new(1, 1, 1)
+	p.CFrame = hrp.CFrame * CFrame.new(0, 4.8, 0)
+	p.Parent = Workspace
+
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.new(0, 240, 0, 64)
+	bb.AlwaysOnTop = true
+	bb.Parent = p
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, 0, 1, 0)
+	lbl.BackgroundTransparency = 1
+	lbl.TextColor3 = color
+	lbl.TextStrokeTransparency = 0
+	lbl.Font = Enum.Font.GothamBlack
+	lbl.TextScaled = true
+	lbl.Text = text
+	lbl.Parent = bb
+
+	TweenService:Create(p, TweenInfo.new(0.9, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		CFrame = p.CFrame * CFrame.new(0, 2.8, 0),
+	}):Play()
+	Debris:AddItem(p, 1.15)
+end
+
+-- Supports BOTH dressed R15 (UpperTorso/RightUpperArm/LeftUpperArm/LowerTorso) AND R6 rigs!
 function RigAndGagGenerator.PlayCameoGag(rig: Model, category: GameConfig.StatKey, isWinner: boolean)
 	local hrp = rig:FindFirstChild("HumanoidRootPart") :: BasePart?
-	local torso = rig:FindFirstChild("Torso") :: BasePart?
-	if not hrp or not torso then
+	local body = (rig:FindFirstChild("UpperTorso") or rig:FindFirstChild("Torso")) :: BasePart?
+	if not hrp or not body then
 		return
 	end
 
-	local rShoulder = torso:FindFirstChild("Right Shoulder") :: Motor6D?
-	local lShoulder = torso:FindFirstChild("Left Shoulder") :: Motor6D?
-	local rootJoint = hrp:FindFirstChild("RootJoint") :: Motor6D?
-	local fastTween = TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+	-- Find shoulder/root motors across R15 or R6
+	local rArmPart = rig:FindFirstChild("RightUpperArm") :: BasePart?
+	local lArmPart = rig:FindFirstChild("LeftUpperArm") :: BasePart?
+	local lowerTorso = rig:FindFirstChild("LowerTorso") :: BasePart?
+
+	local rShoulder = (if rArmPart then rArmPart:FindFirstChild("RightShoulder") else body:FindFirstChild("Right Shoulder")) :: Motor6D?
+	local lShoulder = (if lArmPart then lArmPart:FindFirstChild("LeftShoulder") else body:FindFirstChild("Left Shoulder")) :: Motor6D?
+	local rootMotor = (if lowerTorso then lowerTorso:FindFirstChild("Root") else hrp:FindFirstChild("RootJoint")) :: Motor6D?
+
+	local fastBack = TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 
 	if isWinner then
-		-- Raise arms in victory + category-specific 3D VFX!
 		if rShoulder then
-			TweenService:Create(rShoulder, fastTween, { C0 = CFrame.new(1.5, 0.9, 0) * CFrame.Angles(math.rad(-145), 0, math.rad(18)) }):Play()
+			TweenService:Create(rShoulder, fastBack, { C0 = rShoulder.C0 * CFrame.Angles(math.rad(135), 0, math.rad(18)) }):Play()
 		end
 		if lShoulder then
-			TweenService:Create(lShoulder, fastTween, { C0 = CFrame.new(-1.5, 0.9, 0) * CFrame.Angles(math.rad(-145), 0, math.rad(-18)) }):Play()
+			TweenService:Create(lShoulder, fastBack, { C0 = lShoulder.C0 * CFrame.Angles(math.rad(135), 0, math.rad(-18)) }):Play()
 		end
-		if rootJoint then
-			TweenService:Create(rootJoint, TweenInfo.new(0.32, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out), {
-				C0 = CFrame.new(0, 1.15, 0) * CFrame.Angles(0, math.rad(15), 0),
+		if rootMotor then
+			TweenService:Create(rootMotor, TweenInfo.new(0.32, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out), {
+				C0 = rootMotor.C0 * CFrame.new(0, 0.9, 0),
 			}):Play()
 		end
 
 		if category == "Wealth" then
-			-- Cash Cannon green bill rain!
-			emitBurst(torso, Color3.fromRGB(68, 235, 98), 45, 22, -18)
+			emitSparkleBurst(body, Color3.fromRGB(68, 245, 108), 55, 24, -18)
+			spawnComicCallout(hrp, "💵 SPONSOR RAIN!", Color3.fromRGB(82, 255, 118))
 		elseif category == "Drama" then
-			-- Red "CANCELLED" Sky Lightning Bolt!
-			local bolt = Instance.new("Part")
-			bolt.Anchored = true
-			bolt.CanCollide = false
-			bolt.Material = Enum.Material.Neon
-			bolt.Color = Color3.fromRGB(255, 42, 72)
-			bolt.Size = Vector3.new(0.8, 24, 0.8)
-			bolt.CFrame = hrp.CFrame * CFrame.new(0, 12, -5)
-			bolt.Parent = Workspace
-			Debris:AddItem(bolt, 0.45)
-			emitBurst(torso, Color3.fromRGB(255, 58, 82), 40, 26, 8)
+			-- Multi-segment curved Beam Sky Lightning Strike (from animation-vfx.md)!
+			local skyPart = Instance.new("Part")
+			skyPart.Anchored = true
+			skyPart.CanCollide = false
+			skyPart.Transparency = 1
+			skyPart.CFrame = hrp.CFrame * CFrame.new(9.6, 22, 0) -- Above opponent anchor
+			skyPart.Parent = Workspace
+
+			local targetPart = Instance.new("Part")
+			targetPart.Anchored = true
+			targetPart.CanCollide = false
+			targetPart.Transparency = 1
+			targetPart.CFrame = hrp.CFrame * CFrame.new(9.6, 0, 0)
+			targetPart.Parent = Workspace
+
+			local att0 = Instance.new("Attachment", skyPart)
+			local att1 = Instance.new("Attachment", targetPart)
+			local beam = Instance.new("Beam")
+			beam.Attachment0 = att0
+			beam.Attachment1 = att1
+			beam.Width0 = 2.2
+			beam.Width1 = 0.8
+			beam.Color = ColorSequence.new(Color3.fromRGB(255, 48, 78))
+			beam.LightEmission = 1
+			beam.FaceCamera = true
+			beam.Segments = 18
+			beam.CurveSize0 = 3.5
+			beam.CurveSize1 = -3.5
+			beam.Parent = skyPart
+
+			Debris:AddItem(skyPart, 0.55)
+			Debris:AddItem(targetPart, 0.55)
+			emitSparkleBurst(body, Color3.fromRGB(255, 58, 86), 45, 26, 8)
+			spawnComicCallout(hrp, "🚨 CANCELLED! ⚡", Color3.fromRGB(255, 68, 92))
 		elseif category == "Comedy" then
-			-- Expanding Sonic Roast Shockwave Ring!
 			local ring = Instance.new("Part")
 			ring.Shape = Enum.PartType.Cylinder
 			ring.Anchored = true
@@ -270,33 +360,30 @@ function RigAndGagGenerator.PlayCameoGag(rig: Model, category: GameConfig.StatKe
 			ring.CFrame = hrp.CFrame * CFrame.Angles(0, 0, math.rad(90))
 			ring.Parent = Workspace
 			TweenService:Create(ring, TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				Size = Vector3.new(0.2, 22, 22),
+				Size = Vector3.new(0.2, 24, 24),
 				Transparency = 1,
 			}):Play()
 			Debris:AddItem(ring, 0.7)
+			spawnComicCallout(hrp, "🎤 MIC DROP ROAST!", Color3.fromRGB(255, 168, 52))
 		elseif category == "Popularity" then
-			-- Golden Paparazzi Flashbulbs!
-			emitBurst(torso, Color3.fromRGB(255, 232, 92), 50, 28, 4)
+			emitSparkleBurst(body, Color3.fromRGB(255, 232, 92), 60, 28, 6)
+			spawnComicCallout(hrp, "👑 VIRAL CLOUT!", Color3.fromRGB(255, 224, 68))
 		elseif category == "Influence" then
-			-- Cyan Chat Swarm!
-			emitBurst(torso, Color3.fromRGB(72, 198, 255), 45, 24, 12)
+			emitSparkleBurst(body, Color3.fromRGB(72, 198, 255), 55, 25, 14)
+			spawnComicCallout(hrp, "💬 W IN THE CHAT!", Color3.fromRGB(82, 212, 255))
 		elseif category == "Grind" then
-			-- Purple Subathon Overdrive Spin!
-			emitBurst(torso, Color3.fromRGB(186, 98, 255), 45, 20, 16)
-			if rootJoint then
-				TweenService:Create(rootJoint, TweenInfo.new(0.7, Enum.EasingStyle.Linear), {
-					C0 = CFrame.new(0, 1.2, 0) * CFrame.Angles(0, math.rad(360), 0),
-				}):Play()
-			end
-		end
-	else
-		-- Funny Loser Knockback / Slump!
-		if rootJoint then
-			TweenService:Create(rootJoint, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-				C0 = CFrame.new(0, -0.8, 1.8) * CFrame.Angles(math.rad(-68), math.rad(22), 0),
+			emitSparkleBurst(body, Color3.fromRGB(186, 98, 255), 55, 22, 16)
+			spawnComicCallout(hrp, "🎧 24/7 SUBATHON!", Color3.fromRGB(198, 118, 255))
+			TweenService:Create(hrp, TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				CFrame = hrp.CFrame * CFrame.Angles(0, math.rad(360), 0),
 			}):Play()
 		end
-		emitBurst(torso, Color3.fromRGB(150, 155, 170), 16, 12, -10)
+	else
+		-- Funny Loser Knockback Tumble!
+		TweenService:Create(hrp, TweenInfo.new(0.48, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			CFrame = hrp.CFrame * CFrame.new(0, -0.6, 3.2) * CFrame.Angles(math.rad(-58), math.rad(24), 0),
+		}):Play()
+		emitSparkleBurst(body, Color3.fromRGB(150, 155, 175), 18, 12, -12)
 	end
 end
 

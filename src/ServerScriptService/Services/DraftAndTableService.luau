@@ -32,6 +32,7 @@ type SeatState = {
 	IsBot: boolean,
 	Slots: { [GameConfig.StatKey]: string },
 	CurrentCardId: string?,
+	IsCurrentCardNew: boolean,
 	CurrentTopTwo: { GameConfig.StatKey }?,
 	SelectedSlotThisRound: GameConfig.StatKey?,
 	StealShielded: boolean,
@@ -149,6 +150,7 @@ local function broadcastTableState(session: TableSession)
 					Slots = s.Slots,
 					StealShielded = s.StealShielded,
 					CurrentCardId = s.CurrentCardId,
+					IsCurrentCardNew = if isSelf then s.IsCurrentCardNew else false,
 					-- Top-2 Tells are sent ONLY to the card owner
 					CurrentTopTwo = if isSelf then s.CurrentTopTwo else nil,
 					SelectedSlotThisRound = if isSelf then s.SelectedSlotThisRound else nil,
@@ -329,6 +331,7 @@ local function applyPowerupInMatch(player: Player, productKey: string): boolean
 		seat.CurrentCardId = newId
 		seat.CurrentTopTwo = StreamerSecretStats.GetTopTwoTells(newId, rng)
 		local isNew = DataService.MarkStreamerDiscovered(player, newId)
+		seat.IsCurrentCardNew = isNew
 		if isNew then
 			DataService.SyncToClient(player)
 		end
@@ -381,6 +384,7 @@ local function runMatchLoop(session: TableSession)
 			IsBot = true,
 			Slots = {},
 			CurrentCardId = nil,
+			IsCurrentCardNew = false,
 			CurrentTopTwo = nil,
 			SelectedSlotThisRound = nil,
 			StealShielded = false,
@@ -411,10 +415,12 @@ local function runMatchLoop(session: TableSession)
 			if #getOpenSlots(seat) > (6 - roundNum) then
 				local rolled = rollStreamerForSeat(seat, roundNum, nil)
 				seat.CurrentCardId = rolled
+				seat.IsCurrentCardNew = false
 				seat.CurrentTopTwo = StreamerSecretStats.GetTopTwoTells(rolled, rng)
 				seat.SelectedSlotThisRound = nil
 				if seat.Player then
-					DataService.MarkStreamerDiscovered(seat.Player, rolled)
+					local isNew = DataService.MarkStreamerDiscovered(seat.Player, rolled)
+					seat.IsCurrentCardNew = isNew
 					DataService.SyncToClient(seat.Player)
 				else
 					seat.SelectedSlotThisRound = chooseSmartBotSlot(seat, rolled, session.TrendingCategory)
@@ -628,6 +634,7 @@ function DraftAndTableService.SeatPlayer(player: Player, tableId: string, isRede
 		IsBot = false,
 		Slots = {},
 		CurrentCardId = nil,
+		IsCurrentCardNew = false,
 		CurrentTopTwo = nil,
 		SelectedSlotThisRound = nil,
 		StealShielded = false,
