@@ -282,6 +282,37 @@ GameConfig.BOT_SKILL = {
 	RedemptionSkill = "Hard",
 }
 
+-- Meta progression tables (display data for the Phase 3 screens; server claim logic lands in Phase 6).
+GameConfig.DAILY_REWARDS = {
+	{ Day = 1, Label = "$500", Cash = 500 },
+	{ Day = 2, Label = "$750", Cash = 750 },
+	{ Day = 3, Label = "$1,000", Cash = 1000 },
+	{ Day = 4, Label = "🎲 Reroll", FreeRerolls = 1 },
+	{ Day = 5, Label = "$1,500", Cash = 1500 },
+	{ Day = 6, Label = "$2,000", Cash = 2000 },
+	{ Day = 7, Label = "🪑 Chair", CosmeticId = "Chair_GamingRGB" },
+}
+GameConfig.PLAYTIME_REWARDS = {
+	{ Minutes = 5, Label = "$150" },
+	{ Minutes = 15, Label = "$400" },
+	{ Minutes = 30, Label = "🎲 Reroll" },
+	{ Minutes = 60, Label = "$1,500" },
+}
+GameConfig.WIN_ROAD = {
+	{ Wins = 1, Label = "$250" },
+	{ Wins = 3, Label = "🎲 Free Reroll" },
+	{ Wins = 5, Label = "$750" },
+	{ Wins = 10, Label = "🏙 PRO ROOFTOP" },
+	{ Wins = 15, Label = "🏷 Title: Clip Farmer" },
+	{ Wins = 25, Label = "🦹 Free Steal" },
+	{ Wins = 50, Label = "🪑 Gold Desk Chair" },
+}
+GameConfig.DAILY_QUESTS = {
+	{ Id = "Q_Play3", Label = "Play 3 matches", Goal = 3, Reward = "$300" },
+	{ Id = "Q_Win1Trending", Label = "Win with the Trending stat as your best", Goal = 1, Reward = "$400" },
+	{ Id = "Q_Kickoff3", Label = "Draft 3 Kickoff streamers in one match", Goal = 1, Reward = "🎲 Reroll" },
+}
+
 -- Every UI / battle animation duration and easing lives here so it is tunable (Phase 5 fills the rest).
 GameConfig.ANIM = {
 	BattleIntroSeconds = 1.2,
