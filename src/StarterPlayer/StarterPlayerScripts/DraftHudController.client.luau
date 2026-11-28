@@ -49,13 +49,18 @@ local function makeSound(name: string, soundId: string, volume: number, pitch: n
 	return s
 end
 
+-- v5: every HUD sound comes from the shared GameConfig.AUDIO set (original ElevenLabs SFX once uploaded,
+-- soft fallbacks until then). The old electronic pings are gone.
+local function uiSound(key: string, fallbackName: string): Sound
+	return UIKit.Sound(key) or makeSound(fallbackName, "rbxasset://sounds/button.wav", 0.3, 0.9)
+end
 local SFX = {
-	Click = makeSound("ClickSFX", "rbxasset://sounds/electronicpingshort.wav", 0.42, 1.28),
-	Tick = makeSound("ReelTickSFX", "rbxasset://sounds/button.wav", 0.35, 1.45),
-	LockPop = makeSound("LockPopSFX", "rbxasset://sounds/electronicpingshort.wav", 0.62, 0.94),
-	Steal = makeSound("StealSFX", "rbxasset://sounds/uuhhh.mp3", 0.72, 1.15),
-	Clash = makeSound("ClashSFX", "rbxasset://sounds/button.wav", 0.68, 1.05),
-	Victory = makeSound("VictorySFX", "rbxasset://sounds/victory.wav", 0.75, 1.0),
+	Click = uiSound("Click", "ClickSFX"),
+	Tick = uiSound("ReelTick", "ReelTickSFX"),
+	LockPop = uiSound("Lock", "LockPopSFX"),
+	Steal = uiSound("Open", "StealSFX"),
+	Clash = uiSound("Lock", "ClashSFX"),
+	Victory = uiSound("Victory", "VictorySFX"),
 }
 
 local myProfile: any = {
@@ -375,6 +380,59 @@ end
 local modals = UIKit.NewModalManager(screenGui)
 
 -- Modal Builder
+-- v5: give an old flat label/button/frame a beveled, glossy surface. Text moves to an outlined child on top
+-- (a GuiObject's children draw over its own text); Text / TextColor3 / BackgroundColor3 changes keep working.
+local WHITE = Color3.new(1, 1, 1)
+local function skinFlat(obj: GuiObject, kind: ("Button" | "Panel")?)
+	if obj:GetAttribute("UIKitFlatSkinned") then
+		return
+	end
+	obj:SetAttribute("UIKitFlatSkinned", true)
+	local k = kind or "Button"
+	local base = obj.BackgroundColor3
+	obj.BackgroundTransparency = 1
+	for _, st in ipairs(obj:GetChildren()) do
+		if st:IsA("UIStroke") and st.ApplyStrokeMode == Enum.ApplyStrokeMode.Border and k == "Button" then
+			st.Enabled = false
+		end
+	end
+	local bev = UIKit.Bevel(obj, k, base:Lerp(WHITE, if k == "Panel" then 0.08 else 0.32), base, obj.ZIndex, {
+		Shadow = false,
+		Stripes = k == "Button",
+	})
+	obj:GetPropertyChangedSignal("BackgroundColor3"):Connect(function()
+		local c = obj.BackgroundColor3
+		bev:SetColors(c:Lerp(WHITE, if k == "Panel" then 0.08 else 0.32), c)
+	end)
+	if obj:IsA("TextLabel") or obj:IsA("TextButton") then
+		local src = obj :: any
+		local lbl = UIKit.Text(obj, {
+			Text = src.Text,
+			Size = src.TextSize,
+			Color = src.TextColor3,
+			Outline = 2.5,
+			XAlign = src.TextXAlignment,
+			ZIndex = obj.ZIndex + 3,
+		})
+		lbl.TextWrapped = src.TextWrapped
+		lbl.TextYAlignment = src.TextYAlignment
+		local ownStroke = obj:FindFirstChildOfClass("UIStroke")
+		if ownStroke and ownStroke.ApplyStrokeMode == Enum.ApplyStrokeMode.Contextual then
+			ownStroke.Enabled = false
+		end
+		src.TextTransparency = 1
+		obj:GetPropertyChangedSignal("Text"):Connect(function()
+			lbl.Text = src.Text
+		end)
+		obj:GetPropertyChangedSignal("TextColor3"):Connect(function()
+			lbl.TextColor3 = src.TextColor3
+		end)
+		obj:GetPropertyChangedSignal("TextSize"):Connect(function()
+			lbl.TextSize = src.TextSize
+		end)
+	end
+end
+
 local function createModalFrame(name: string, w: number, h: number, strokeColor: Color3): Frame
 	local f = Instance.new("Frame")
 	f.Name = name
@@ -412,7 +470,7 @@ local function createModalFrame(name: string, w: number, h: number, strokeColor:
 	xBtn.TextColor3 = Color3.new(1, 1, 1)
 	xBtn.Font = Enum.Font.GothamBlack
 	xBtn.TextSize = 16
-	xBtn.Text = "✕"
+	xBtn.Text = "X"
 	xBtn.ZIndex = 28
 	xBtn.Parent = f
 	corner(xBtn, 8)
@@ -1827,6 +1885,150 @@ local function playSlotMachineReel(finalMyId: string?, finalOppId: string?, isNe
 	isRollingAnimPlaying = false
 end
 
+--------------------------------------------------------------------------------
+-- v5 skin pass for the draft screen (reference look): bigger chunky text, textured Trending banner,
+-- big yellow/white VS, rarity glow behind the cards, beveled "+" slots. Runs once after the widgets exist.
+--------------------------------------------------------------------------------
+do
+	local T = UIKit.Tokens
+	-- A TextLabel's children draw over its text, so banner bevels live in a sibling frame behind the label.
+	local function bevelBehind(label: TextLabel, top: Color3, bottom: Color3)
+		local holder = Instance.new("Frame")
+		holder.Name = label.Name .. "_Bevel"
+		holder.BackgroundTransparency = 1
+		holder.AnchorPoint = label.AnchorPoint
+		holder.Size = label.Size
+		holder.Position = label.Position
+		holder.Rotation = label.Rotation
+		holder.Visible = label.Visible
+		holder.ZIndex = math.max(1, label.ZIndex - 1)
+		holder.Parent = label.Parent
+		label.ZIndex = holder.ZIndex + 3
+		UIKit.Bevel(holder, "Button", top, bottom, holder.ZIndex, { Shadow = false })
+		label:GetPropertyChangedSignal("Visible"):Connect(function()
+			holder.Visible = label.Visible
+		end)
+		label:GetPropertyChangedSignal("Position"):Connect(function()
+			holder.Position = label.Position
+		end)
+		label:GetPropertyChangedSignal("Size"):Connect(function()
+			holder.Size = label.Size
+		end)
+	end
+
+	local overlayScale = Instance.new("UIScale")
+	overlayScale.Scale = 1.1
+	overlayScale.Parent = matchOverlay
+
+	gameTitleHeader.TextSize = 40
+	gameTitleHeader.Size = UDim2.new(0, 620, 0, 44)
+	gameTitleHeader.Position = UDim2.new(0.5, -310, 0, 12)
+	modeSubtitle.TextSize = 15
+	timerLabel.TextSize = 60
+	timerLabel.Size = UDim2.new(0, 120, 0, 60)
+	timerLabel.Position = UDim2.new(0.5, -60, 0, 82)
+	timerLabel.Font = T.Font.Display
+	timerOutline.Thickness = 4.5
+	statusPrompt.TextSize = 22
+
+	-- Trending pill -> textured red/orange banner.
+	trendingPill.BackgroundTransparency = 1
+	trendingPill.Size = UDim2.new(0, 360, 0, 30)
+	trendingPill.Position = UDim2.new(0.5, -180, 0, 54)
+	local tpStroke = trendingPill:FindFirstChildOfClass("UIStroke")
+	if tpStroke then
+		tpStroke.Enabled = false
+	end
+	bevelBehind(trendingPill, Color3.fromRGB(255, 120, 80), Color3.fromRGB(226, 38, 72))
+	local tpText = Instance.new("UIStroke")
+	tpText.Color = T.Color.Outline
+	tpText.Thickness = 2.5
+	tpText.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+	tpText.Parent = trendingPill
+	trendingPill.TextSize = 16
+
+	-- Discovery banner -> textured gold.
+	discoveryBanner.BackgroundTransparency = 1
+	local dbStroke = discoveryBanner:FindFirstChildOfClass("UIStroke")
+	if dbStroke then
+		dbStroke.Enabled = false
+	end
+	bevelBehind(discoveryBanner, Color3.fromRGB(255, 236, 120), Color3.fromRGB(255, 176, 30))
+
+	-- VS: big chunky yellow-to-white letters with a heavy ink outline (no box).
+	vsBadge.BackgroundTransparency = 1
+	local vsBox = vsBadge:FindFirstChildOfClass("UIStroke")
+	if vsBox then
+		vsBox.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+		vsBox.Thickness = 5
+	end
+	vsBadge.Font = T.Font.Display
+	vsBadge.TextSize = 76
+	vsBadge.Size = UDim2.new(0, 120, 0, 90)
+	vsBadge.Position = UDim2.new(0.5, -60, 0, 214)
+	vsBadge.TextColor3 = Color3.new(1, 1, 1)
+	local vsGrad = Instance.new("UIGradient")
+	vsGrad.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 200, 30))
+	vsGrad.Rotation = 90
+	vsGrad.Parent = vsBadge
+
+	-- Rarity glow behind each big card (recoloured in styleBigCard via OuterGlow color).
+	for _, card in ipairs({ myCenterCard, oppCenterCard }) do
+		local glow = Instance.new("ImageLabel")
+		glow.Name = "RarityGlow"
+		glow.BackgroundTransparency = 1
+		glow.Image = T.Texture.Glow
+		glow.ImageTransparency = 0.35
+		glow.AnchorPoint = Vector2.new(0.5, 0.5)
+		glow.Size = UDim2.new(1.7, 0, 1.7, 0)
+		glow.Position = UDim2.fromScale(0.5, 0.5)
+		glow.ZIndex = 0
+		glow.Parent = matchOverlay
+		card.Root:GetPropertyChangedSignal("Position"):Connect(function()
+			glow.Position = card.Root.Position
+		end)
+		glow.Size = UDim2.fromOffset(card.Root.Size.X.Offset * 1.75, card.Root.Size.Y.Offset * 1.75)
+		glow.Position = card.Root.Position
+		card.OuterGlow:GetPropertyChangedSignal("Color"):Connect(function()
+			glow.ImageColor3 = card.OuterGlow.Color
+		end)
+		card.Root.BackgroundColor3 = Color3.fromRGB(30, 26, 48)
+	end
+
+	-- Beveled grey "+" slots (and stat title sizes).
+	for _, rows in ipairs({ mySlotRows, oppSlotRows }) do
+		for _, row in pairs(rows) do
+			local c = row.SquareBox.Container
+			c.BackgroundTransparency = 1
+			local g = c:FindFirstChildOfClass("UIGradient")
+			if g then
+				g.Enabled = false
+			end
+			local slotBevel =
+				UIKit.Bevel(c, "Button", Color3.fromRGB(176, 174, 196), Color3.fromRGB(104, 100, 128), 1, {
+					Shadow = false,
+					Stripes = false,
+					Corner = 8,
+				})
+			slotBevel.Base.ZIndex = 1
+			row.SquareBox.FallbackBust.ZIndex = 2
+			row.SquareBox.RealPhoto.ZIndex = 3
+			row.BoxStroke.Thickness = 0
+			row.PlusLbl.TextColor3 = Color3.new(1, 1, 1)
+			row.PlusLbl.TextSize = 28
+			local ps = Instance.new("UIStroke")
+			ps.Color = T.Color.Outline
+			ps.Thickness = 2.5
+			ps.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+			ps.Parent = row.PlusLbl
+			row.TitleLbl.TextSize = 20
+			row.SubLbl.TextSize = 13
+		end
+	end
+
+	UIKit.Reskin(matchOverlay)
+end
+
 local function renderDraftHud(state: any)
 	currentDraftState = state
 	if state.Phase == "Idle" or state.Phase == "Showdown" then
@@ -2590,3 +2792,18 @@ end
 
 -- Hover grow + press squish on every button, including ones created later (chips, modal buttons).
 UIKit.AutoFeedback(screenGui)
+UIKit.Reskin(screenGui) -- v5: chunky Fredoka text + thick outlines on every legacy screen (results, showdown, how-to)
+
+-- v5: beveled surfaces for the legacy modals (frame, close/X buttons, reward rows, shop & streak buttons).
+for _, m in ipairs({ resultsModal, oddsModal, indexModal, shopModal, streakModal, howToModal }) do
+	skinFlat(m, "Panel")
+	for _, d in ipairs(m:GetDescendants()) do
+		if
+			(d:IsA("TextButton") or d:IsA("TextLabel"))
+			and d.BackgroundTransparency < 0.5
+			and d:FindFirstChildOfClass("UICorner")
+		then
+			skinFlat(d, if d:IsA("TextButton") then "Button" else "Panel")
+		end
+	end
+end
