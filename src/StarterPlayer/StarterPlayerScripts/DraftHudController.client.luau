@@ -27,6 +27,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local RigAndGagGenerator = require(Shared:WaitForChild("RigAndGagGenerator"))
 local StreamerPublicConfig = require(Shared:WaitForChild("StreamerPublicConfig"))
 local UIKit = require(script.Parent:WaitForChild("UI"):WaitForChild("UIKit"))
+local BattlePlayback = require(script.Parent:WaitForChild("UI"):WaitForChild("BattlePlayback"))
 
 local ALL_STREAMER_IDS: { string } = {}
 for id in pairs(StreamerPublicConfig.ROSTER) do
@@ -178,24 +179,71 @@ local function createPortraitBox(parent: Instance, size: UDim2, pos: UDim2, radi
 	real.Parent = box
 	corner(real, radius)
 
+	-- Stylized monogram placeholder shown until original card art (PortraitAssetId) is uploaded.
+	local mono = Instance.new("TextLabel")
+	mono.Name = "Monogram"
+	mono.Size = UDim2.new(1, 0, 1, 0)
+	mono.BackgroundTransparency = 1
+	mono.Font = Enum.Font.FredokaOne
+	mono.TextScaled = true
+	mono.TextColor3 = Color3.new(1, 1, 1)
+	mono.Text = ""
+	mono.ZIndex = 1
+	mono.Parent = bust
+	local monoPad = Instance.new("UIPadding")
+	monoPad.PaddingTop = UDim.new(0.18, 0)
+	monoPad.PaddingBottom = UDim.new(0.18, 0)
+	monoPad.PaddingLeft = UDim.new(0.12, 0)
+	monoPad.PaddingRight = UDim.new(0.12, 0)
+	monoPad.Parent = mono
+	applyTextOutline(mono, 2)
+
 	return { Container = box, FallbackBust = bust, RealPhoto = real }
 end
 
+local function monogramFor(displayName: string): string
+	local letters = {}
+	for word in string.gmatch(displayName, "[%w]+") do
+		table.insert(letters, string.upper(string.sub(word, 1, 1)))
+		if #letters == 2 then
+			break
+		end
+	end
+	if #letters == 1 then
+		return string.upper(string.sub(displayName, 1, 2))
+	end
+	return table.concat(letters)
+end
+
 local function setPortraitStreamer(pair: PortraitPair, streamerId: string?)
+	local mono = pair.FallbackBust:FindFirstChild("Monogram") :: TextLabel?
 	if not streamerId then
 		pair.FallbackBust.Image = ""
 		pair.RealPhoto.Image = ""
+		if mono then
+			mono.Text = ""
+		end
 		return
 	end
 	local pub = StreamerPublicConfig.ROSTER[streamerId]
 	if not pub then
 		return
 	end
-	pair.FallbackBust.Image = string.format("rbxthumb://type=AvatarHeadShot&id=%d&w=420&h=420", pub.RobloxUserId)
+	-- Likeness guardrail: no real-account headshots and no real photos. Original card art only.
+	pair.FallbackBust.Image = if GameConfig.LIKENESS.UseRealAccountAvatars
+		then string.format("rbxthumb://type=AvatarHeadShot&id=%d&w=420&h=420", pub.RobloxUserId)
+		else ""
+	pair.FallbackBust.BackgroundTransparency = 0
+	pair.FallbackBust.BackgroundColor3 = (GameConfig.RARITY_COLORS :: any)[pub.Rarity] or Color3.fromRGB(60, 70, 96)
+	if mono then
+		mono.Text = monogramFor(pub.DisplayName)
+	end
 	if pub.PortraitAssetId ~= "rbxassetid://0" and pub.PortraitAssetId ~= "" then
 		pair.RealPhoto.Image = pub.PortraitAssetId
-	else
+	elseif GameConfig.LIKENESS.UseRealPhotoGameAssets then
 		pair.RealPhoto.Image = pub.RealPhotoGameAsset
+	else
+		pair.RealPhoto.Image = ""
 	end
 end
 
@@ -558,7 +606,7 @@ shopLayout.Padding = UDim.new(0, 6)
 shopLayout.Parent = shopScroll
 
 local shopItemBtns: { [string]: TextButton } = {}
-for cosId, info in pairs(GameConfig.COSMETIC_SHOP) do
+for cosId, _info in pairs(GameConfig.COSMETIC_SHOP) do
 	local b = Instance.new("TextButton")
 	b.Size = UDim2.new(1, -10, 0, 40)
 	b.BackgroundColor3 = Color3.fromRGB(26, 32, 50)
@@ -652,9 +700,24 @@ howTitle.Parent = howToModal
 applyTextOutline(howTitle, 2)
 
 local HOW_TO_STEPS = {
-	{ Icon = "🎲", Color = Color3.fromRGB(66, 140, 255), Title = "SPIN", Body = "Each round rolls a random streamer. Cyan-glowing slots are that streamer's TOP 2 stats." },
-	{ Icon = "📌", Color = Color3.fromRGB(46, 204, 96), Title = "LOCK", Body = "Put every streamer in ONE of 6 slots. The 🔥 Trending slot is worth 2x points!" },
-	{ Icon = "⚡", Color = Color3.fromRGB(255, 206, 52), Title = "SHOWDOWN", Body = "Slots clash one by one. Most points wins Cash, Trophies and a win streak." },
+	{
+		Icon = "🎲",
+		Color = Color3.fromRGB(66, 140, 255),
+		Title = "SPIN",
+		Body = "Each round rolls a random streamer. Cyan-glowing slots are that streamer's TOP 2 stats.",
+	},
+	{
+		Icon = "📌",
+		Color = Color3.fromRGB(46, 204, 96),
+		Title = "LOCK",
+		Body = "Put every streamer in ONE of 6 slots. The 🔥 Trending slot is worth 2x points!",
+	},
+	{
+		Icon = "⚡",
+		Color = Color3.fromRGB(255, 206, 52),
+		Title = "SHOWDOWN",
+		Body = "Slots clash one by one. Most points wins Cash, Trophies and a win streak.",
+	},
 }
 for i, stepInfo in ipairs(HOW_TO_STEPS) do
 	local row = Instance.new("Frame")
@@ -764,7 +827,8 @@ local function openStreakPrompt()
 		return
 	end
 	pendingStreakPrompt = nil
-	streakTitle.Text = string.format("💔 %d-WIN STREAK BROKEN!\nSave it now or win a Free Boss Bot Redemption match!", broken)
+	streakTitle.Text =
+		string.format("💔 %d-WIN STREAK BROKEN!\nSave it now or win a Free Boss Bot Redemption match!", broken)
 	freeBotRedeemBtn.Visible = not myProfile.RedemptionUsedThisRun
 	local robuxCost = if broken >= 25 then 99 elseif broken >= 10 then 59 else 29
 	paidRestoreBtn.Text = string.format("⚡ INSTANT RESTORE (%d R$)", robuxCost)
@@ -781,6 +845,7 @@ local function beginResultsTracking(result: any)
 				Points = row.TotalPoints,
 				Avg = row.AvgScore,
 				Count = #result.Standings,
+				IsArena = result.Mode == "ArenaAutoBattle",
 				Pre = {
 					Cash = myProfile.Cash or 0,
 					Trophies = myProfile.Trophies or 0,
@@ -825,8 +890,12 @@ local function showResults()
 		resultsTitle.Text = "💀 DEFEAT"
 		resultsTitle.TextColor3 = Color3.fromRGB(255, 82, 96)
 	end
-	local placeText = if resultsState.Count > 2 then string.format("Place %d of %d  •  ", placement, resultsState.Count) else ""
-	resultsSub.Text = string.format("%s%.1f pts  •  AVG %.1f", placeText, resultsState.Points, resultsState.Avg)
+	local placeText = if resultsState.Count > 2
+		then string.format("Place %d of %d  •  ", placement, resultsState.Count)
+		else ""
+	resultsSub.Text = if resultsState.IsArena
+		then string.format("%s%d HP left  •  AVG STAT %.1f", placeText, resultsState.Points, resultsState.Avg)
+		else string.format("%s%.1f pts  •  AVG %.1f", placeText, resultsState.Points, resultsState.Avg)
 	refreshResultsRewards()
 	modals:Open(resultsModal)
 
@@ -1159,7 +1228,9 @@ local function refreshOpponentStrip(opponents: { any }, focused: any)
 			end
 			chip.Info.Text = string.format("%d/6 locked%s", locked, if o.StealShielded then "  •  🛡️" else "")
 			local uid = tonumber(o.SeatId)
-			chip.Avatar.Image = if uid then string.format("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150", uid) else ""
+			chip.Avatar.Image = if uid
+				then string.format("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150", uid)
+				else ""
 			local isFocus = focused ~= nil and focused.SeatId == o.SeatId
 			chip.Stroke.Color = if isFocus then Color3.fromRGB(255, 208, 48) else Color3.fromRGB(70, 80, 110)
 			chip.Stroke.Thickness = if isFocus then 3 else 2
@@ -1616,8 +1687,20 @@ local function playSlotMachineReel(finalMyId: string?, finalOppId: string?, isNe
 	-- Punchy Back.Out Scale Pop on Card Reveal!
 	myCenterCard.Scale.Scale = 0.84
 	oppCenterCard.Scale.Scale = 0.84
-	TweenService:Create(myCenterCard.Scale, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
-	TweenService:Create(oppCenterCard.Scale, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+	TweenService
+		:Create(
+			myCenterCard.Scale,
+			TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{ Scale = 1.0 }
+		)
+		:Play()
+	TweenService
+		:Create(
+			oppCenterCard.Scale,
+			TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+			{ Scale = 1.0 }
+		)
+		:Play()
 
 	if isNew then
 		discoveryBanner.Text = string.format("✨ NEW STREAMER! INDEX %d / 75", myProfile.DiscoveredCount or 1)
@@ -1625,7 +1708,9 @@ local function playSlotMachineReel(finalMyId: string?, finalOppId: string?, isNe
 	end
 
 	local pub = StreamerPublicConfig.ROSTER[finalMyId]
-	statusPrompt.Text = if pub then ("YOU ROLLED " .. string.upper(pub.DisplayName) .. " — CLICK A SLOT!") else "CLICK A SLOT!"
+	statusPrompt.Text = if pub
+		then ("YOU ROLLED " .. string.upper(pub.DisplayName) .. " — CLICK A SLOT!")
+		else "CLICK A SLOT!"
 	isRollingAnimPlaying = false
 end
 
@@ -1695,7 +1780,8 @@ local function renderDraftHud(state: any)
 
 	-- Avatar Headshots above Twin Cards
 	myCenterCard.PlayerNameTag.Text = mySeat.DisplayName
-	myCenterCard.AvatarHead.Image = string.format("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150", localPlayer.UserId)
+	myCenterCard.AvatarHead.Image =
+		string.format("rbxthumb://type=AvatarHeadShot&id=%d&w=150&h=150", localPlayer.UserId)
 
 	if primaryOpp then
 		oppCenterCard.PlayerNameTag.Text = primaryOpp.DisplayName
@@ -1745,7 +1831,9 @@ local function renderDraftHud(state: any)
 			local pub = StreamerPublicConfig.ROSTER[displayId]
 			setPortraitStreamer(row.SquareBox, displayId)
 			row.PlusLbl.Visible = false
-			row.SubLbl.Text = if lockedId then ("LOCKED: " .. (if pub then pub.DisplayName else "")) else "CLICK TO SWAP"
+			row.SubLbl.Text = if lockedId
+				then ("LOCKED: " .. (if pub then pub.DisplayName else ""))
+				else "CLICK TO SWAP"
 			row.BoxStroke.Color = if isSelectedNow
 				then Color3.fromRGB(255, 224, 48) -- Yellow swap border just like video!
 				else ((pub and (GameConfig.RARITY_COLORS :: any)[pub.Rarity]) or Color3.fromRGB(80, 200, 110))
@@ -1795,7 +1883,8 @@ local function renderDraftHud(state: any)
 			setPortraitStreamer(row.SquareBox, oppLockedId)
 			row.PlusLbl.Visible = false
 			row.SubLbl.Text = if pub then pub.DisplayName else oppLockedId
-			row.BoxStroke.Color = (pub and (GameConfig.RARITY_COLORS :: any)[pub.Rarity]) or Color3.fromRGB(220, 80, 100)
+			row.BoxStroke.Color = (pub and (GameConfig.RARITY_COLORS :: any)[pub.Rarity])
+				or Color3.fromRGB(220, 80, 100)
 			row.OverlayBadge.Visible = true
 
 			if primaryOpp.StealShielded then
@@ -1843,7 +1932,6 @@ local function renderDraftHud(state: any)
 		btnRight.Text = if (freeSteals + creditSteals > 0)
 			then string.format("🧲 STEAL (FREE x%d)", freeSteals + creditSteals)
 			else "🧲 STEAL (49 R$)"
-
 	elseif state.Phase == "LastChance" then
 		hintsPopover.Visible = false
 		btnLeft.Visible = true
@@ -2000,7 +2088,13 @@ corner(scoreboardPanel, 14)
 stroke(scoreboardPanel, Color3.fromRGB(255, 204, 48), 2)
 
 type ScoreCell = { Frame: Frame, Stroke: UIStroke, Portrait: PortraitPair, Value: TextLabel, Synergy: TextLabel }
-type ScoreColumn = { Root: Frame, Stroke: UIStroke, Points: TextLabel, PointsScale: UIScale, Cells: { [string]: ScoreCell } }
+type ScoreColumn = {
+	Root: Frame,
+	Stroke: UIStroke,
+	Points: TextLabel,
+	PointsScale: UIScale,
+	Cells: { [string]: ScoreCell },
+}
 local scoreColumns: { [string]: ScoreColumn } = {}
 
 local function formatPoints(v: number): string
@@ -2039,7 +2133,8 @@ local function buildScoreboard(result: any)
 		col.BackgroundColor3 = Color3.fromRGB(24, 30, 48)
 		col.Parent = scoreboardPanel
 		corner(col, 10)
-		local colStroke = stroke(col, if seatId == myId then Color3.fromRGB(66, 160, 255) else Color3.fromRGB(60, 70, 96), 2)
+		local colStroke =
+			stroke(col, if seatId == myId then Color3.fromRGB(66, 160, 255) else Color3.fromRGB(60, 70, 96), 2)
 
 		local avatar = Instance.new("ImageLabel")
 		avatar.Size = UDim2.new(0, 34, 0, 34)
@@ -2104,7 +2199,8 @@ local function buildScoreboard(result: any)
 			cell.BackgroundColor3 = Color3.fromRGB(18, 22, 36)
 			cell.Parent = col
 			corner(cell, 8)
-			local cellStroke = stroke(cell, if isTrending then Color3.fromRGB(255, 120, 60) else Color3.fromRGB(48, 56, 78), 1.5)
+			local cellStroke =
+				stroke(cell, if isTrending then Color3.fromRGB(255, 120, 60) else Color3.fromRGB(48, 56, 78), 1.5)
 
 			local side = math.max(16, math.min(cellW - 8, cellH - 24))
 			local port = createPortraitBox(cell, UDim2.new(0, side, 0, side), UDim2.new(0.5, -side / 2, 0, 3), 6)
@@ -2174,7 +2270,13 @@ local function applyScoreboardStep(step: any, runningPts: { [string]: number })
 			end
 			col.Points.Text = formatPoints(runningPts[entry.SeatId] or 0)
 			col.PointsScale.Scale = 1.35
-			TweenService:Create(col.PointsScale, TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+			TweenService
+				:Create(
+					col.PointsScale,
+					TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+					{ Scale = 1 }
+				)
+				:Play()
 		end
 	end
 	if synergyNote then
@@ -2220,12 +2322,20 @@ Remotes.GetEvent("ShowdownSequence").OnClientEvent:Connect(function(result)
 		}):Play()
 	end
 
+	local isArena = result.Mode == "ArenaAutoBattle"
+
 	task.spawn(function()
 		local runningPts: { [string]: number } = {}
 		for _, step in ipairs(result.Steps) do
 			SFX.Clash:Play()
-			local multTag = if step.IsTrending then " (🔥 2x POINTS!)" else " (1 PT)"
-			showdownBannerTitle.Text = "⚡ SHOWDOWN: " .. string.upper(step.Category) .. multTag
+			if isArena then
+				showdownBannerTitle.Text = "📊 STAT REVEAL: "
+					.. string.upper(step.Category)
+					.. (if step.IsTrending then " (🔥 TRENDING 2x)" else "")
+			else
+				local multTag = if step.IsTrending then " (🔥 2x POINTS!)" else " (1 PT)"
+				showdownBannerTitle.Text = "⚡ SHOWDOWN: " .. string.upper(step.Category) .. multTag
+			end
 
 			local lines = {}
 			local spawnedWin = false
@@ -2235,10 +2345,21 @@ Remotes.GetEvent("ShowdownSequence").OnClientEvent:Connect(function(result)
 				local pub = StreamerPublicConfig.ROSTER[entry.StreamerId]
 				local sName = if pub then pub.DisplayName else entry.StreamerId
 				local syn = if #entry.SynergyTags > 0 then (" • " .. table.concat(entry.SynergyTags, " ")) else ""
-				table.insert(
-					lines,
-					string.format("%s: %d (+%.1f pt | Total: %.1f)%s", sName, entry.EffectiveStat, entry.PointsAwarded, runningPts[entry.SeatId], syn)
-				)
+				if isArena then
+					table.insert(lines, string.format("%s: %d%s", sName, entry.EffectiveStat, syn))
+				else
+					table.insert(
+						lines,
+						string.format(
+							"%s: %d (+%.1f pt | Total: %.1f)%s",
+							sName,
+							entry.EffectiveStat,
+							entry.PointsAwarded,
+							runningPts[entry.SeatId],
+							syn
+						)
+					)
+				end
 
 				local isWinner = table.find(step.WinningSeatIds, entry.SeatId) ~= nil
 				if isWinner and not spawnedWin then
@@ -2252,14 +2373,30 @@ Remotes.GetEvent("ShowdownSequence").OnClientEvent:Connect(function(result)
 
 			showdownBannerDetails.Text = table.concat(lines, "\n")
 			applyScoreboardStep(step, runningPts)
-			task.wait(GameConfig.TIMING.ClashCategorySeconds)
+			task.wait(
+				if isArena then GameConfig.ANIM.BattleStatRevealSeconds else GameConfig.TIMING.ClashCategorySeconds
+			)
 		end
 
 		local winner = result.Standings[1]
+		if isArena then
+			local names: { [string]: string } = {}
+			for _, row in ipairs(result.Standings) do
+				names[row.SeatId] = row.DisplayName
+			end
+			showdownBannerTitle.Text = "⚔️ ARENA AUTO-BATTLE!"
+			BattlePlayback.Play(screenGui, result, names, tostring(localPlayer.UserId))
+		end
 		SFX.Victory:Play()
 		showdownBannerTitle.Text = string.format("🏆 WINNER: %s!", winner.DisplayName)
 		markScoreboardWinner(winner.SeatId)
-		showdownBannerDetails.Text = string.format("Final Points: %.1f  •  Tiebreaker AVG SCORE: %.1f", winner.TotalPoints, winner.AvgScore)
+		showdownBannerDetails.Text = if isArena
+			then string.format("HP left: %d  •  Battle seed %d", winner.TotalPoints, result.Battle.Seed)
+			else string.format(
+				"Final Points: %.1f  •  Tiebreaker AVG SCORE: %.1f",
+				winner.TotalPoints,
+				winner.AvgScore
+			)
 		task.wait(1.5)
 
 		showdownHudBanner.Visible = false
