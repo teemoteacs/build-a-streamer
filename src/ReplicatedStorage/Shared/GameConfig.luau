@@ -282,6 +282,23 @@ GameConfig.BOT_SKILL = {
 	RedemptionSkill = "Hard",
 }
 
+-- Original illustrated UI icons (Figma-generated sheet, keyed + sliced by tools/blender/slice_icon_sheet.py,
+-- uploaded 2026-11-28). Source PNGs: assets/ui/icons/*.png. Manifest: assets/ui/icons_manifest.json.
+GameConfig.UI_ICONS = {
+	Free = "rbxassetid://82010825536757",
+	Shop = "rbxassetid://102178016588479",
+	Skins = "rbxassetid://112225262424238",
+	Titles = "rbxassetid://78030608920628",
+	Profile = "rbxassetid://76142837150190",
+	WinRoad = "rbxassetid://77996514845437",
+	Index = "rbxassetid://137961249970867",
+	Crates = "rbxassetid://105629869882193",
+	Luck = "rbxassetid://77810199457195",
+	StarterPack = "rbxassetid://126877278288366",
+	Premium = "rbxassetid://73142916230518",
+	Quests = "rbxassetid://88242436876365",
+}
+
 -- Meta progression tables (display data for the Phase 3 screens; server claim logic lands in Phase 6).
 GameConfig.DAILY_REWARDS = {
 	{ Day = 1, Label = "$500", Cash = 500 },

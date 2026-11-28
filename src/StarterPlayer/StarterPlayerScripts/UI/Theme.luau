@@ -79,13 +79,14 @@ Theme.Stat = {
 
 -- Dimension (Figma: Dimension collection)
 Theme.Space = { XS = 4, SM = 8, MD = 12, LG = 16, XL = 24, XXL = 32 }
-Theme.Radius = { SM = 8, MD = 14, LG = 20, XL = 28, Full = 999 }
+Theme.Radius = { SM = 8, MD = 14, LG = 20, XL = 28, Full = 999, Button = 6, Tile = 10 }
 Theme.Stroke = { Outline = 4, Thick = 6, Text = 3 }
 Theme.TouchMin = 44
 
 -- Typography (Figma text styles). Both families ship with Roblox.
 Theme.Font = {
-	Display = Enum.Font.LuckiestGuy, -- Display/XL 72, L 48, M 32, S 24
+	-- v2: Fredoka One everywhere with a heavy ink stroke (closer to the reference look than Luckiest Guy).
+	Display = Enum.Font.FredokaOne, -- Display/XL 72, L 48, M 32, S 24
 	Label = Enum.Font.FredokaOne, -- Label/L 22, M 18, S 14
 	Body = Enum.Font.FredokaOne, -- Body/M 16, S 13
 }
@@ -113,9 +114,9 @@ Theme.Motion = {
 	PressSeconds = 0.06,
 	ReleaseSeconds = 0.18,
 	PopSeconds = 0.26,
-	HoverScale = 1.05,
+	HoverScale = 1.04,
 	PressScale = 0.92,
-	PressDrop = 4, -- px the face drops onto its shadow when pressed
+	PressDrop = 3, -- px the face drops onto its shadow when pressed
 }
 
 function Theme.Tween(seconds: number, style: Enum.EasingStyle?, direction: Enum.EasingDirection?): TweenInfo
