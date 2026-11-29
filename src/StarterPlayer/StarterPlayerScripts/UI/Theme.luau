@@ -93,8 +93,8 @@ Theme.Stat = {
 -- Dimension (Figma: Dimension collection)
 Theme.Space = { XS = 4, SM = 8, MD = 12, LG = 16, XL = 24, XXL = 32 }
 Theme.Radius = { SM = 8, MD = 14, LG = 20, XL = 28, Full = 999, Button = 6, Tile = 10 }
-Theme.Stroke = { Outline = 3, Thick = 5, Text = 2.5 } -- UI kit: black outline of 3
-Theme.TouchMin = 44
+Theme.Stroke = { Outline = 2, Thick = 3, Text = 2.5 } -- thin black outlines (2px)
+Theme.TouchMin = 38
 
 -- Typography (Figma text styles). Both families ship with Roblox.
 Theme.Font = {

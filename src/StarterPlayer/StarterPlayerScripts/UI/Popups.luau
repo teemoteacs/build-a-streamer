@@ -103,7 +103,7 @@ function Popups.new(playerGui: PlayerGui): Api
 	UIKit.Corner(invite, 16)
 	local ist = Instance.new("UIStroke")
 	ist.Color = INK
-	ist.Thickness = 4
+	ist.Thickness = 2.5
 	ist.Parent = invite
 	local inviteLbl = UIKit.Text(invite, { Text = "", Size = 24, Outline = 3, ZIndex = 31 })
 	inviteLbl.Position = UDim2.fromOffset(10, 6)

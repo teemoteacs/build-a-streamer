@@ -158,7 +158,7 @@ local function statBadge(parent: Instance, stat: string, size: number, z: number
 	UIKit.Corner(b, math.floor(size * 0.3))
 	local s = Instance.new("UIStroke")
 	s.Color = INK
-	s.Thickness = 3
+	s.Thickness = 2
 	s.Parent = b
 	local g = text(b, statGlyph(stat), math.floor(size * 0.55), Color3.new(1, 1, 1), 2, nil, z + 1)
 	g.Size = UDim2.fromScale(1, 1)
@@ -192,7 +192,7 @@ local function buildCard(parent: Instance, x: number, z: number): Card
 	UIKit.Corner(body, 6)
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = INK
-	stroke.Thickness = 3 -- thin black bezel, like the reference
+	stroke.Thickness = 2 -- thin black bezel, like the reference
 	stroke.Parent = body
 
 	local art = frame(body, "Art", UDim2.fromScale(1, 1), UDim2.fromOffset(0, 0), z + 1)
@@ -464,7 +464,7 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 	UIKit.Corner(trendChip, 14)
 	local tcs = Instance.new("UIStroke")
 	tcs.Color = INK
-	tcs.Thickness = 3
+	tcs.Thickness = 2
 	tcs.Parent = trendChip
 	local trendLbl = text(trendChip, "🔥 TRENDING: —", 16, Color3.new(1, 1, 1), 2, nil, 6)
 	trendLbl.Size = UDim2.fromScale(1, 1)
@@ -670,7 +670,7 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 		g.Parent = p
 		local st = Instance.new("UIStroke")
 		st.Color = INK
-		st.Thickness = 4
+		st.Thickness = 2.5
 		st.Parent = p
 		return p
 	end
@@ -738,7 +738,7 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 			pc.Parent = p
 			local s = Instance.new("UIStroke")
 			s.Color = INK
-			s.Thickness = 3
+			s.Thickness = 2
 			s.Parent = p
 			table.insert(pips, p)
 		end
@@ -786,7 +786,7 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 		holder.ClipsDescendants = true
 		local st = Instance.new("UIStroke")
 		st.Color = INK
-		st.Thickness = 3
+		st.Thickness = 2
 		st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		st.Parent = holder
 		local thumb = CharacterArt.new(holder, z + 1)
@@ -859,7 +859,7 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 		UIKit.Corner(chip, 16)
 		local s = Instance.new("UIStroke")
 		s.Color = INK
-		s.Thickness = 4
+		s.Thickness = 2.5
 		s.Parent = chip
 		local cap = text(chip, label, 16, Theme.Color.TextMuted, 2, nil, 9)
 		place(cap, 0, 6, 220, 20)
@@ -1225,14 +1225,14 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 			if rank >= 4 and k > 0.7 then
 				-- anticipation: the frame starts glowing in the real rarity colour
 				myCard.Stroke.Color = (Theme.Rarity :: any)[rarity]
-				myCard.Stroke.Thickness = 3 + math.sin(os.clock() * 30) * 2
+				myCard.Stroke.Thickness = 2 + math.sin(os.clock() * 30) * 1.5
 			end
 			RunService.RenderStepped:Wait()
 		end
 		reel:Destroy()
 		myCard.Portrait.Root.Visible = true
 		myCard.Name.Visible = true
-		myCard.Stroke.Thickness = 3
+		myCard.Stroke.Thickness = 2
 		myCard.Stroke.Color = INK
 		if rank >= 4 then
 			myCard.Portrait:SetSilhouette(true)
@@ -1612,10 +1612,10 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 				row.Stroke.Color = Color3.fromRGB(255, 225, 80)
 				task.spawn(function()
 					while pickToken == token and row.Stroke.Parent do
-						row.Stroke.Thickness = 4 + (math.sin(os.clock() * 8) + 1) * 1.5
+						row.Stroke.Thickness = 2.5 + (math.sin(os.clock() * 8) + 1) * 1.2
 						task.wait()
 					end
-					row.Stroke.Thickness = 4
+					row.Stroke.Thickness = 2.5
 				end)
 			end
 		end
@@ -1664,12 +1664,12 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 		UIKit.CountUp(clashOpp, 0, best, 0.7)
 		-- highlight the row: portrait frames take the stat colour and both numbers count up into view
 		sdMine[stat].Stroke.Color = statColor(stat)
-		sdMine[stat].Stroke.Thickness = 5
+		sdMine[stat].Stroke.Thickness = 3
 		UIKit.CountUp(sdMine[stat].Value, 0, mine, 0.7)
 		pop(sdMine[stat].Root, 1.08, 0.25)
 		for ci, col in ipairs(sdOppCols) do
 			col[stat].Stroke.Color = statColor(stat)
-			col[stat].Stroke.Thickness = 5
+			col[stat].Stroke.Thickness = 3
 			UIKit.CountUp(col[stat].Value, 0, r.Values[sdOpps[ci]] or 0, 0.7)
 		end
 		task.delay(0.85, function()

@@ -447,6 +447,11 @@ function UIKit.Text(parent: Instance, props: TextProps): TextLabel
 		main.TextYAlignment = t.TextYAlignment
 		main.Size = UDim2.fromScale(1, 1)
 		main.Position = UDim2.fromOffset(0, -off)
+		-- Centre the VISIBLE text: padding the shadow label by 2*off pushes its own text down by off and the Main
+		-- child (which is laid out inside the padded box) back up to the exact middle.
+		local pad = Instance.new("UIPadding")
+		pad.PaddingTop = UDim.new(0, off * 2)
+		pad.Parent = t
 		main.ZIndex = t.ZIndex
 		local ms = Instance.new("UIStroke")
 		ms.Color = Theme.Color.Outline
@@ -552,7 +557,7 @@ function UIKit.Bevel(
 	-- Built from plain frames (no images), so it tints and scales cleanly.
 	local o = opts or {}
 	local outlineW = Theme.Stroke.Outline
-	local depthPx = if kind == "Panel" then 6 else 4
+	local depthPx = if kind == "Panel" then 4 else 3
 	-- Front-page simulator look: slightly rounded corners on every layer.
 	local cornerPx = o.Corner or (if kind == "Panel" then 8 else 6)
 	local function round(g: GuiObject)
@@ -643,7 +648,7 @@ function UIKit.Bevel(
 	inner.Parent = parent
 	local ils = Instance.new("UIStroke")
 	ils.Color = Color3.new(1, 1, 1)
-	ils.Thickness = 1.5
+	ils.Thickness = 1
 	ils.Transparency = if kind == "Panel" then 0.8 else 0.55
 	ils.LineJoinMode = Enum.LineJoinMode.Round
 	local ic = Instance.new("UICorner")
@@ -742,8 +747,10 @@ export type Button = {
 }
 
 function UIKit.Button(props: ButtonProps): Button
-	local height = math.max(props.Height or 56, Theme.TouchMin)
-	local textSize = props.TextSize or (if height >= 56 then 26 else 21)
+	-- Global button scale: every button in the game is drawn 12% smaller than its requested size.
+	local BUTTON_SCALE = 0.88
+	local height = math.max(math.floor((props.Height or 56) * BUTTON_SCALE + 0.5), Theme.TouchMin)
+	local textSize = math.floor((props.TextSize or (if (props.Height or 56) >= 56 then 26 else 21)) * 0.92 + 0.5)
 	local countSize = math.floor(textSize * 0.82)
 	local palette = Theme.Button[props.Color]
 	local enabled = true
@@ -763,7 +770,12 @@ function UIKit.Button(props: ButtonProps): Button
 	local root = Instance.new("Frame")
 	root.Name = "UIKitButton_" .. props.Label
 	root.BackgroundTransparency = 1
-	root.Size = UDim2.new(0, props.Width or measure(props.Label, props.Count), 0, height)
+	root.Size = UDim2.new(
+		0,
+		if props.Width then math.floor(props.Width * BUTTON_SCALE + 0.5) else measure(props.Label, props.Count),
+		0,
+		height
+	)
 	root.LayoutOrder = props.LayoutOrder or 0
 	root.ZIndex = z
 	local scale = Instance.new("UIScale")
@@ -787,7 +799,7 @@ function UIKit.Button(props: ButtonProps): Button
 	box.Name = "ContentBox"
 	box.BackgroundTransparency = 1
 	box.Position = UDim2.fromOffset(7, 0)
-	box.Size = UDim2.new(1, -14, 1, -3)
+	box.Size = UDim2.new(1, -14, 1, 0)
 	box.ZIndex = z + 3
 	box.Parent = face
 	local content = Instance.new("Frame")

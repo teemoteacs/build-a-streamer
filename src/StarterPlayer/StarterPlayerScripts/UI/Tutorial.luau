@@ -44,7 +44,7 @@ function Tutorial.new(playerGui: PlayerGui): Api
 	UIKit.Corner(panel, 18)
 	local ps = Instance.new("UIStroke")
 	ps.Color = Color3.fromRGB(255, 210, 60)
-	ps.Thickness = 4
+	ps.Thickness = 2.5
 	ps.Parent = panel
 	local scale = Instance.new("UIScale")
 	scale.Parent = panel

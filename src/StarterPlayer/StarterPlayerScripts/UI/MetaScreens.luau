@@ -72,7 +72,7 @@ local function card(parent: Instance, color: Color3?, z: number?): Frame
 	UIKit.Corner(f, 14)
 	local s = Instance.new("UIStroke")
 	s.Color = INK
-	s.Thickness = 3
+	s.Thickness = 2
 	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	s.Parent = f
 	return f
@@ -912,7 +912,7 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 				tg.Parent = b
 				local st = Instance.new("UIStroke")
 				st.Color = Color3.new(0, 0, 0)
-				st.Thickness = 3
+				st.Thickness = 2
 				st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 				st.Parent = b
 				local art = Instance.new("Frame")
@@ -1275,7 +1275,7 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 			UIKit.Corner(knob, 20)
 			local ks = Instance.new("UIStroke")
 			ks.Color = INK
-			ks.Thickness = 3
+			ks.Thickness = 2
 			ks.Parent = knob
 			local pct = txt(body, "50%", 20, nil, 2)
 			place(pct, 586, y, 80, 40)
@@ -1420,7 +1420,7 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 		stage.Parent = body
 		local sst = Instance.new("UIStroke")
 		sst.Color = Color3.new(0, 0, 0)
-		sst.Thickness = 3
+		sst.Thickness = 2
 		sst.Parent = stage
 		local burst = Instance.new("Frame")
 		burst.BackgroundTransparency = 1

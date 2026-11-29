@@ -105,8 +105,8 @@ function LobbyHud.new(playerGui: PlayerGui, callbacks: Callbacks): Hud
 	local vp = if cam then cam.ViewportSize else Vector2.new(1280, 720)
 	local compact = vp.Y < 520
 
-	local tileSize = if compact then 58 else 88
-	local floatSize = if compact then 54 else 80
+	local tileSize = if compact then 52 else 78 -- ~12% smaller than before
+	local floatSize = if compact then 48 else 70
 	local gap = if compact then 8 else 12
 	local edge = if compact then 10 else 22
 
@@ -367,7 +367,7 @@ function LobbyHud.new(playerGui: PlayerGui, callbacks: Callbacks): Hud
 	UIKit.Corner(xpTrack, 6)
 	local xs = Instance.new("UIStroke")
 	xs.Color = Color3.fromRGB(17, 18, 23)
-	xs.Thickness = 3
+	xs.Thickness = 2
 	xs.Parent = xpTrack
 	local xpFill = Instance.new("Frame")
 	xpFill.Name = "Fill"
