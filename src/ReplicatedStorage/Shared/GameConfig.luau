@@ -659,8 +659,8 @@ GameConfig.AUDIO = {
 	},
 	-- "womp womp womp" sad trombone on a loss (free Creator Store audio)
 	Womp = {
-		Id = "rbxassetid://75792831408247",
-		Fallback = "rbxassetid://190705984",
+		Id = "rbxassetid://840996075", -- "Fail Trombone Sound Effect" (public)
+		Fallback = "rbxassetid://1846942478", -- APM "Loser Sting Four B"
 		Volume = 0.7,
 		Pitch = 1,
 		Category = "SFX",

@@ -1216,7 +1216,15 @@ local function buildLeaderboards(world: Folder)
 			Color = frameColor,
 			Parent = lf,
 		})
-		surfaceText(header, Enum.NormalId.Back, s.Title, Color3.new(1, 1, 1), frameColor, 30)
+		local headerLbl = surfaceText(header, Enum.NormalId.Back, s.Title, Color3.new(1, 1, 1), frameColor, 30)
+		-- keep the whole title inside the narrower header (the thick outline needs extra side room)
+		local hp = headerLbl:FindFirstChildOfClass("UIPadding")
+		if hp then
+			hp.PaddingLeft = UDim.new(0.1, 0)
+			hp.PaddingRight = UDim.new(0.1, 0)
+			hp.PaddingTop = UDim.new(0.14, 0)
+			hp.PaddingBottom = UDim.new(0.14, 0)
+		end
 
 		local sg = Instance.new("SurfaceGui")
 		sg.Face = Enum.NormalId.Back
