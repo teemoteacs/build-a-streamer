@@ -853,7 +853,7 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 				"%s %s · %s",
 				(Theme.RarityGlyph :: any)[info.Rarity],
 				string.upper(info.Rarity),
-				info.Platform
+				(GameConfig.PLATFORM_LABELS :: any)[info.Platform] or info.Platform
 			)
 			dRarity.TextColor3 = (Theme.Rarity :: any)[info.Rarity]
 			for _, stat in ipairs(GameConfig.STAT_ORDER) do

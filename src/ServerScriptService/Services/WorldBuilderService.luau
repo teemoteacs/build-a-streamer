@@ -317,16 +317,16 @@ local function buildSkyline(world: Folder)
 		local back = math.clamp((-z + 190) / 380, 0, 1)
 		local h = rng:NextNumber(45, 95) + back * 70
 		local w, d = rng:NextNumber(24, 40), rng:NextNumber(24, 40)
-		local r = math.max(w, d) * 0.72
+		local radius = math.max(w, d) * 0.72
 		local clear = true
 		for _, q in ipairs(placed) do
-			if (Vector2.new(q.X, q.Z) - Vector2.new(x, z)).Magnitude < q.R + r + 2 then
+			if (Vector2.new(q.X, q.Z) - Vector2.new(x, z)).Magnitude < q.R + radius + 2 then
 				clear = false
 				break
 			end
 		end
 		if clear then -- intersecting towers made their window bands z-fight
-			table.insert(placed, { X = x, Z = z, R = r })
+			table.insert(placed, { X = x, Z = z, R = radius })
 			tower(Vector3.new(x, 0, z), w, d, h)
 		end
 	end

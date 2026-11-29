@@ -159,7 +159,7 @@ CharacterOutfits.OUTFITS = {
 	STR_012 = o(H.DreadsBrown, HAT.BlackHeadphones, nil, nil, FACE.Smile, S.Brown, C.White, C.Black), -- Plaque Attack Max
 	STR_013 = o(H.FadeBlack, nil, nil, nil, FACE.Shocked, S.Tan, C.Red, C.Black, "Mic"), -- StableRonaldo
 	STR_014 = o(H.PonyBlonde, nil, nil, nil, FACE.SmilingGirl, S.Light, C.Yellow, C.Jeans), -- Extra Emmy
-	STR_015 = o(H.BrownShort, HAT.DeluxeHeadset, nil, nil, FACE.Smile, S.Fair, C.Grey, C.Black), -- QuesoOh
+	STR_015 = o(H.BrownShort, HAT.DeluxeHeadset, nil, nil, FACE.Smile, S.Fair, C.Grey, C.Black), -- CaseOh
 	STR_016 = o(H.BlackShort, HAT.GamerHeadset, nil, nil, FACE.Shocked, S.Tan, C.Red, C.Black, "Controller"), -- Jinxy Jinx
 	STR_017 = o(H.SurferBlonde, HAT.RockinHeadset, nil, nil, FACE.Heey, S.Light, C.Black, C.Black), -- xQcow
 	STR_018 = o(H.LongBlack, nil, nil, nil, FACE.NotAmused, S.Light, C.Black, C.Black), -- Tantrum Tyler
@@ -172,7 +172,7 @@ CharacterOutfits.OUTFITS = {
 	STR_025 = o(H.LongBlack, nil, nil, nil, FACE.SmilingGirl, S.Fair, C.Pink, C.Black), -- Pokimoney
 	STR_026 = o(H.BlackSide, nil, nil, nil, FACE.Squiggle, S.Fair, C.White, C.Black), -- Sykunoodle
 	STR_027 = o(H.LongBrown, nil, nil, { Back = BACK.Guitar }, FACE.SmilingGirl, S.Fair, C.Purple, C.Black), -- Fuzzlie
-	STR_028 = o(H.BrownShort, nil, nil, nil, FACE.Glee, S.Light, C.Black, C.Navy, "Cash"), -- MrFeast
+	STR_028 = o(H.BrownShort, nil, nil, nil, FACE.Glee, S.Light, C.Black, C.Navy, "Cash"), -- MrBeast
 	STR_029 = o(H.FadeBlack, nil, nil, nil, FACE.Smug, S.Brown, C.Black, C.Black, "Mic"), -- KSighs
 	STR_030 = o(H.BlondeShort, nil, FA.Sleek, nil, FACE.Smug, S.Light, C.Blue, C.Black), -- LoganPawl
 	STR_031 = o(H.BlondeFringe, HAT.CapRed, nil, nil, FACE.Glee, S.Light, C.Orange, C.Black), -- Airwreck
@@ -218,8 +218,8 @@ CharacterOutfits.OUTFITS = {
 	STR_071 = o(H.FadeBlack, nil, nil, nil, FACE.NotAmused, S.Dark, C.White, C.Black), -- KhabyHands
 	STR_072 = o(H.BlackShort, nil, nil, { Back = BACK.Cape }, FACE.Smug, S.Fair, C.Black, C.Black), -- Zack Kingdom
 	STR_073 = o(H.BlondeShort, HAT.GildedCrown, nil, nil, FACE.Glee, S.Light, C.Black, C.Jeans), -- BroFist Prime
-	STR_074 = o(H.BrownShort, HAT.AduriteCrown, nil, nil, FACE.Glee, S.Light, C.Gold, C.Gold, "Cash"), -- Golden MrFeast
-	STR_075 = o(H.BrownShort, HAT.DeluxeHeadset, FA.Cyber, { Back = BACK.Cape }, FACE.Smile, S.Fair, C.Purple, C.Navy), -- Galactic QuesoOh
+	STR_074 = o(H.BrownShort, HAT.AduriteCrown, nil, nil, FACE.Glee, S.Light, C.Gold, C.Gold, "Cash"), -- Golden MrBeast
+	STR_075 = o(H.BrownShort, HAT.DeluxeHeadset, FA.Cyber, { Back = BACK.Cape }, FACE.Smile, S.Fair, C.Purple, C.Navy), -- Galactic CaseOh
 } :: { [string]: Outfit }
 -- stylua: ignore end
 

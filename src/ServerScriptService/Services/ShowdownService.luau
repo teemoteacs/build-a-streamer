@@ -124,10 +124,8 @@ function ShowdownService.ResolveMatch(boards: { SeatBoardInput }, trendingCatego
 			local pub = StreamerPublicConfig.ROSTER[streamerId]
 			if pub and platformCountsBySeat[board.SeatId][pub.Platform] >= GameConfig.SYNERGY.PlatformSetMinimum then
 				effective += GameConfig.SYNERGY.PlatformSetBonus
-				table.insert(
-					tags,
-					string.upper(pub.Platform) .. " SET +" .. tostring(GameConfig.SYNERGY.PlatformSetBonus)
-				)
+				local platLabel = (GameConfig.PLATFORM_LABELS :: any)[pub.Platform] or pub.Platform
+				table.insert(tags, string.upper(platLabel) .. " SET +" .. tostring(GameConfig.SYNERGY.PlatformSetBonus))
 			end
 
 			-- 2. Same-Team Collab Bonus (+8 per matched partner)

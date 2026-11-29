@@ -12,6 +12,13 @@ export type StatKey = string
 export type PlatformKey = string
 export type RarityKey = string
 
+GameConfig.PLATFORM_LABELS = {
+	Twich = "Twitch",
+	Kickoff = "Kick",
+	BloxTube = "YouTube",
+	Shorts = "Shorts",
+}
+
 local STAT_ORDER: { StatKey } = { "Popularity", "Wealth", "Comedy", "Influence", "Drama", "Grind" }
 GameConfig.STAT_ORDER = STAT_ORDER
 
@@ -249,7 +256,7 @@ GameConfig.COSMETIC_SHOP = {
 	Chair_PlasticLawn = { Name = "Plastic Lawn Chair", CostCash = 0, Category = "Chair" },
 	Chair_GamingRGB = { Name = "RGB Pro Throne", CostCash = 750, Category = "Chair" },
 	Chair_KiddiePool = { Name = "Hot-Tub Stream Pool", CostCash = 2200, Category = "Chair" },
-	Chair_GoldVault = { Name = "MrFeast Gold Desk", CostCash = 6500, Category = "Chair" },
+	Chair_GoldVault = { Name = "MrBeast Gold Desk", CostCash = 6500, Category = "Chair" },
 	Chair_Beanbag = { Name = "Comfy Beanbag", CostCash = 400, Category = "Chair" },
 	Chair_OfficeSwivel = { Name = "Office Swivel", CostCash = 1000, Category = "Chair" },
 	Chair_CandyPop = { Name = "Candy Pop Chair", CostCash = 1500, Category = "Chair" },

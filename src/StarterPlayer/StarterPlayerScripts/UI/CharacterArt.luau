@@ -64,8 +64,8 @@ end
 
 -- All spinning portraits turn from one loop (dt-based, frame-rate independent).
 type Spinner = { Root: BasePart, Angle: number }
-local spinners: { [Spinner]: boolean } = {}
-RunService.RenderStepped:Connect(function(dt)
+local spinners: { [Spinner]: boolean? } = {}
+RunService.RenderStepped:Connect(function(dt: number)
 	for s in pairs(spinners) do
 		if s.Root.Parent then
 			s.Angle += dt * 0.6
@@ -137,15 +137,18 @@ function CharacterArt.new(parent: Instance, z: number): Portrait
 	vpf.LightColor = Color3.fromRGB(255, 248, 235)
 	vpf.LightDirection = Vector3.new(-0.6, -0.8, 0.9)
 	vpf.Parent = root
-	-- Optional 2D portrait (StreamerPortraits) shown instead of the 3D bust
+	-- 2D streamer photo (StreamerPortraits) shown cleanly over the rarity card backdrop
 	local photo = Instance.new("ImageLabel")
 	photo.Name = "Photo"
 	photo.BackgroundTransparency = 1
 	photo.Size = UDim2.fromScale(1, 1)
 	photo.ScaleType = Enum.ScaleType.Crop
-	photo.ZIndex = z + 1
+	photo.ZIndex = z + 2
 	photo.Visible = false
 	photo.Parent = root
+	local pc = Instance.new("UICorner")
+	pc.CornerRadius = UDim.new(0, 2)
+	pc.Parent = photo
 	local world = Instance.new("WorldModel")
 	world.Parent = vpf
 	local cam = Instance.new("Camera")
@@ -202,6 +205,7 @@ function CharacterArt.new(parent: Instance, z: number): Portrait
 		local info = if id then StreamerPublicConfig.ROSTER[id] else nil
 		rays.Visible = info ~= nil
 		photo.Visible = false
+		vpf.Visible = false
 		if not info or not id then
 			bgGrad.Color = ColorSequence.new(Color3.fromRGB(78, 82, 96), Color3.fromRGB(44, 47, 56))
 			return
@@ -214,6 +218,7 @@ function CharacterArt.new(parent: Instance, z: number): Portrait
 			photo.Visible = true
 			return
 		end
+		vpf.Visible = true
 		local template = templateFor(id)
 		if template then
 			local m = template:Clone()

@@ -1,12 +1,15 @@
 --!strict
 -- Client playback of a server-resolved Arena Auto-Battle (BattleService result.Battle).
--- Display only: every number shown here was computed by the server. All motion uses TweenService
--- with durations from GameConfig.ANIM, so it looks the same at 30 / 60 / 120 / 240 FPS.
+-- Showcases each fighter's 6 drafted real streamer portraits + spotlights the active streamer's real photo & real name
+-- on every attack, crit, dodge, stun, swarm, and cancellation event.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
-local GameConfig = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("GameConfig"))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local GameConfig = require(Shared:WaitForChild("GameConfig"))
+local StreamerPublicConfig = require(Shared:WaitForChild("StreamerPublicConfig"))
+local CharacterArt = require(script.Parent:WaitForChild("CharacterArt"))
 local UIKit = require(script.Parent:WaitForChild("UIKit"))
 
 local BattlePlayback = {}
@@ -17,6 +20,7 @@ type FighterCard = {
 	ShieldFill: Frame,
 	HpText: TextLabel,
 	Status: TextLabel,
+	SlotStrokes: { [string]: UIStroke },
 	MaxHp: number,
 	MaxShield: number,
 	Hp: number,
@@ -31,18 +35,33 @@ local EVENT_LABEL: { [string]: string } = {
 	DotTick = "is CANCELLED for",
 }
 
+local EVENT_STAT: { [string]: string } = {
+	Hit = "Popularity",
+	Crit = "Wealth",
+	ShieldBreak = "Wealth",
+	MultiHit = "Influence",
+	Swarm = "Influence",
+	DotApply = "Drama",
+	DotTick = "Drama",
+	Cleanse = "Drama",
+	Dodge = "Comedy",
+	Stun = "Comedy",
+	KO = "Popularity",
+}
+
 local function corner(parent: GuiObject, radius: number)
 	local c = Instance.new("UICorner")
 	c.CornerRadius = UDim.new(0, radius)
 	c.Parent = parent
 end
 
-local function outline(parent: GuiObject, color: Color3, thickness: number, mode: Enum.ApplyStrokeMode?)
+local function outline(parent: GuiObject, color: Color3, thickness: number, mode: Enum.ApplyStrokeMode?): UIStroke
 	local s = Instance.new("UIStroke")
 	s.Color = color
 	s.Thickness = thickness
 	s.ApplyStrokeMode = mode or Enum.ApplyStrokeMode.Border
 	s.Parent = parent
+	return s
 end
 
 local function label(parent: Instance, text: string, size: number, color: Color3): TextLabel
@@ -60,18 +79,27 @@ local function label(parent: Instance, text: string, size: number, color: Color3
 	return l
 end
 
+local function streamerNameOf(streamerId: string?): string?
+	if not streamerId then
+		return nil
+	end
+	local info = StreamerPublicConfig.ROSTER[streamerId]
+	return if info then info.DisplayName else nil
+end
+
 local function buildCard(
 	parent: Frame,
 	name: string,
 	isYou: boolean,
 	maxHp: number,
 	shield: number,
-	xScale: number
+	xScale: number,
+	lineup: { [string]: string }?
 ): FighterCard
 	local root = Instance.new("Frame")
-	root.Size = UDim2.new(0.44, 0, 0, 92)
+	root.Size = UDim2.new(0.41, 0, 0, 148)
 	root.AnchorPoint = Vector2.new(0.5, 0)
-	root.Position = UDim2.new(xScale, 0, 0, 8)
+	root.Position = UDim2.new(xScale, 0, 0, 10)
 	root.BackgroundTransparency = 1
 	root.Parent = parent
 	UIKit.Bevel(root, "Panel", Color3.fromRGB(64, 56, 104), Color3.fromRGB(30, 26, 54), 0, { Stripes = false })
@@ -79,14 +107,14 @@ local function buildCard(
 	outline(root, if isYou then Color3.fromRGB(70, 170, 255) else Color3.fromRGB(255, 86, 96), 3)
 
 	local nameLbl = label(root, (if isYou then "YOU • " else "") .. name, 18, Color3.new(1, 1, 1))
-	nameLbl.Size = UDim2.new(1, -16, 0, 24)
-	nameLbl.Position = UDim2.new(0, 8, 0, 6)
+	nameLbl.Size = UDim2.new(1, -16, 0, 22)
+	nameLbl.Position = UDim2.new(0, 8, 0, 5)
 	nameLbl.TextXAlignment = Enum.TextXAlignment.Left
 	nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
 
 	local barBack = Instance.new("Frame")
 	barBack.Size = UDim2.new(1, -16, 0, 22)
-	barBack.Position = UDim2.new(0, 8, 0, 34)
+	barBack.Position = UDim2.new(0, 8, 0, 30)
 	barBack.BackgroundColor3 = Color3.fromRGB(10, 12, 20)
 	barBack.ClipsDescendants = true
 	barBack.Parent = root
@@ -115,14 +143,64 @@ local function buildCard(
 	hpText.Size = UDim2.new(1, 0, 1, 0)
 	hpText.ZIndex = 3
 
+	-- 6-streamer real portrait squad strip
+	local strip = Instance.new("Frame")
+	strip.Name = "SquadStrip"
+	strip.BackgroundTransparency = 1
+	strip.Position = UDim2.new(0, 8, 0, 58)
+	strip.Size = UDim2.new(1, -16, 0, 58)
+	strip.ZIndex = 4
+	strip.Parent = root
+	local stripLayout = Instance.new("UIListLayout")
+	stripLayout.FillDirection = Enum.FillDirection.Horizontal
+	stripLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	stripLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	stripLayout.Padding = UDim.new(0, 6)
+	stripLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	stripLayout.Parent = strip
+
+	local slotStrokes: { [string]: UIStroke } = {}
+	for idx, stat in ipairs(GameConfig.STAT_ORDER) do
+		local streamerId = if lineup then lineup[stat] else nil
+		local cell = Instance.new("Frame")
+		cell.Name = "Slot_" .. stat
+		cell.Size = UDim2.fromOffset(46, 56)
+		cell.BackgroundTransparency = 1
+		cell.LayoutOrder = idx
+		cell.ZIndex = 4
+		cell.Parent = strip
+
+		local box = Instance.new("Frame")
+		box.Size = UDim2.fromOffset(44, 44)
+		box.Position = UDim2.fromOffset(1, 0)
+		box.BackgroundColor3 = Color3.fromRGB(24, 26, 36)
+		box.ClipsDescendants = true
+		box.ZIndex = 5
+		box.Parent = cell
+		corner(box, 6)
+		local meta = (GameConfig.STAT_META :: any)[stat]
+		local statCol = if meta then meta.Color else Color3.new(1, 1, 1)
+		local st = outline(box, statCol, 2)
+		slotStrokes[stat] = st
+
+		local art = CharacterArt.new(box, 5)
+		art:Set(streamerId)
+
+		local who = label(cell, streamerNameOf(streamerId) or stat, 10, Color3.fromRGB(235, 238, 248))
+		who.Position = UDim2.fromOffset(0, 45)
+		who.Size = UDim2.fromOffset(46, 12)
+		who.TextScaled = true
+		who.ZIndex = 6
+	end
+
 	local status = label(
 		root,
 		if shield > 0 then string.format("🛡️ SPONSOR SHIELD %d", shield) else "",
-		14,
+		13,
 		Color3.fromRGB(170, 220, 255)
 	)
-	status.Size = UDim2.new(1, -16, 0, 22)
-	status.Position = UDim2.new(0, 8, 0, 62)
+	status.Size = UDim2.new(1, -16, 0, 20)
+	status.Position = UDim2.new(0, 8, 0, 122)
 	status.TextXAlignment = Enum.TextXAlignment.Left
 
 	return {
@@ -131,6 +209,7 @@ local function buildCard(
 		ShieldFill = shieldFill,
 		HpText = hpText,
 		Status = status,
+		SlotStrokes = slotStrokes,
 		MaxHp = maxHp,
 		MaxShield = math.max(shield, 1),
 		Hp = maxHp,
@@ -143,10 +222,9 @@ local function popNumber(card: FighterCard, text: string, color: Color3, big: bo
 	local pop = label(card.Root, text, if big then 34 else 24, color)
 	pop.AnchorPoint = Vector2.new(0.5, 0.5)
 	pop.Size = UDim2.new(0, 160, 0, 40)
-	-- Slight horizontal scatter so stacked numbers stay readable; arcs up and fades.
 	local xOff = (math.random() - 0.5) * 0.5
-	pop.Position = UDim2.new(0.5 + xOff, 0, 0.45, 0)
-	pop.ZIndex = 10
+	pop.Position = UDim2.new(0.5 + xOff, 0, 0.35, 0)
+	pop.ZIndex = 20
 	local info = TweenInfo.new(anim.DamagePopRiseSeconds, anim.DamagePopEasing, Enum.EasingDirection.Out)
 	TweenService:Create(pop, info, {
 		Position = UDim2.new(0.5 + xOff * 1.6, 0, -0.35, 0),
@@ -183,11 +261,23 @@ function BattlePlayback.Play(parent: Instance, result: any, names: { [string]: s
 	end
 	local anim = GameConfig.ANIM
 
+	-- Extract each seat's 6 drafted StreamerIds from result.Steps
+	local lineups: { [string]: { [string]: string } } = {}
+	for _, stepData in ipairs(result.Steps or {}) do
+		local cat = stepData.Category
+		for _, e in ipairs(stepData.Entries or {}) do
+			if e.SeatId and e.StreamerId then
+				lineups[e.SeatId] = lineups[e.SeatId] or {}
+				lineups[e.SeatId][cat] = e.StreamerId
+			end
+		end
+	end
+
 	local panel = Instance.new("Frame")
 	panel.Name = "ArenaBattleHud"
 	panel.AnchorPoint = Vector2.new(0.5, 0)
-	panel.Size = UDim2.new(0, 720, 0, 230)
-	panel.Position = UDim2.new(0.5, 0, 0, 70)
+	panel.Size = UDim2.new(0, 820, 0, 286)
+	panel.Position = UDim2.new(0.5, 0, 0, 66)
 	panel.BackgroundTransparency = 1
 	UIKit.Bevel(panel, "Panel", Color3.fromRGB(46, 40, 76), Color3.fromRGB(20, 18, 36), 0, { Stripes = false })
 	panel.ZIndex = 30
@@ -195,12 +285,11 @@ function BattlePlayback.Play(parent: Instance, result: any, names: { [string]: s
 	corner(panel, 18)
 	outline(panel, Color3.fromRGB(255, 206, 52), 3)
 	local sizeLimit = Instance.new("UISizeConstraint")
-	sizeLimit.MaxSize = Vector2.new(720, 230)
+	sizeLimit.MaxSize = Vector2.new(820, 286)
 	sizeLimit.Parent = panel
 
 	local cards: { [string]: FighterCard } = {}
 	local order: { string } = {}
-	-- 1v1 layout: you on the left. FFA shows you + the first rival as cards; everyone appears in the feed.
 	for _, f in ipairs(battle.Fighters) do
 		if f.Id == mySeatId then
 			table.insert(order, 1, f.Id)
@@ -211,19 +300,57 @@ function BattlePlayback.Play(parent: Instance, result: any, names: { [string]: s
 	for idx, id in ipairs(order) do
 		if idx <= 2 then
 			local d = battle.Derived[id]
-			cards[id] =
-				buildCard(panel, names[id] or id, id == mySeatId, d.MaxHp, d.Shield, if idx == 1 then 0.25 else 0.75)
+			cards[id] = buildCard(
+				panel,
+				names[id] or id,
+				id == mySeatId,
+				d.MaxHp,
+				d.Shield,
+				if idx == 1 then 0.22 else 0.78,
+				lineups[id]
+			)
 		end
 	end
 
-	local vs = label(panel, "VS", 40, Color3.fromRGB(255, 214, 64))
-	vs.Size = UDim2.new(0, 80, 0, 50)
-	vs.AnchorPoint = Vector2.new(0.5, 0)
-	vs.Position = UDim2.new(0.5, 0, 0, 28)
+	-- Center Active Streamer Spotlight (shows the real streamer image & name executing each move)
+	local spotlight = Instance.new("Frame")
+	spotlight.Name = "ActiveStreamer"
+	spotlight.AnchorPoint = Vector2.new(0.5, 0)
+	spotlight.Position = UDim2.new(0.5, 0, 0, 14)
+	spotlight.Size = UDim2.fromOffset(112, 136)
+	spotlight.BackgroundColor3 = Color3.fromRGB(24, 22, 42)
+	spotlight.ZIndex = 32
+	spotlight.Parent = panel
+	corner(spotlight, 10)
+	local spotStroke = outline(spotlight, Color3.fromRGB(255, 214, 64), 3)
+
+	local spotArtFrame = Instance.new("Frame")
+	spotArtFrame.Size = UDim2.fromOffset(102, 102)
+	spotArtFrame.Position = UDim2.fromOffset(5, 5)
+	spotArtFrame.BackgroundTransparency = 1
+	spotArtFrame.ClipsDescendants = true
+	spotArtFrame.ZIndex = 33
+	spotArtFrame.Parent = spotlight
+	corner(spotArtFrame, 8)
+	local spotPortrait = CharacterArt.new(spotArtFrame, 33)
+
+	local spotName = label(spotlight, "VS", 16, Color3.fromRGB(255, 225, 90))
+	spotName.Position = UDim2.fromOffset(4, 109)
+	spotName.Size = UDim2.fromOffset(104, 22)
+	spotName.TextScaled = true
+	spotName.ZIndex = 35
+
+	-- Seed initial spotlight with your Popularity lead streamer if available
+	local myLead = lineups[mySeatId] and lineups[mySeatId].Popularity
+	if myLead then
+		spotPortrait:Set(myLead)
+		spotName.Text = streamerNameOf(myLead) or "FIGHT!"
+	end
 
 	local feed = label(panel, "ROUND 1 — FIGHT!", 22, Color3.new(1, 1, 1))
 	feed.Size = UDim2.new(1, -24, 0, 34)
-	feed.Position = UDim2.new(0, 12, 0, 112)
+	feed.Position = UDim2.new(0, 12, 0, 172)
+	feed.TextScaled = true
 
 	local sub = label(
 		panel,
@@ -236,7 +363,48 @@ function BattlePlayback.Play(parent: Instance, result: any, names: { [string]: s
 		Color3.fromRGB(255, 160, 90)
 	)
 	sub.Size = UDim2.new(1, -24, 0, 22)
-	sub.Position = UDim2.new(0, 12, 0, 150)
+	sub.Position = UDim2.new(0, 12, 0, 214)
+
+	local function highlightActor(seatId: string?, statKey: string?)
+		for sid, c in pairs(cards) do
+			for stKey, stroke in pairs(c.SlotStrokes) do
+				local meta = (GameConfig.STAT_META :: any)[stKey]
+				local active = (sid == seatId and stKey == statKey)
+				stroke.Color = if active
+					then Color3.fromRGB(255, 235, 80)
+					else (if meta then meta.Color else Color3.new(1, 1, 1))
+				stroke.Thickness = if active then 4 else 2
+			end
+		end
+		if seatId and statKey and lineups[seatId] and lineups[seatId][statKey] then
+			local strId = lineups[seatId][statKey]
+			spotPortrait:Set(strId)
+			spotName.Text = streamerNameOf(strId) or statKey
+			spotStroke.Color = if seatId == mySeatId then Color3.fromRGB(80, 200, 255) else Color3.fromRGB(255, 96, 106)
+			spotlight.Size = UDim2.fromOffset(122, 146)
+			TweenService:Create(
+				spotlight,
+				TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+				{ Size = UDim2.fromOffset(112, 136) }
+			):Play()
+		end
+	end
+
+	local function actorCallout(seatId: string?, statKey: string?): string
+		if not seatId then
+			return "?"
+		end
+		if seatId == "DoT" then
+			return "Drama"
+		end
+		local pName = names[seatId] or seatId
+		local strId = if statKey and lineups[seatId] then lineups[seatId][statKey] else nil
+		local sName = streamerNameOf(strId)
+		if sName then
+			return string.format("%s (%s)", sName, pName)
+		end
+		return pName
+	end
 
 	task.wait(anim.BattleIntroSeconds)
 
@@ -259,6 +427,12 @@ function BattlePlayback.Play(parent: Instance, result: any, names: { [string]: s
 	for i, ev in ipairs(events) do
 		local dst = if ev.Dst then cards[ev.Dst] else nil
 		local t = ev.Type
+		local statKey = EVENT_STAT[t]
+		local actorSeat = if t == "Dodge" or t == "Cleanse" then ev.Dst else ev.Src
+		if actorSeat and actorSeat ~= "DoT" then
+			highlightActor(actorSeat, statKey)
+		end
+
 		if t == "Hit" or t == "Crit" or t == "MultiHit" or t == "Swarm" or t == "DotTick" then
 			if dst then
 				dst.Hp = ev.DstHp or dst.Hp
@@ -281,7 +455,7 @@ function BattlePlayback.Play(parent: Instance, result: any, names: { [string]: s
 			else
 				feed.Text = string.format(
 					"%s %s %s for %d",
-					nameOf(ev.Src),
+					actorCallout(ev.Src, statKey),
 					EVENT_LABEL[t] or t,
 					nameOf(ev.Dst),
 					(ev.Amount or 0) + (ev.Absorbed or 0)
@@ -291,9 +465,9 @@ function BattlePlayback.Play(parent: Instance, result: any, names: { [string]: s
 			if dst then
 				popNumber(dst, "DODGE!", Color3.fromRGB(180, 255, 140), false)
 			end
-			feed.Text = string.format("🎤 %s dodges %s with a joke!", nameOf(ev.Dst), nameOf(ev.Src))
+			feed.Text = string.format("🎤 %s dodges %s with a joke!", actorCallout(ev.Dst, "Comedy"), nameOf(ev.Src))
 		elseif t == "Stun" then
-			feed.Text = string.format("🎤 ROASTED! %s is stunned", nameOf(ev.Dst))
+			feed.Text = string.format("🎤 %s ROASTS & STUNS %s!", actorCallout(ev.Src, "Comedy"), nameOf(ev.Dst))
 			if dst then
 				dst.Status.Text = "💫 STUNNED"
 			end
@@ -303,12 +477,12 @@ function BattlePlayback.Play(parent: Instance, result: any, names: { [string]: s
 				dst.Status.Text = ""
 			end
 		elseif t == "DotApply" then
-			feed.Text = string.format("🚨 %s gets CANCELLED (DoT)", nameOf(ev.Dst))
+			feed.Text = string.format("🚨 %s CANCELS %s (DoT)!", actorCallout(ev.Src, "Drama"), nameOf(ev.Dst))
 			if dst then
 				dst.Status.Text = "🚨 CANCELLED"
 			end
 		elseif t == "Cleanse" then
-			feed.Text = string.format("🧯 %s shrugs off the drama", nameOf(ev.Dst))
+			feed.Text = string.format("🧯 %s shrugs off the drama!", actorCallout(ev.Dst, "Drama"))
 			if dst then
 				dst.Status.Text = ""
 			end
@@ -317,7 +491,7 @@ function BattlePlayback.Play(parent: Instance, result: any, names: { [string]: s
 				dst.Status.Text = "🛡️ SHIELD BROKEN"
 			end
 		elseif t == "KO" then
-			feed.Text = string.format("💥 K.O.! %s takes down %s", nameOf(ev.Src), nameOf(ev.Dst))
+			feed.Text = string.format("💥 K.O.! %s takes down %s", actorCallout(ev.Src, "Popularity"), nameOf(ev.Dst))
 			if dst then
 				TweenService:Create(dst.Root, TweenInfo.new(0.3), { BackgroundTransparency = 0.6 }):Play()
 			end
@@ -331,6 +505,7 @@ function BattlePlayback.Play(parent: Instance, result: any, names: { [string]: s
 	end
 
 	local winnerId = battle.Placements[1]
+	highlightActor(winnerId, "Popularity")
 	feed.Text = string.format("🏆 %s WINS THE ARENA!", nameOf(winnerId))
 	task.wait(1.4)
 	panel:Destroy()

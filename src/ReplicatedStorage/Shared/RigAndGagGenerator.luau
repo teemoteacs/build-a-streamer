@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 
 local CharacterOutfits = require(script.Parent.CharacterOutfits)
 local GameConfig = require(script.Parent.GameConfig)
+local StreamerPortraits = require(script.Parent.StreamerPortraits)
 local StreamerPublicConfig = require(script.Parent.StreamerPublicConfig)
 
 local RigAndGagGenerator = {}
@@ -273,13 +274,34 @@ local function decorateStreamerModel(model: Model, info: StreamerPublicConfig.St
 
 	if head then
 		local bb = Instance.new("BillboardGui")
-		bb.Size = UDim2.new(0, 200, 0, 48)
-		bb.StudsOffset = Vector3.new(0, 2.8, 0)
+		bb.Size = UDim2.new(0, 210, 0, 108)
+		bb.StudsOffset = Vector3.new(0, 3.8, 0)
 		bb.AlwaysOnTop = true
 		bb.Parent = head
 
+		local portraitUrl = StreamerPortraits[info.Id]
+		if portraitUrl and portraitUrl ~= "" then
+			local badge = Instance.new("ImageLabel")
+			badge.Name = "PhotoBadge"
+			badge.AnchorPoint = Vector2.new(0.5, 0)
+			badge.Position = UDim2.new(0.5, 0, 0, 0)
+			badge.Size = UDim2.fromOffset(56, 56)
+			badge.BackgroundColor3 = Color3.fromRGB(20, 22, 32)
+			badge.Image = portraitUrl
+			badge.ScaleType = Enum.ScaleType.Crop
+			badge.Parent = bb
+			local bc = Instance.new("UICorner")
+			bc.CornerRadius = UDim.new(0, 10)
+			bc.Parent = badge
+			local bs = Instance.new("UIStroke")
+			bs.Color = rarityColor
+			bs.Thickness = 2.5
+			bs.Parent = badge
+		end
+
 		local lbl = Instance.new("TextLabel")
-		lbl.Size = UDim2.new(1, 0, 1, 0)
+		lbl.Size = UDim2.new(1, 0, 0, 46)
+		lbl.Position = UDim2.new(0, 0, 0, 60)
 		lbl.BackgroundTransparency = 1
 		lbl.TextColor3 = rarityColor
 		lbl.TextStrokeTransparency = 0.1
@@ -346,9 +368,32 @@ local function faceTexture(faceId: number): string?
 	return tex
 end
 
--- Server only: an R15 avatar dressed from CharacterOutfits (Roblox-made catalog items + body colours).
--- Falls back to the procedural rig when there is no outfit, on the client, or if the catalog load fails.
+-- Server only: loads the creator's real Roblox R15 avatar when RobloxUserId > 0, falling back to CharacterOutfits
+-- (Roblox-made catalog items + body colours) and finally the procedural rig if offline.
 function RigAndGagGenerator.BuildDressedRig(info: StreamerPublicConfig.StreamerPublicInfo): Model
+	if RunService:IsServer() and info.RobloxUserId and info.RobloxUserId > 0 then
+		local okReal, realRig = pcall(function()
+			local realDesc = Players:GetHumanoidDescriptionFromUserId(info.RobloxUserId)
+			if info.Id == "STR_015" or info.Id == "STR_075" then -- CaseOh's wide build
+				realDesc.WidthScale = math.max(realDesc.WidthScale, 1.35)
+				realDesc.DepthScale = math.max(realDesc.DepthScale, 1.25)
+			end
+			return Players:CreateHumanoidModelFromDescription(realDesc, Enum.HumanoidRigType.R15)
+		end)
+		if okReal and realRig then
+			local m = realRig :: Model
+			local animate = m:FindFirstChild("Animate")
+			if animate then
+				animate:Destroy()
+			end
+			local outfit = CharacterOutfits.Get(info.Id)
+			if outfit and outfit.Prop then
+				addProp(m, outfit.Prop)
+			end
+			decorateStreamerModel(m, info)
+			return m
+		end
+	end
 	local outfit = CharacterOutfits.Get(info.Id)
 	if outfit and RunService:IsServer() then
 		local desc = Instance.new("HumanoidDescription")

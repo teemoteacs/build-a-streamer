@@ -797,7 +797,7 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 		local labelW = RW - ROW_HH - 34 - 62
 		local nm = text(b, string.upper(stat), 16, Color3.new(1, 1, 1), 3, align, z + 2)
 		place(nm, labelX, 2, labelW, 20)
-		local who = text(b, "", 12, Theme.Color.TextMuted, 2, align, z + 2)
+		local who = text(b, "", 13, Color3.fromRGB(232, 236, 248), 2, align, z + 2)
 		place(who, labelX, 21, labelW, 16)
 		who.TextScaled = true
 		-- number at the outer edge
@@ -814,7 +814,7 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 		sdMine[stat] = sdRow(sdMyHolder, stat, i, false, 7)
 	end
 
-	-- Round banner, pick prompt / result line, pick timer, and the clash numbers beside the player panels
+	-- Round banner, pick prompt / result line, pick timer, head-to-head streamer clash cards, and clash numbers
 	local clash = frame(sdView, "Clash", UDim2.fromScale(1, 1), UDim2.new(), 8)
 	local clashStat = text(clash, "", 22, Color3.new(1, 1, 1), 4, nil, 9)
 	place(clashStat, 300, PANEL_Y + PANEL_H + 18, 400, 26)
@@ -828,6 +828,39 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 	place(clashOpp, OPP_PX + PANEL_W + 8, PANEL_Y + 38, 104, 64)
 	local clashVs = text(clash, "", 22, Theme.Color.TextMuted, 3, nil, 9)
 	clashVs.Visible = false
+
+	type ClashStreamer = {
+		Root: Frame,
+		Stroke: UIStroke,
+		Portrait: CharacterArt.Portrait,
+		Name: TextLabel,
+	}
+	local function buildClashStreamer(x: number, y: number, borderColor: Color3): ClashStreamer
+		local cw, ch = 136, 158
+		local holder = Instance.new("Frame")
+		holder.Name = "ClashStreamer"
+		holder.Position = UDim2.fromOffset(x, y)
+		holder.Size = UDim2.fromOffset(cw, ch)
+		holder.BackgroundColor3 = Color3.fromRGB(28, 30, 40)
+		holder.Visible = false
+		holder.ZIndex = 11
+		holder.Parent = clash
+		UIKit.Corner(holder, 8)
+		local st = Instance.new("UIStroke")
+		st.Color = borderColor
+		st.Thickness = 3
+		st.Parent = holder
+		local artBox = frame(holder, "Art", UDim2.fromOffset(cw - 8, cw - 8), UDim2.fromOffset(4, 4), 12)
+		artBox.ClipsDescendants = true
+		UIKit.Corner(artBox, 6)
+		local p = CharacterArt.new(artBox, 12)
+		local nm = text(holder, "", 15, Color3.new(1, 1, 1), 2.5, nil, 15)
+		place(nm, 4, cw - 2, cw - 8, 22)
+		nm.TextScaled = true
+		return { Root = holder, Stroke = st, Portrait = p, Name = nm }
+	end
+	local clashMyStreamer = buildClashStreamer(40, 102, Color3.fromRGB(80, 200, 255))
+	local clashOppStreamer = buildClashStreamer(824, 102, Color3.fromRGB(255, 100, 110))
 	local pickTrack = Instance.new("Frame")
 	pickTrack.BackgroundColor3 = Color3.fromRGB(26, 28, 34)
 	pickTrack.Position = UDim2.fromOffset(400, ROW_Y0 - 5)
@@ -1588,6 +1621,8 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 		local isMine = s.Picker == s.MySeatId
 		clashStat.Text = "ROUND " .. tostring((s.Round or 0) + 1)
 		clashMine.Text, clashOpp.Text, clashVs.Text, clashResult.Text = "", "", "", ""
+		clashMyStreamer.Root.Visible = false
+		clashOppStreamer.Root.Visible = false
 		local pickerName = "Rival"
 		if current then
 			for _, seat in ipairs(current.Seats or {}) do
@@ -1650,13 +1685,42 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 		end
 		pickFill.Size = UDim2.fromScale(0, 1)
 		local mine = r.Values[s.MySeatId] or 0
-		local best, bestId = -1, nil
+		local best, bestId = -1, sdOpps[1]
 		for _, id in ipairs(sdOpps) do
 			if (r.Values[id] or 0) > best then
 				best, bestId = r.Values[id] or 0, id
 			end
 		end
-		local _ = bestId
+		-- Show both clashing streamers' real portraits and real names face-to-face
+		local myStreamerId: string? = nil
+		local oppStreamerId: string? = nil
+		if current then
+			for _, seat in ipairs(current.Seats or {}) do
+				if seat.SeatId == s.MySeatId and seat.Slots and seat.Slots[stat] then
+					myStreamerId = seat.Slots[stat].Id
+				elseif bestId and seat.SeatId == bestId and seat.Slots and seat.Slots[stat] then
+					oppStreamerId = seat.Slots[stat].Id
+				end
+			end
+		end
+		if myStreamerId then
+			clashMyStreamer.Portrait:Set(myStreamerId)
+			clashMyStreamer.Name.Text = nameOf(myStreamerId)
+			clashMyStreamer.Stroke.Color = Color3.fromRGB(80, 200, 255)
+			clashMyStreamer.Root.Visible = true
+			pop(clashMyStreamer.Root, 1.14, 0.28)
+		else
+			clashMyStreamer.Root.Visible = false
+		end
+		if oppStreamerId then
+			clashOppStreamer.Portrait:Set(oppStreamerId)
+			clashOppStreamer.Name.Text = nameOf(oppStreamerId)
+			clashOppStreamer.Stroke.Color = Color3.fromRGB(255, 100, 110)
+			clashOppStreamer.Root.Visible = true
+			pop(clashOppStreamer.Root, 1.14, 0.28)
+		else
+			clashOppStreamer.Root.Visible = false
+		end
 		clashVs.Text = "VS"
 		clashMine.TextColor3 = Color3.fromRGB(120, 230, 255)
 		clashOpp.TextColor3 = Color3.fromRGB(255, 140, 140)
@@ -1681,9 +1745,14 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 				UIKit.Play("Click")
 				outcomes[stat] = "T"
 			elseif iWon then
-				clashResult.Text = string.format("+%d YOU!%s", r.Points, if r.IsTrending then " 🔥" else "")
+				local winnerStreamer = if myStreamerId then (" · " .. nameOf(myStreamerId)) else ""
+				clashResult.Text =
+					string.format("+%d YOU!%s%s", r.Points, winnerStreamer, if r.IsTrending then " 🔥" else "")
 				clashResult.TextColor3 = Color3.fromRGB(120, 255, 140)
+				clashMyStreamer.Stroke.Color = Color3.fromRGB(80, 255, 130)
 				pop(clashMine, 1.6, 0.4)
+				pop(clashMyStreamer.Root, 1.12, 0.3)
+				shake(clashOppStreamer.Root, 5, 0.25)
 				UIKit.Play("StatWin")
 				outcomes[stat] = "W"
 			else
@@ -1695,10 +1764,14 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 						end
 					end
 				end
-				clashResult.Text = string.format("+%d %s", r.Points, wName)
+				local oppWinnerStreamer = if oppStreamerId then (" · " .. nameOf(oppStreamerId)) else ""
+				clashResult.Text = string.format("+%d %s%s", r.Points, wName, oppWinnerStreamer)
 				clashResult.TextColor3 = Color3.fromRGB(255, 120, 120)
+				clashOppStreamer.Stroke.Color = Color3.fromRGB(255, 210, 60)
 				pop(clashOpp, 1.6, 0.4)
+				pop(clashOppStreamer.Root, 1.12, 0.3)
 				shake(clashMine, 6, 0.3)
+				shake(clashMyStreamer.Root, 5, 0.25)
 				UIKit.Play("StatLose")
 				outcomes[stat] = "L"
 			end
@@ -1874,6 +1947,8 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 			end
 			pickerLbl.Text = if #tags > 0 then table.concat(tags, "\n") else "Pick stats. Higher number wins!"
 			clashMine.Text, clashOpp.Text, clashVs.Text, clashResult.Text = "", "", "", ""
+			clashMyStreamer.Root.Visible = false
+			clashOppStreamer.Root.Visible = false
 			paintShowdown(s)
 			UIKit.Play("RollStart")
 		elseif s.Phase == "Pick" then
