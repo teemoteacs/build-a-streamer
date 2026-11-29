@@ -48,7 +48,7 @@ export type PlayerProfileData = {
 	EquippedTitle: string,
 	EquippedFinisher: string,
 	HasCollectorLuck: boolean,
-	FreeTokens: { Steal: number, Reroll: number, Reveal: number, SeeBest: number, Swap: number },
+	FreeTokens: { Steal: number, Reroll: number, Reveal: number, SeeBest: number, Swap: number, Shuffle: number },
 	Daily: { Streak: number, LastClaimDay: number, TotalClaims: number },
 	Quests: { Day: number, Daily: { QuestProgress }, Long: { [string]: QuestProgress } },
 	WinRoadClaimed: { [string]: boolean },
@@ -84,7 +84,7 @@ local DEFAULT_PROFILE: PlayerProfileData = {
 	EquippedTitle = "",
 	EquippedFinisher = "",
 	HasCollectorLuck = false,
-	FreeTokens = { Steal = 0, Reroll = 1, Reveal = 1, SeeBest = 1, Swap = 1 }, -- starter tokens; more from Robux packs
+	FreeTokens = { Steal = 0, Reroll = 1, Reveal = 1, SeeBest = 1, Swap = 1, Shuffle = 1 }, -- starter tokens; more from Robux packs
 	Daily = { Streak = 0, LastClaimDay = -1, TotalClaims = 0 },
 	Quests = { Day = -1, Daily = {}, Long = {} },
 	WinRoadClaimed = {},
@@ -171,7 +171,7 @@ local function sanitize(data: PlayerProfileData)
 	data.Crates = math.clamp(math.floor(tonumber(data.Crates) or 0), 0, 999)
 	data.FreeTokens.Reroll = math.clamp(math.floor(tonumber(data.FreeTokens.Reroll) or 0), 0, 999)
 	data.FreeTokens.Steal = math.clamp(math.floor(tonumber(data.FreeTokens.Steal) or 0), 0, 999)
-	for _, k in ipairs({ "Reveal", "SeeBest", "Swap" }) do
+	for _, k in ipairs({ "Reveal", "SeeBest", "Swap", "Shuffle" }) do
 		local t = data.FreeTokens :: any
 		t[k] = math.clamp(math.floor(tonumber(t[k]) or 0), 0, 999)
 	end

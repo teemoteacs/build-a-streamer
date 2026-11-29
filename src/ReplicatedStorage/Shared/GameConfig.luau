@@ -238,6 +238,7 @@ local DEV_PRODUCTS: { [string]: DevProductInfo } = {
 	Power_SeeBest = powerPack("See Best x3", 19, "SeeBest", 3),
 	Power_Swap = powerPack("Swap x3", 15, "Swap", 3),
 	Power_Steal = powerPack("Steal x2", 29, "Steal", 2),
+	Power_Shuffle = powerPack("Shuffle x3", 15, "Shuffle", 3),
 }
 GameConfig.DEV_PRODUCTS = DEV_PRODUCTS
 
@@ -249,6 +250,8 @@ GameConfig.POWERUPS = {
 	Steal = { FreePerMatch = 0, TokenKey = "Steal", ProductKey = "Power_Steal", Label = "STEAL" },
 	Reveal = { FreePerMatch = 0, TokenKey = "Reveal", ProductKey = "Power_Reveal", Label = "REVEAL ALL" },
 	SeeBest = { FreePerMatch = 0, TokenKey = "SeeBest", ProductKey = "Power_SeeBest", Label = "SEE BEST" },
+	-- Shuffle: randomly re-deals every character you've placed across your filled slots (stats stay hidden, so it's a gamble).
+	Shuffle = { FreePerMatch = 0, TokenKey = "Shuffle", ProductKey = "Power_Shuffle", Label = "SHUFFLE" },
 }
 
 -- Cash shop: cosmetics only.
@@ -417,6 +420,18 @@ GameConfig.SHOWDOWN = {
 	RevealSeconds = 2.6, -- compare animation per round
 	IntroSeconds = 2.2,
 	OutroSeconds = 2.0,
+	-- Average-score showdown: each stat row is revealed in turn and the higher six-stat average wins.
+	RowRevealSeconds = 1.4,
+}
+
+-- Letter grade for a board's average score on the results screen (checked top to bottom).
+GameConfig.GRADES = {
+	{ Min = 85, Letter = "S" },
+	{ Min = 78, Letter = "A" },
+	{ Min = 70, Letter = "B" },
+	{ Min = 60, Letter = "C" },
+	{ Min = 50, Letter = "D" },
+	{ Min = 0, Letter = "F" },
 }
 
 GameConfig.LUCK = {
@@ -744,18 +759,18 @@ local DAILY_QUEST_POOL: { QuestDef } = {
 	},
 	{
 		Id = "D_Trending",
-		Label = "Win a TRENDING round",
-		Event = "TrendingRoundWon",
-		Goal = 2,
+		Label = "Win 6 stat rows in showdowns",
+		Event = "StatRowWon",
+		Goal = 6,
 		RewardLabel = "$400",
 		Cash = 400,
 		XP = 40,
 	},
 	{
 		Id = "D_Comeback",
-		Label = "Win a round you picked",
-		Event = "PickedRoundWon",
-		Goal = 4,
+		Label = "Finish with a 70+ average score",
+		Event = "Avg70",
+		Goal = 1,
 		RewardLabel = "$350",
 		Cash = 350,
 		XP = 40,
@@ -869,7 +884,7 @@ GameConfig.TUTORIAL_STEPS = {
 		Id = "Slot",
 		Text = "Tap ONE empty slot to place them. Know your influencers! REVEAL ALL and SEE BEST help once a match.",
 	},
-	{ Id = "Showdown", Text = "SHOWDOWN: the picker chooses a stat. Higher number wins the point. First to 3 wins!" },
+	{ Id = "Showdown", Text = "SHOWDOWN: every stat is revealed one by one. The highest AVERAGE score wins!" },
 	{ Id = "Collect", Text = "Every influencer you roll joins your INDEX. Equip a favourite as your Main!" },
 }
 

@@ -648,6 +648,30 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 	end)
 	local stealBtn = powerBtn("Red", "STEAL", "😈", 118, 44, 4, nil)
 	local swapBtn = powerBtn("Blue", "SWAP", "🔀", 120, 44, 5, nil)
+	local shuffleBtn = powerBtn("Blue", "SHUFFLE", "🃏", 128, 44, 6, function()
+		usePower("Shuffle")
+	end)
+
+	-- "NEW in Index" flame: fire ring around your card plus a banner under it when you roll someone for the first time
+	local newFlame = Instance.new("ImageLabel")
+	newFlame.Name = "NewFlame"
+	newFlame.BackgroundTransparency = 1
+	newFlame.Image = "rbxasset://textures/particles/fire_main.dds"
+	newFlame.ImageColor3 = Color3.fromRGB(255, 150, 40)
+	newFlame.ScaleType = Enum.ScaleType.Stretch
+	newFlame.AnchorPoint = Vector2.new(0.5, 1)
+	newFlame.Position = UDim2.fromOffset(MY_X + CARD_W / 2, CARD_Y + CARD_H + 6)
+	newFlame.Size = UDim2.fromOffset(CARD_W + 70, CARD_H + 90)
+	newFlame.ZIndex = 6
+	newFlame.Visible = false
+	newFlame.Parent = draftView
+	local newBanner = text(draftView, "", 12, Color3.fromRGB(255, 225, 90), 2, nil, 14)
+	place(newBanner, MY_X - 30, CARD_Y + CARD_H + 4, CARD_W + 60, 18)
+	newBanner.BackgroundColor3 = Color3.fromRGB(70, 30, 10)
+	newBanner.BackgroundTransparency = 1
+	UIKit.Corner(newBanner, 4)
+	local luckLbl = text(draftView, "", 11, Color3.fromRGB(255, 225, 90), 1.5, nil, 8)
+	place(luckLbl, 300, 496, 400, 14)
 
 	-------------------------------------------------------------------- SHOWDOWN view
 	-- Simple layout: two player panels (you blue, rival red) · round banner · one row per stat with both
@@ -876,70 +900,264 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 	UIKit.Corner(pickFill, 3)
 
 	-------------------------------------------------------------------- RESULTS view
+	-- Layout: WINNER + name on top · your six picks down the left · winner card, grade and average score in the
+	-- middle · hexagon stat chart on the right · rewards, next prize bar and REMATCH / LEAVE along the bottom.
 	local resView = frame(canvas, "Results", UDim2.fromScale(1, 1), UDim2.new(), 4)
-	local resBanner = text(resView, "VICTORY!", 84, Color3.fromRGB(255, 225, 60), 6, nil, 8)
-	place(resBanner, 100, 120, 800, 100)
-	local resSub = text(resView, "", 22, Color3.new(1, 1, 1), 3, nil, 8)
-	place(resSub, 100, 216, 800, 30)
-	local rewardRow = frame(resView, "Rewards", UDim2.fromOffset(700, 90), UDim2.fromOffset(150, 262), 8)
+	local resCap = text(resView, "WINNER", 26, Color3.fromRGB(255, 225, 60), 3, nil, 8)
+	place(resCap, 300, 30, 400, 30)
+	local resBanner = text(resView, "", 50, Color3.new(1, 1, 1), 5, nil, 8)
+	place(resBanner, 200, 58, 600, 56)
+	resBanner.TextScaled = true
+
+	-- left: my six picks
+	type ResRow = { Label: TextLabel, Who: TextLabel, Thumb: CharacterArt.Portrait, Value: TextLabel }
+	local resRows: { [string]: ResRow } = {}
+	for i, stat in ipairs(STATS) do
+		local y = 128 + (i - 1) * 50
+		local meta = (GameConfig.STAT_META :: any)[stat] or {}
+		local lbl =
+			text(resView, stat .. " " .. (meta.Icon or ""), 20, Color3.new(1, 1, 1), 2.5, Enum.TextXAlignment.Right, 8)
+		place(lbl, 40, y, 196, 24)
+		local who = text(resView, "", 11, Color3.fromRGB(225, 230, 245), 1.5, Enum.TextXAlignment.Right, 8)
+		place(who, 40, y + 24, 196, 14)
+		local box = frame(resView, "Pick_" .. stat, UDim2.fromOffset(44, 44), UDim2.fromOffset(244, y), 8)
+		box.BackgroundTransparency = 0
+		box.BackgroundColor3 = statColor(stat):Lerp(Color3.new(0, 0, 0), 0.3)
+		box.ClipsDescendants = true
+		UIKit.Corner(box, 6)
+		local bs = Instance.new("UIStroke")
+		bs.Color = INK
+		bs.Thickness = 2
+		bs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		bs.Parent = box
+		local thumb = CharacterArt.new(box, 9)
+		local val = text(resView, "0", 22, Color3.new(1, 1, 1), 3, nil, 11)
+		place(val, 292, y + 6, 50, 32)
+		resRows[stat] = { Label = lbl, Who = who, Thumb = thumb, Value = val }
+	end
+
+	-- middle: winner card, grade badge, average score
+	local winCard = frame(resView, "WinnerCard", UDim2.fromOffset(200, 170), UDim2.fromOffset(400, 128), 7)
+	winCard.BackgroundTransparency = 0
+	winCard.BackgroundColor3 = Color3.new(1, 1, 1)
+	UIKit.Corner(winCard, 8)
+	local wcGrad = Instance.new("UIGradient")
+	wcGrad.Rotation = 90
+	wcGrad.Parent = winCard
+	local wcStroke = Instance.new("UIStroke")
+	wcStroke.Color = INK
+	wcStroke.Thickness = 2.5
+	wcStroke.Parent = winCard
+	local resHead = buildHeadshot(resView, 425, 134, 150, 8)
+	local crown = text(resView, "👑", 34, Color3.new(1, 1, 1), 0, nil, 10)
+	place(crown, 470, 100, 60, 40)
+	local gradeBadge = frame(resView, "Grade", UDim2.fromOffset(62, 62), UDim2.fromOffset(578, 206), 10)
+	gradeBadge.BackgroundTransparency = 0
+	gradeBadge.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	local gbc = Instance.new("UICorner")
+	gbc.CornerRadius = UDim.new(0.5, 0)
+	gbc.Parent = gradeBadge
+	local gbs = Instance.new("UIStroke")
+	gbs.Color = INK
+	gbs.Thickness = 2.5
+	gbs.Parent = gradeBadge
+	local gradeLbl = text(gradeBadge, "C", 40, Color3.fromRGB(255, 120, 200), 3, nil, 11)
+	place(gradeLbl, 0, 0, 62, 62)
+	local avgBox = frame(resView, "Avg", UDim2.fromOffset(200, 64), UDim2.fromOffset(400, 306), 7)
+	avgBox.BackgroundTransparency = 0
+	avgBox.BackgroundColor3 = Color3.fromRGB(16, 40, 90)
+	UIKit.Corner(avgBox, 6)
+	local abs = Instance.new("UIStroke")
+	abs.Color = INK
+	abs.Thickness = 2.5
+	abs.Parent = avgBox
+	local avgCap = text(avgBox, "AVG SCORE", 13, Color3.new(1, 1, 1), 2, nil, 8)
+	place(avgCap, 0, 4, 200, 16)
+	local avgNum = text(avgBox, "0.0", 34, Color3.fromRGB(255, 225, 60), 3, nil, 8)
+	place(avgNum, 0, 20, 200, 40)
+	local resSub = text(resView, "", 15, Color3.new(1, 1, 1), 2, nil, 8)
+	place(resSub, 380, 374, 240, 20)
+
+	-- right: hexagon stat chart (rings, spokes, gold area filled with thin radial lines, outline and dots)
+	local RADAR_CX, RADAR_CY, RADAR_R = 805, 258, 112
+	local radar = frame(resView, "Radar", UDim2.fromScale(1, 1), UDim2.new(), 7)
+	local radarBg = frame(
+		resView,
+		"RadarBg",
+		UDim2.fromOffset(RADAR_R * 2 + 76, RADAR_R * 2 + 64),
+		UDim2.fromOffset(RADAR_CX - RADAR_R - 38, RADAR_CY - RADAR_R - 32),
+		6
+	)
+	radarBg.BackgroundTransparency = 0.25
+	radarBg.BackgroundColor3 = Color3.fromRGB(30, 34, 48)
+	UIKit.Corner(radarBg, 18)
+	local function line(
+		parent: Instance,
+		x1: number,
+		y1: number,
+		x2: number,
+		y2: number,
+		thick: number,
+		color: Color3,
+		z: number,
+		tr: number?
+	)
+		local dx, dy = x2 - x1, y2 - y1
+		local len = math.sqrt(dx * dx + dy * dy)
+		local f = Instance.new("Frame")
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.Position = UDim2.fromOffset((x1 + x2) / 2, (y1 + y2) / 2)
+		f.Size = UDim2.fromOffset(len + 1, thick)
+		f.Rotation = math.deg(math.atan2(dy, dx))
+		f.BorderSizePixel = 0
+		f.BackgroundColor3 = color
+		f.BackgroundTransparency = tr or 0
+		f.ZIndex = z
+		f.Parent = parent
+		return f
+	end
+	local function corner(i: number, r: number): (number, number)
+		local a = math.rad(-90 + (i - 1) * 60)
+		return RADAR_CX + math.cos(a) * r, RADAR_CY + math.sin(a) * r
+	end
+	for ring = 1, 4 do
+		local r = RADAR_R * ring / 4
+		for i = 1, 6 do
+			local x1, y1 = corner(i, r)
+			local x2, y2 = corner(i % 6 + 1, r)
+			line(
+				radar,
+				x1,
+				y1,
+				x2,
+				y2,
+				if ring == 4 then 2 else 1,
+				Color3.fromRGB(200, 205, 220),
+				7,
+				if ring == 4 then 0 else 0.5
+			)
+		end
+	end
+	for i, stat in ipairs(STATS) do
+		local x, y = corner(i, RADAR_R)
+		line(radar, RADAR_CX, RADAR_CY, x, y, 1, Color3.fromRGB(200, 205, 220), 7, 0.5)
+		local lx, ly = corner(i, RADAR_R + 20)
+		local short = string.upper(string.sub(stat, 1, 3))
+		local l = text(radar, short, 14, Color3.new(1, 1, 1), 2, nil, 9)
+		place(l, lx - 30, ly - 9, 60, 18)
+	end
+	local radarArea = frame(resView, "RadarArea", UDim2.fromScale(1, 1), UDim2.new(), 8)
+
+	local function drawRadar(vals: { [string]: number })
+		for _, c in ipairs(radarArea:GetChildren()) do
+			c:Destroy()
+		end
+		local pts = {}
+		for i, stat in ipairs(STATS) do
+			local r = RADAR_R * math.clamp((vals[stat] or 0) / 100, 0.02, 1)
+			local x, y = corner(i, r)
+			pts[i] = { x, y, r }
+		end
+		local gold = Color3.fromRGB(255, 200, 40)
+		-- fill: many thin spokes out to the polygon edge, interpolated between neighbouring corners
+		local STEPS = 20
+		for i = 1, 6 do
+			local a, b = pts[i], pts[i % 6 + 1]
+			for k = 0, STEPS - 1 do
+				local t = k / STEPS
+				line(
+					radarArea,
+					RADAR_CX,
+					RADAR_CY,
+					a[1] + (b[1] - a[1]) * t,
+					a[2] + (b[2] - a[2]) * t,
+					3,
+					gold,
+					8,
+					0.45
+				)
+			end
+		end
+		for i = 1, 6 do
+			local a, b = pts[i], pts[i % 6 + 1]
+			line(radarArea, a[1], a[2], b[1], b[2], 3, Color3.fromRGB(255, 170, 20), 9)
+			local dot = Instance.new("Frame")
+			dot.AnchorPoint = Vector2.new(0.5, 0.5)
+			dot.Position = UDim2.fromOffset(a[1], a[2])
+			dot.Size = UDim2.fromOffset(9, 9)
+			dot.BackgroundColor3 = Color3.new(1, 1, 1)
+			dot.ZIndex = 10
+			dot.Parent = radarArea
+			local dc = Instance.new("UICorner")
+			dc.CornerRadius = UDim.new(0.5, 0)
+			dc.Parent = dot
+			local ds = Instance.new("UIStroke")
+			ds.Color = INK
+			ds.Thickness = 1.5
+			ds.Parent = dot
+		end
+		radarArea.Size = UDim2.fromScale(1, 1)
+	end
+
+	-- bottom: rewards line, next prize bar, buttons
+	local rewardRow = frame(resView, "Rewards", UDim2.fromOffset(600, 26), UDim2.fromOffset(200, 428), 8)
 	local function rewardChip(i: number, color: Color3, label: string): TextLabel
-		local chip = Instance.new("Frame")
-		chip.BackgroundColor3 = Color3.fromRGB(48, 52, 62)
-		chip.Position = UDim2.fromOffset((i - 1) * 236, 0)
-		chip.Size = UDim2.fromOffset(220, 86)
-		chip.ZIndex = 8
-		chip.Parent = rewardRow
-		UIKit.Corner(chip, 16)
-		local s = Instance.new("UIStroke")
-		s.Color = INK
-		s.Thickness = 2.5
-		s.Parent = chip
-		local cap = text(chip, label, 16, Theme.Color.TextMuted, 2, nil, 9)
-		place(cap, 0, 6, 220, 20)
-		local v = text(chip, "+0", 40, color, 4, nil, 9)
-		place(v, 0, 28, 220, 50)
+		local cap = text(rewardRow, label, 13, Theme.Color.TextMuted, 2, Enum.TextXAlignment.Right, 9)
+		place(cap, (i - 1) * 200, 4, 80, 20)
+		local v = text(rewardRow, "+0", 22, color, 3, Enum.TextXAlignment.Left, 9)
+		place(v, (i - 1) * 200 + 86, 0, 110, 26)
 		return v
 	end
 	local resCash = rewardChip(1, Color3.fromRGB(91, 255, 107), "CASH")
 	local resTrophy = rewardChip(2, Color3.fromRGB(255, 205, 50), "TROPHIES")
 	local resXP = rewardChip(3, Color3.fromRGB(120, 200, 255), "XP")
-	local nextGoal = text(resView, "", 18, Theme.Color.TextMuted, 2, nil, 8)
-	place(nextGoal, 150, 362, 700, 24)
-	local goalBar = UIKit.NewProgressBar(resView, UDim2.fromOffset(500, 18), UDim2.fromOffset(250, 390))
-	local recap = text(resView, "", 16, Color3.new(1, 1, 1), 2, nil, 8)
-	place(recap, 100, 418, 800, 40)
-	recap.TextWrapped = true
-	local resButtons = frame(resView, "Buttons", UDim2.fromOffset(700, 64), UDim2.fromOffset(150, 470), 9)
+	local nextGoal = text(resView, "", 14, Color3.fromRGB(255, 225, 90), 2, nil, 8)
+	place(nextGoal, 200, 458, 600, 18)
+	local goalBar = UIKit.NewProgressBar(resView, UDim2.fromOffset(400, 12), UDim2.fromOffset(300, 479))
+	local recap = text(resView, "", 13, Color3.new(1, 1, 1), 2, nil, 8)
+	place(recap, 100, 494, 800, 16)
+	local resButtons = frame(resView, "Buttons", UDim2.fromOffset(700, 56), UDim2.fromOffset(150, 514), 9)
 	local rbl = Instance.new("UIListLayout")
 	rbl.FillDirection = Enum.FillDirection.Horizontal
 	rbl.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	rbl.Padding = UDim.new(0, 16)
+	rbl.SortOrder = Enum.SortOrder.LayoutOrder
 	rbl.Parent = resButtons
 	local redemptionBtn = UIKit.Button({
 		Color = "Purple",
 		Label = "SAVE STREAK (FREE)",
-		Width = 250,
-		Height = 60,
+		Width = 230,
+		Height = 52,
+		LayoutOrder = 1,
 		Parent = resButtons,
 		ZIndex = 10,
 		OnActivated = function()
 			Remotes.GetEvent("TableAction"):FireServer({ Action = "StreakChoice", Choice = "FreeBotRedemption" })
 		end,
 	})
+	local lastMaxSeats = 2
 	UIKit.Button({
-		Color = "Green",
-		Label = "PLAY AGAIN",
-		Icon = "⚔️",
-		Width = 230,
-		Height = 60,
+		Color = "Gold",
+		Label = "REMATCH",
+		Width = 200,
+		Height = 52,
+		LayoutOrder = 2,
 		Parent = resButtons,
 		ZIndex = 10,
 		OnActivated = function()
-			Remotes.GetEvent("TableAction"):FireServer({ Action = "QuickJoin1v1" })
+			Remotes.GetEvent("TableAction")
+				:FireServer({ Action = if lastMaxSeats >= 3 then "QuickJoin4P" else "QuickJoin1v1" })
 		end,
 	})
-	local lobbyBtn =
-		UIKit.Button({ Color = "Blue", Label = "LOBBY", Width = 170, Height = 60, Parent = resButtons, ZIndex = 10 })
+	local lobbyBtn = UIKit.Button({
+		Color = "Red",
+		Label = "LEAVE",
+		Width = 200,
+		Height = 52,
+		LayoutOrder = 3,
+		Parent = resButtons,
+		ZIndex = 10,
+	})
 
 	-- Big centre flash for rare reveals
 	local screenFlash = Instance.new("Frame")
@@ -1039,6 +1257,10 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 	end
 
 	local lastRevealKey = ""
+	-- Rival card spins like yours (assigned after playReel below)
+	local oppCardKey = ""
+	local oppSpinning = false
+	local spinOpp: (card: any) -> () = function(_card: any) end
 
 	local function paintSlots(state: any)
 		local me = seatsById(state)[state.MySeatId]
@@ -1144,7 +1366,16 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 		end
 		if opp then
 			setHeadshot(oppHead, opp.UserId, opp.IsBot)
-			setCardIdentity(oppCard, if opp.CurrentCard then opp.CurrentCard.Id else nil)
+			local oc = opp.CurrentCard
+			local key = if oc and state.Phase == "Drafting"
+				then string.format("%s:%s:%s:%s", opp.SeatId, tostring(state.Round), oc.Id, tostring(oc.Serial))
+				else ""
+			if key ~= "" and key ~= oppCardKey then
+				oppCardKey = key
+				task.spawn(spinOpp, oc)
+			elseif not oppSpinning then
+				setCardIdentity(oppCard, if oc then oc.Id else nil)
+			end
 		end
 	end
 
@@ -1201,6 +1432,8 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 			duration *= 0.6
 		end
 		myCard.NewBadge.Visible = false
+		newFlame.Visible = false
+		newBanner.Visible = false
 		status.Text = "ROLLING…"
 		UIKit.Play("RollStart")
 		myCard.Portrait:SetSilhouette(true)
@@ -1274,11 +1507,95 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 		setCardIdentity(myCard, card.Id)
 		revealFx(myCard, rarity)
 		myCard.NewBadge.Visible = isNew
+		newFlame.Visible = isNew
+		newBanner.Visible = isNew
 		if isNew then
 			pop(myCard.NewBadge, 1.6, 0.4)
+			local prof = deps.GetProfile() or {}
+			newBanner.Text = string.format("NEW IN INDEX! %d/%d", prof.DiscoveredCount or 0, #allIds)
+			newBanner.BackgroundTransparency = 0.15
+			pop(newBanner, 1.4, 0.35)
+			task.spawn(function()
+				local t0 = os.clock()
+				while newFlame.Visible and os.clock() - t0 < 30 do
+					local k = os.clock() * 9
+					newFlame.ImageTransparency = 0.15 + (math.sin(k) + 1) * 0.12
+					newFlame.Size = UDim2.fromOffset(CARD_W + 70 + math.sin(k * 1.3) * 6, CARD_H + 90 + math.cos(k) * 8)
+					RunService.RenderStepped:Wait()
+				end
+			end)
 		end
 		task.wait(0.35)
 		reeling = false
+	end
+
+	-- Same sliding reel on the rival's card (no sounds, so only your own spin ticks).
+	spinOpp = function(card: any)
+		oppSpinning = true
+		local rarity = rarityOf(card.Id)
+		local rank = RARITY_RANK[rarity] or 1
+		local anim = GameConfig.ANIM
+		local duration = if rank >= 4
+			then anim.ReelSecondsLegendary
+			elseif rank >= 3 then anim.ReelSecondsRare
+			else anim.ReelSeconds
+		local art = oppCard.Portrait.Root.Parent :: Frame
+		local reel = Instance.new("Frame")
+		reel.Name = "Reel"
+		reel.BackgroundTransparency = 1
+		reel.ClipsDescendants = true
+		reel.Size = UDim2.fromScale(1, 1)
+		reel.ZIndex = art.ZIndex + 2
+		reel.Parent = art
+		local w = art.AbsoluteSize.X / math.max(scale.Scale, 0.01)
+		local items = {}
+		for i = 1, 2 do
+			local holder = Instance.new("Frame")
+			holder.BackgroundTransparency = 1
+			holder.ClipsDescendants = true
+			holder.Size = UDim2.fromScale(1, 1)
+			holder.Position = UDim2.fromOffset((i - 1) * w, 0)
+			holder.ZIndex = reel.ZIndex
+			holder.Parent = reel
+			local pr = CharacterArt.new(holder, reel.ZIndex)
+			local id = allIds[math.random(1, #allIds)]
+			pr:Set(id)
+			local nm = text(holder, nameOf(id), 22, Color3.new(1, 1, 1), 3, nil, reel.ZIndex + 4)
+			place(nm, 6, CARD_H - 48, CARD_W - 20, 32)
+			nm.TextScaled = true
+			table.insert(items, { Holder = holder, Portrait = pr, Name = nm, X = (i - 1) * w })
+		end
+		oppCard.Portrait.Root.Visible = false
+		oppCard.Name.Visible = false
+		local t0, last = os.clock(), os.clock()
+		while os.clock() - t0 < duration and reel.Parent do
+			local now = os.clock()
+			local dt = now - last
+			last = now
+			local k = math.clamp((now - t0) / duration, 0, 1)
+			local speed = 160 + 2200 * (1 - k) * (1 - k)
+			for _, it in ipairs(items) do
+				it.X -= speed * dt
+				if it.X <= -w then
+					it.X += 2 * w
+					local id = allIds[math.random(1, #allIds)]
+					it.Portrait:Set(id)
+					it.Name.Text = nameOf(id)
+				end
+				it.Holder.Position = UDim2.fromOffset(it.X, 0)
+			end
+			RunService.RenderStepped:Wait()
+		end
+		reel:Destroy()
+		oppCard.Portrait.Root.Visible = true
+		oppCard.Name.Visible = true
+		setCardIdentity(oppCard, card.Id)
+		local color = (Theme.Rarity :: any)[rarity] or Color3.new(1, 1, 1)
+		oppCard.Flash.BackgroundColor3 = color
+		oppCard.Flash.BackgroundTransparency = 0.3
+		tween(oppCard.Flash, 0.5, { BackgroundTransparency = 1 })
+		pop(oppCard.Root, 1.06, 0.25)
+		oppSpinning = false
 	end
 
 	local function renderActions(state: any)
@@ -1315,6 +1632,8 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 		stealBtn.Root.Visible = drafting or last
 		setPower(stealBtn, "Steal", last)
 		stealBtn:SetLabel(if stealMode then "CANCEL" else "STEAL")
+		shuffleBtn.Root.Visible = drafting or last
+		setPower(shuffleBtn, "Shuffle", true)
 		readyBtn.Root.Visible = last
 		local me = seatsById(state)[state.MySeatId]
 		readyBtn:SetEnabled(not (me and me.Ready))
@@ -1334,11 +1653,11 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 		)
 		local me = seatsById(state)[state.MySeatId]
 		myName.Text = (me and me.DisplayName or "YOU") .. " (YOU)"
-		trendSub.Text = string.format(
-			"🔥 %s x2  ·  ROUND %d/6",
-			string.upper(state.TrendingCategory or "—"),
-			math.clamp(state.Round or 1, 1, 6)
-		)
+		trendSub.Text = string.format("ROUND %d/6", math.clamp(state.Round or 1, 1, 6))
+		local prof = deps.GetProfile() or {}
+		local luck = GameConfig.LUCK.BaseMultiplier
+			+ (if prof.HasCollectorLuck then GameConfig.LUCK.CollectorBonus else 0)
+		luckLbl.Text = string.format("🍀 LUCK: %sx", (string.format("%.2f", luck):gsub("%.?0+$", "")))
 
 		if state.Phase == "Trending" then
 			timerLbl.Text = ""
@@ -1371,7 +1690,7 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 				end)
 			elseif not reeling then
 				if state.SelectedSlot then
-					status.Text = "LOCKED IN! Waiting for rivals…"
+					status.Text = "WAITING FOR OPPONENT…"
 				elseif card then
 					status.Text = "PICK A SLOT!"
 				else
@@ -1380,9 +1699,11 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 			end
 		elseif state.Phase == "LastChance" then
 			timerLbl.Text = tostring(state.TimeRemaining or 0)
-			status.Text = "LAST CHANCE! Swap slots, steal, or hit READY"
+			status.Text = "LAST CHANCE! Swap, shuffle, steal, or hit READY"
 			setCardIdentity(myCard, nil)
 			myCard.NewBadge.Visible = false
+			newFlame.Visible = false
+			newBanner.Visible = false
 		elseif state.Phase == "Battle" then
 			timerLbl.Text = ""
 			status.Text = if state.Mode == "ArenaAutoBattle" then "⚔️ TO THE ARENA!" else "⚔️ SHOWDOWN TIME!"
@@ -1554,18 +1875,28 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 		end
 		sdMyName.Text = names[s.MySeatId] or localPlayer.DisplayName
 		sdOppName.Text = names[sdOpps[1] or ""] or "RIVAL"
-		myScoreLbl.Text = "YOUR POINTS"
+		local isAvg = s.Mode == "Average"
+		local function fmtScore(v: number?): string
+			return if isAvg then string.format("%.1f", v or 0) else tostring(v or 0)
+		end
+		myScoreLbl.Text = if isAvg then "AVG SCORE" else "YOUR POINTS"
 		if #sdOpps <= 1 then
-			oppScoreLbl.Text = "RIVAL POINTS"
+			oppScoreLbl.Text = if isAvg then "AVG SCORE" else "RIVAL POINTS"
 		else
 			local list = {}
 			for _, id in ipairs(sdOpps) do
-				table.insert(list, string.format("%s %d", string.sub(names[id] or "?", 1, 7), s.Points[id] or 0))
+				table.insert(list, string.format("%s %s", string.sub(names[id] or "?", 1, 7), fmtScore(s.Points[id])))
 			end
 			oppScoreLbl.Text = table.concat(list, " · ")
 		end
-		trendLbl.Text = string.format("🔥 TRENDING: %s (x2 POINTS)", string.upper(s.Trending or "—"))
-		modeLbl.Text = string.format("FIRST TO %d · 🔥 %s x2", s.PointsToWin or 3, string.upper(s.Trending or "—"))
+		if isAvg then
+			trendLbl.Text = ""
+			modeLbl.Text = "HIGHEST AVERAGE SCORE WINS"
+		else
+			trendLbl.Text = string.format("🔥 TRENDING: %s (x2 POINTS)", string.upper(s.Trending or "—"))
+			modeLbl.Text =
+				string.format("FIRST TO %d · 🔥 %s x2", s.PointsToWin or 3, string.upper(s.Trending or "—"))
+		end
 		local myVals = s.Values[s.MySeatId] or {}
 		local WIN, LOSE, TIE = Color3.fromRGB(47, 214, 114), Color3.fromRGB(255, 61, 99), Color3.fromRGB(150, 140, 200)
 		-- Numbers stay hidden until that stat's round is played; the outcome colours the portrait frame.
@@ -1590,7 +1921,7 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 		end
 		local flip = { W = "L", L = "W", T = "T" }
 		for _, stat in ipairs(STATS) do
-			local used = (s.Used and s.Used[stat]) or outcomes[stat] ~= nil
+			local used = (s.Used and s.Used[stat]) or outcomes[stat] ~= nil or (isAvg and myVals[stat] ~= nil)
 			local outcome = outcomes[stat]
 			local trending = stat == s.Trending
 			paintRow(sdMine[stat], myVals[stat], outcome, used, trending)
@@ -1605,8 +1936,8 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 		for _, id in ipairs(sdOpps) do
 			theirs = math.max(theirs, s.Points[id] or 0)
 		end
-		myScoreNum.Text = tostring(mine)
-		oppScoreNum.Text = tostring(theirs)
+		myScoreNum.Text = fmtScore(mine)
+		oppScoreNum.Text = fmtScore(theirs)
 		for i, p in ipairs(myPips) do
 			p.BackgroundColor3 = if i <= mine then Color3.fromRGB(80, 220, 255) else Color3.fromRGB(58, 62, 74)
 		end
@@ -1740,14 +2071,20 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 			local iWon = table.find(r.Winners, s.MySeatId) ~= nil
 			local tie = #r.Winners == 0
 			if tie then
-				clashResult.Text = "TIE! No points"
+				clashResult.Text = if s.Mode == "Average" then "TIE!" else "TIE! No points"
 				clashResult.TextColor3 = Color3.new(1, 1, 1)
 				UIKit.Play("Click")
 				outcomes[stat] = "T"
 			elseif iWon then
 				local winnerStreamer = if myStreamerId then (" · " .. nameOf(myStreamerId)) else ""
-				clashResult.Text =
-					string.format("+%d YOU!%s%s", r.Points, winnerStreamer, if r.IsTrending then " 🔥" else "")
+				clashResult.Text = if s.Mode == "Average"
+					then "YOU WIN " .. string.upper(stat) .. "!" .. winnerStreamer
+					else string.format(
+						"+%d YOU!%s%s",
+						r.Points,
+						winnerStreamer,
+						if r.IsTrending then " 🔥" else ""
+					)
 				clashResult.TextColor3 = Color3.fromRGB(120, 255, 140)
 				clashMyStreamer.Stroke.Color = Color3.fromRGB(80, 255, 130)
 				pop(clashMine, 1.6, 0.4)
@@ -1765,7 +2102,9 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 					end
 				end
 				local oppWinnerStreamer = if oppStreamerId then (" · " .. nameOf(oppStreamerId)) else ""
-				clashResult.Text = string.format("+%d %s%s", r.Points, wName, oppWinnerStreamer)
+				clashResult.Text = if s.Mode == "Average"
+					then wName .. " WINS " .. string.upper(stat) .. oppWinnerStreamer
+					else string.format("+%d %s%s", r.Points, wName, oppWinnerStreamer)
 				clashResult.TextColor3 = Color3.fromRGB(255, 120, 120)
 				clashOppStreamer.Stroke.Color = Color3.fromRGB(255, 210, 60)
 				pop(clashOpp, 1.6, 0.4)
@@ -1822,7 +2161,7 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 					goal.Trophies
 				)
 				else string.format(
-					"NEXT WIN ROAD: %s at %d 🏆 (%d to go)",
+					"NEXT PRIZE: %s at %d 🏆 (%d to go)",
 					goal.Label,
 					goal.Trophies,
 					goal.Trophies - trophies
@@ -1844,8 +2183,61 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 				myPlace = i
 			end
 		end
+		local names = result.Names or {}
+		local seatInfo: { [string]: any } = {}
+		if current then
+			lastMaxSeats = current.MaxSeats or 2
+			for _, seat in ipairs(current.Seats or {}) do
+				seatInfo[seat.SeatId] = seat
+				names[seat.SeatId] = names[seat.SeatId] or seat.DisplayName
+			end
+		end
+		local winnerId = (result.Placements or {})[1] or result.Winner
+		local winnerSeat = seatInfo[winnerId or ""]
+		local winnerName = names[winnerId or ""] or "?"
+		resCap.Text = if won then "WINNER · YOU!" else "WINNER"
+		setHeadshot(resHead, winnerSeat and winnerSeat.UserId, winnerSeat == nil or winnerSeat.IsBot)
+		wcGrad.Color = if won
+			then ColorSequence.new(Color3.fromRGB(40, 140, 240), Color3.fromRGB(12, 50, 120))
+			else ColorSequence.new(Color3.fromRGB(220, 40, 50), Color3.fromRGB(110, 10, 20))
+		-- my board: picks, values, grade, average and the stat chart
+		local myVals = (result.Values or {})[mySeatId] or {}
+		local myPicks = (result.Slots or {})[mySeatId] or {}
+		if not next(myPicks) and seatInfo[mySeatId] then
+			for stat, slot in pairs(seatInfo[mySeatId].Slots or {}) do
+				myPicks[stat] = slot.Id
+			end
+		end
+		local sum = 0
+		for _, stat in ipairs(STATS) do
+			local row = resRows[stat]
+			local id = myPicks[stat]
+			row.Thumb:Set(id)
+			row.Who.Text = if id then nameOf(id) else ""
+			local v = myVals[stat] or 0
+			sum += v
+			row.Value.Text = tostring(v)
+			row.Value.TextColor3 = if v >= 80
+				then Color3.fromRGB(120, 255, 140)
+				elseif v >= 55 then Color3.new(1, 1, 1)
+				else Color3.fromRGB(255, 160, 160)
+		end
+		local myAvg = (result.Avg or {})[mySeatId] or math.round(sum / #STATS * 10) / 10
+		UIKit.CountUp(avgNum, 0, myAvg, 0.9, "%.1f")
+		local letter = "F"
+		for _, g in ipairs(GameConfig.GRADES) do
+			if myAvg >= g.Min then
+				letter = g.Letter
+				break
+			end
+		end
+		gradeLbl.Text = letter
+		pop(gradeBadge, 1.5, 0.4)
+		drawRadar(myVals)
+		local hasValues = next(myVals) ~= nil
+		radar.Visible, radarArea.Visible, radarBg.Visible = hasValues, hasValues, hasValues
 		if won then
-			resBanner.Text = "VICTORY!"
+			resBanner.Text = winnerName
 			resBanner.TextColor3 = Color3.fromRGB(255, 225, 60)
 			UIKit.Play("Victory")
 			local prof = deps.GetProfile()
@@ -1853,18 +2245,27 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 			UIKit.Celebrate("Big", if fin and fin ~= "" then (GameConfig.FINISHER_TINTS :: any)[fin] else nil)
 			flashScreen(Color3.fromRGB(255, 225, 60), 0.4, 0.8)
 		elseif myPlace == 2 and #(result.Placements or {}) >= 3 then
-			resBanner.Text = "2ND PLACE!"
-			resBanner.TextColor3 = Color3.fromRGB(180, 220, 255)
+			resBanner.Text = winnerName
+			resBanner.TextColor3 = Color3.new(1, 1, 1)
 			UIKit.Play("Trophy")
 			UIKit.Celebrate("Small")
 		else
-			resBanner.Text = "DEFEAT"
+			resBanner.Text = winnerName
 			resBanner.TextColor3 = Color3.fromRGB(255, 110, 120)
 			UIKit.Play("Defeat")
 		end
 		pop(resBanner, 1.6, 0.45)
-		local names = result.Names or {}
-		if result.Mode == "StatShowdown" then
+		if result.Mode == "AvgShowdown" then
+			local parts = {}
+			for i, id in ipairs(result.Placements or {}) do
+				table.insert(
+					parts,
+					string.format("%d. %s %.1f", i, string.sub(names[id] or "?", 1, 12), (result.Avg or {})[id] or 0)
+				)
+			end
+			resSub.Text = if myPlace == 1 then "YOU PLACED 1ST!" else string.format("YOU PLACED #%d", myPlace)
+			recap.Text = table.concat(parts, "   ·   ")
+		elseif result.Mode == "StatShowdown" then
 			local parts = {}
 			for _, id in ipairs(result.Placements or {}) do
 				table.insert(parts, string.format("%s %d", names[id] or "?", (result.Points or {})[id] or 0))
@@ -1945,7 +2346,11 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 					table.insert(tags, syn.Tag)
 				end
 			end
-			pickerLbl.Text = if #tags > 0 then table.concat(tags, "\n") else "Pick stats. Higher number wins!"
+			pickerLbl.Text = if #tags > 0
+				then table.concat(tags, "\n")
+				elseif s.Mode == "Average" then "Every stat is revealed. Highest AVERAGE wins!"
+				else "Pick stats. Higher number wins!"
+			pickTrack.Visible = s.Mode ~= "Average"
 			clashMine.Text, clashOpp.Text, clashVs.Text, clashResult.Text = "", "", "", ""
 			clashMyStreamer.Root.Visible = false
 			clashOppStreamer.Root.Visible = false

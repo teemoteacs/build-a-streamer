@@ -1,11 +1,12 @@
 --!strict
 -- Tables, matchmaking, draft and battle (server authority).
 --
--- Flow per table:  Idle → Queueing (countdown, bot backfill / "needs an opponent" invite) → Trending
+-- Flow per table:  Idle → Queueing (countdown, bot backfill / "needs an opponent" invite)
 --   → Drafting (6 spins: each card's identity is revealed but its stats stay hidden until the showdown; the player
---     locks the card into ONE empty stat slot. REVEAL ALL / SEE BEST are one free use each per match)
---   → LastChance (free SWAP, READY) → Battle (mode) → payouts → Idle.
--- Battle modes (per table):  "StatShowdown"  pick-a-stat rounds, first to 3 (ShowdownRules)
+--     locks the card into ONE empty stat slot. Power-ups: REVEAL ALL, SEE BEST, REROLL, SWAP, SHUFFLE)
+--   → LastChance (SWAP / SHUFFLE / STEAL, READY) → Battle (mode) → payouts → Idle.
+-- Battle modes (per table):  "StatShowdown"    stat rows revealed one by one, highest average score wins
+--                            "PickShowdown"    legacy pick-a-stat rounds, first to 3 (ShowdownRules)
 --                            "ArenaAutoBattle" seeded HP auto-battle (BattleService)
 -- Power-ups run on tokens: bought in cheap Robux packs or earned (starter tokens, quests, Win Road, streaks).
 -- Disconnects become bots so the remaining players always finish.
@@ -208,6 +209,7 @@ local function powerupCounts(seat: SeatState): { [string]: number }
 		Steal = t("Steal"),
 		Reveal = seat.FreeRevealsLeft + t("Reveal"),
 		SeeBest = seat.FreeBestLeft + t("SeeBest"),
+		Shuffle = t("Shuffle"),
 	}
 end
 
@@ -487,6 +489,33 @@ local function handlePowerup(player: Player, payload: any)
 		end
 		seat.SlotCards[a], seat.SlotCards[b] = seat.SlotCards[b], seat.SlotCards[a]
 		broadcastTableState(session)
+	elseif key == "Shuffle" then
+		if session.Phase ~= "LastChance" and session.Phase ~= "Drafting" then
+			return
+		end
+		local filled, cards = {}, {}
+		for _, stat in ipairs(GameConfig.STAT_ORDER) do
+			if seat.SlotCards[stat] then
+				table.insert(filled, stat)
+				table.insert(cards, seat.SlotCards[stat])
+			end
+		end
+		if #filled < 2 then
+			DataService.Toast(player, "Place at least 2 characters before shuffling!", "Deny")
+			return
+		end
+		if not consumePowerup(seat, "Shuffle") then
+			outOfTokens(player, "Shuffles")
+			return
+		end
+		for i = #cards, 2, -1 do
+			local j = rng:NextInteger(1, i)
+			cards[i], cards[j] = cards[j], cards[i]
+		end
+		for i, stat in ipairs(filled) do
+			seat.SlotCards[stat] = cards[i]
+		end
+		broadcastTableState(session)
 	elseif key == "Steal" then
 		local stat = payload.StatKey
 		if session.Phase ~= "LastChance" or not table.find(GameConfig.STAT_ORDER, stat) then
@@ -670,6 +699,152 @@ local function runStatShowdown(session: TableSession, boards: { any }): ({ strin
 	return ShowdownRules.Placements(st), clash
 end
 
+-- Average-score showdown (the default): every stat row is revealed in order, then the highest six-stat average
+-- wins. Ties on the average go to the higher single best stat, then a coin flip.
+local function sendShowdownState(session: TableSession, payload: { [string]: any })
+	payload.TableId = session.TableId
+	for _, seat in ipairs(session.Seats) do
+		if seat.Player then
+			payload.MySeatId = seat.SeatId
+			Remotes.GetEvent("ShowdownState"):FireClient(seat.Player, payload)
+		end
+	end
+end
+
+local function runAvgShowdown(session: TableSession, boards: { any }): ({ string }, any)
+	local clash = ShowdownService.ResolveMatch(boards, "None" :: any) -- synergies → effective values
+	local values: { [string]: { [string]: number } } = {}
+	local seatIds, names, slots = {}, {}, {}
+	for _, s in ipairs(session.Seats) do
+		values[s.SeatId] = {}
+		table.insert(seatIds, s.SeatId)
+		names[s.SeatId] = s.DisplayName
+		slots[s.SeatId] = slotIds(s)
+	end
+	for _, step in ipairs(clash.Steps) do
+		for _, e in ipairs(step.Entries) do
+			values[e.SeatId][step.Category] = math.round(e.EffectiveStat)
+		end
+	end
+	local synergies = {}
+	for _, step in ipairs(clash.Steps) do
+		for _, e in ipairs(step.Entries) do
+			for _, tag in ipairs(e.SynergyTags) do
+				table.insert(synergies, { SeatId = e.SeatId, Category = step.Category, Tag = tag })
+			end
+		end
+	end
+
+	local cfg = GameConfig.SHOWDOWN
+	local stats = GameConfig.STAT_ORDER
+	sendShowdownState(session, {
+		Phase = "Intro",
+		Mode = "Average",
+		SeatIds = seatIds,
+		Names = names,
+		Slots = slots,
+		Synergies = synergies,
+		Values = {},
+		Points = {},
+	})
+	task.wait(cfg.IntroSeconds)
+
+	local sums: { [string]: number } = {}
+	for _, id in ipairs(seatIds) do
+		sums[id] = 0
+	end
+	local revealed: { [string]: { [string]: number } } = {}
+	for _, id in ipairs(seatIds) do
+		revealed[id] = {}
+	end
+	for i, stat in ipairs(stats) do
+		local rowValues, best, winners = {}, -1, {}
+		for _, id in ipairs(seatIds) do
+			local v = values[id][stat] or 0
+			rowValues[id] = v
+			revealed[id][stat] = v
+			sums[id] += v
+			if v > best then
+				best, winners = v, { id }
+			elseif v == best then
+				table.insert(winners, id)
+			end
+		end
+		if #winners == #seatIds and #seatIds > 1 then
+			winners = {} -- everyone tied
+		end
+		local avgAfter = {}
+		for _, id in ipairs(seatIds) do
+			avgAfter[id] = math.round(sums[id] / #stats * 10) / 10
+		end
+		for _, winnerId in ipairs(winners) do
+			local ws = seatById(session, winnerId)
+			local profile = if ws and ws.Player then DataService.GetProfile(ws.Player) else nil
+			if profile then
+				profile.Lifetime.RoundsWon += 1
+				ProgressionService.Track(ws.Player, "StatRowWon", 1)
+			end
+		end
+		sendShowdownState(session, {
+			Phase = "Reveal",
+			Mode = "Average",
+			SeatIds = seatIds,
+			Names = names,
+			Slots = slots,
+			Values = revealed,
+			Points = avgAfter,
+			Result = {
+				Stat = stat,
+				Index = i,
+				Values = rowValues,
+				Winners = winners,
+				Points = 0,
+				IsTrending = false,
+				PointsAfter = avgAfter,
+			},
+		})
+		task.wait(cfg.RowRevealSeconds)
+	end
+
+	local avg: { [string]: number } = {}
+	local top: { [string]: number } = {}
+	local tiebreak: { [string]: number } = {}
+	for _, id in ipairs(seatIds) do
+		avg[id] = math.round(sums[id] / #stats * 10) / 10
+		local t = 0
+		for _, stat in ipairs(stats) do
+			t = math.max(t, values[id][stat] or 0)
+		end
+		top[id] = t
+		tiebreak[id] = rng:NextNumber()
+		local s = seatById(session, id)
+		if s and s.Player and avg[id] >= 70 then
+			ProgressionService.Track(s.Player, "Avg70", 1)
+		end
+	end
+	local placements = table.clone(seatIds)
+	table.sort(placements, function(a, b)
+		if avg[a] ~= avg[b] then
+			return avg[a] > avg[b]
+		end
+		if top[a] ~= top[b] then
+			return top[a] > top[b]
+		end
+		return tiebreak[a] > tiebreak[b]
+	end)
+	return placements,
+		{
+			Mode = "AvgShowdown",
+			Steps = clash.Steps,
+			Values = values,
+			Avg = avg,
+			Slots = slots,
+			Names = names,
+			Winner = placements[1],
+			Placements = placements,
+		}
+end
+
 ---------------------------------------------------------------------------------------------------- payouts
 local function payOut(session: TableSession, placements: { string })
 	local isFFA = session.MaxSeats >= 3
@@ -818,12 +993,8 @@ local function runMatchLoop(session: TableSession)
 	session.MatchToken += 1
 	fillBots(session)
 
-	-- 1. Trending stat (x2 points in the showdown)
-	session.Phase = "Trending"
-	session.TrendingCategory = GameConfig.STAT_ORDER[rng:NextInteger(1, #GameConfig.STAT_ORDER)]
-	session.TimeRemaining = GameConfig.TIMING.TrendingRevealSeconds
-	broadcastTableState(session)
-	task.wait(GameConfig.TIMING.TrendingRevealSeconds)
+	-- 1. No trending stat any more: every stat counts the same toward the average score.
+	session.TrendingCategory = ""
 
 	-- 2. Draft: 6 spins
 	session.Phase = "Drafting"
@@ -923,6 +1094,14 @@ local function runMatchLoop(session: TableSession)
 				+ math.min(#result.Battle.Events * anim.BattleEventSeconds, anim.BattleMaxPlaybackSeconds)
 				+ 2.5
 		)
+	elseif session.Mode ~= "PickShowdown" then
+		placements, result = runAvgShowdown(session, boards)
+		for _, seat in ipairs(session.Seats) do
+			if seat.Player then
+				Remotes.GetEvent("ShowdownSequence"):FireClient(seat.Player, result)
+			end
+		end
+		task.wait(GameConfig.SHOWDOWN.OutroSeconds)
 	else
 		local clash
 		placements, clash = runStatShowdown(session, boards)
