@@ -545,9 +545,9 @@ GameConfig.UI_ICONS = {
 -- Category drives the Settings volume sliders: "SFX" or "Music".
 GameConfig.AUDIO = {
 	Click = {
-		Id = "rbxassetid://10128760939",
+		Id = "rbxassetid://137795940568151", -- SFXMint ready-click-05 (CC0); was 10128760939
 		Fallback = "rbxasset://sounds/button.wav",
-		Volume = 0.35,
+		Volume = 0.22, -- new click is loud (-1 dBFS peak)
 		Pitch = 0.85,
 		Category = "SFX",
 	},
@@ -588,9 +588,9 @@ GameConfig.AUDIO = {
 		Category = "SFX",
 	},
 	Reveal = {
-		Id = "rbxassetid://9119668788",
+		Id = "rbxassetid://105928905232558", -- SFXMint card flip (CC0); was 9119668788
 		Fallback = "rbxasset://sounds/electronicpingshort.wav",
-		Volume = 0.4,
+		Volume = 0.9, -- soft card flip (-16 dBFS peak)
 		Pitch = 1,
 		Category = "SFX",
 	},
@@ -630,7 +630,7 @@ GameConfig.AUDIO = {
 		Category = "SFX",
 	},
 	StatWin = {
-		Id = "rbxassetid://3785105076",
+		Id = "rbxassetid://102710183817430", -- SFXMint success cue (CC0); was 3785105076
 		Fallback = "rbxasset://sounds/electronicpingshort.wav",
 		Volume = 0.5,
 		Pitch = 1.5,
