@@ -119,7 +119,7 @@ function Tutorial.new(playerGui: PlayerGui): Api
 		local inMatch = step.Id == "Roll" or step.Id == "Slot" or step.Id == "Showdown"
 		panel.AnchorPoint = if inMatch then Vector2.new(1, 0) else Vector2.new(0.5, 0)
 		panel.Position = if inMatch then UDim2.new(1, -12, 0, 56) else UDim2.new(0.5, 0, 0, 70)
-		panel.Size = UDim2.fromOffset(if inMatch then 430 else 560, 150)
+		panel.Size = UDim2.fromOffset(if inMatch then 300 else 560, 150)
 		stepLbl.Text = string.format("TUTORIAL %d / %d", index, #steps)
 		body.Text = step.Text
 		nextBtn.Root.Visible = not ACTION_STEPS[step.Id]

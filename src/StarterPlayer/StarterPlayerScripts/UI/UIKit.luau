@@ -786,8 +786,8 @@ function UIKit.Button(props: ButtonProps): Button
 	local box = Instance.new("Frame")
 	box.Name = "ContentBox"
 	box.BackgroundTransparency = 1
-	box.Position = UDim2.fromOffset(12, 0)
-	box.Size = UDim2.new(1, -24, 1, -3)
+	box.Position = UDim2.fromOffset(7, 0)
+	box.Size = UDim2.new(1, -14, 1, -3)
 	box.ZIndex = z + 3
 	box.Parent = face
 	local content = Instance.new("Frame")
@@ -819,7 +819,7 @@ function UIKit.Button(props: ButtonProps): Button
 	list.FillDirection = Enum.FillDirection.Horizontal
 	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	list.VerticalAlignment = Enum.VerticalAlignment.Center
-	list.Padding = UDim.new(0, 8)
+	list.Padding = UDim.new(0, 5)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Parent = content
 

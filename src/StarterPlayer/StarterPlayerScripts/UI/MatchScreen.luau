@@ -33,7 +33,6 @@ local MatchScreen = {}
 local W, H = 1000, 600
 local INK = Color3.fromRGB(17, 18, 23)
 local STATS = GameConfig.STAT_ORDER
-local ROW_H, ROW_GAP, ROWS_Y = 52, 7, 156
 
 local RARITY_RANK: { [string]: number } = {}
 for i, r in ipairs(GameConfig.RARITY_ORDER) do
@@ -178,33 +177,27 @@ type Card = {
 	Stroke: UIStroke,
 }
 
-local CARD_W, CARD_H, CARD_Y = 196, 196, 222
+local CARD_W, CARD_H, CARD_Y = 170, 170, 214 -- reference: 305px squares at y 385 (1080p)
 
 -- Big square portrait card: the 3D bust fills the card, the name sits over the bottom, the border shows rarity.
 -- No stat numbers here; they stay hidden until the showdown.
 local function buildCard(parent: Instance, x: number, z: number): Card
 	local root = frame(parent, "Card", UDim2.fromOffset(CARD_W, CARD_H), UDim2.fromOffset(x, CARD_Y), z)
-	local lip = Instance.new("Frame")
-	lip.Name = "Lip"
-	lip.BackgroundColor3 = INK
-	lip.Position = UDim2.fromOffset(0, 5)
-	lip.Size = UDim2.fromScale(1, 1)
-	lip.ZIndex = z
-	lip.Parent = root
-	UIKit.Corner(lip, 12)
 	local body = Instance.new("Frame")
 	body.Name = "Body"
 	body.Size = UDim2.fromScale(1, 1)
 	body.BackgroundColor3 = Color3.fromRGB(44, 47, 57)
 	body.ZIndex = z
 	body.Parent = root
-	UIKit.Corner(body, 12)
+	UIKit.Corner(body, 6)
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = INK
-	stroke.Thickness = 5
+	stroke.Thickness = 3 -- thin black bezel, like the reference
 	stroke.Parent = body
 
-	local art = frame(body, "Art", UDim2.fromOffset(CARD_W - 8, CARD_H - 8), UDim2.fromOffset(4, 4), z + 1)
+	local art = frame(body, "Art", UDim2.fromScale(1, 1), UDim2.fromOffset(0, 0), z + 1)
+	art.ClipsDescendants = true
+	UIKit.Corner(art, 6)
 	local portrait = CharacterArt.new(art, z + 1)
 	portrait:SetSpin(true)
 	-- dark fade behind the name so it reads on any backdrop
@@ -220,17 +213,17 @@ local function buildCard(parent: Instance, x: number, z: number): Card
 	fg.Transparency = NumberSequence.new(1, 0.35)
 	fg.Parent = fade
 
-	local nm = text(body, "", 24, Color3.new(1, 1, 1), 3, nil, z + 4)
-	place(nm, 8, CARD_H - 44, CARD_W - 16, 34)
+	local nm = text(body, "", 18, Color3.new(1, 1, 1), 2.5, nil, z + 4)
+	place(nm, 6, CARD_H - 40, CARD_W - 12, 26)
 	nm.TextScaled = true
 	local rar = text(body, "", 15, Theme.Rarity.Common, 2, nil, z + 4)
 	place(rar, 4, CARD_H - 32, CARD_W - 8, 26)
 	rar.Visible = false -- rarity reads from the border colour
 
-	local newBadge = text(root, "NEW!", 18, Color3.new(1, 1, 1), 3, nil, z + 6)
+	local newBadge = text(root, "NEW!", 12, Color3.new(1, 1, 1), 2, nil, z + 6)
 	newBadge.BackgroundColor3 = Theme.Color.Badge
 	newBadge.BackgroundTransparency = 0
-	place(newBadge, CARD_W - 64, -8, 70, 28)
+	place(newBadge, CARD_W - 44, -6, 48, 18)
 	newBadge.Rotation = 10
 	UIKit.Corner(newBadge, 10)
 	newBadge.Visible = false
@@ -242,7 +235,7 @@ local function buildCard(parent: Instance, x: number, z: number): Card
 	flash.BackgroundTransparency = 1
 	flash.ZIndex = z + 7
 	flash.Parent = body
-	UIKit.Corner(flash, 12)
+	UIKit.Corner(flash, 6)
 
 	return {
 		Root = root,
@@ -264,7 +257,7 @@ local function setCardIdentity(card: Card, id: string?)
 		then string.format("%s %s", (Theme.RarityGlyph :: any)[rarity] or "", string.upper(rarity))
 		else ""
 	card.Rarity.TextColor3 = (Theme.Rarity :: any)[rarity] or Color3.new(1, 1, 1)
-	card.Stroke.Color = if id then ((Theme.Rarity :: any)[rarity] or INK) else INK
+	card.Stroke.Color = INK -- reference: plain black bezel (rarity shows in the backdrop and reveal flash)
 end
 
 -- Player head (Roblox avatar headshot thumbnail on a transparent background, no frame; bots get a robot).
@@ -323,90 +316,63 @@ type SlotRow = {
 	PlusRing: Frame,
 }
 
-local function buildSlotRow(parent: Instance, stat: string, index: number, mirrored: boolean, z: number): SlotRow
-	local y = ROWS_Y + (index - 1) * (ROW_H + ROW_GAP)
-	local root = frame(
-		parent,
-		"Slot_" .. stat,
-		UDim2.fromOffset(300, ROW_H),
-		UDim2.fromOffset(if mirrored then 690 else 10, y),
-		z
-	)
-	local badge = statBadge(root, stat, 34, z + 1)
-	badge.Position = if mirrored then UDim2.fromOffset(92, 9) else UDim2.fromOffset(172, 9)
-	local label = text(
-		root,
-		string.upper(stat),
-		20,
-		Color3.new(1, 1, 1),
-		3,
-		if mirrored then Enum.TextXAlignment.Left else Enum.TextXAlignment.Right,
-		z + 1
-	)
-	place(label, if mirrored then 132 else 0, 4, 166, 26)
-	local sub = text(
-		root,
-		"Please select…",
-		12,
-		Theme.Color.TextMuted,
-		2,
-		if mirrored then Enum.TextXAlignment.Left else Enum.TextXAlignment.Right,
-		z + 1
-	)
-	place(sub, if mirrored then 132 else 0, 29, 166, 16)
+-- Reference layout (measured at 1920x1080, mapped to this 1000x600 canvas: x' = (x - 60) * 0.5556, y' = y * 0.5556).
+-- Rows: 6 small square boxes per side, centres every ~42.6px from y 203; labels sit outside the boxes.
+local SLOT_BOX = 35
+local SLOT_Y0, SLOT_STEP = 203, 42.6
+local MY_BOX_X, OPP_BOX_X = 231, 731 -- mirror images around the canvas centre (x 500)
 
-	-- Raised slab: dark lip 4px under the slot box
-	local boxLip = Instance.new("Frame")
-	boxLip.Name = "Lip"
-	boxLip.BackgroundColor3 = Color3.fromRGB(17, 18, 23)
-	boxLip.Position = if mirrored then UDim2.fromOffset(10, 4) else UDim2.fromOffset(214, 4)
-	boxLip.Size = UDim2.fromOffset(76, ROW_H)
-	boxLip.ZIndex = z + 1
-	boxLip.Parent = root
-	UIKit.Corner(boxLip, 10)
+local function slotLabel(stat: string, mirrored: boolean, trending: boolean): string
+	local icon = ((GameConfig.STAT_META :: any)[stat] or {}).Icon or ""
+	local name = stat .. (if trending then " x2" else "")
+	return if mirrored then (icon .. " " .. name) else (name .. " " .. icon)
+end
+
+local function buildSlotRow(parent: Instance, stat: string, index: number, mirrored: boolean, z: number): SlotRow
+	local cy = SLOT_Y0 + (index - 1) * SLOT_STEP
+	local rootX = if mirrored then OPP_BOX_X else MY_BOX_X - 171
+	local root =
+		frame(parent, "Slot_" .. stat, UDim2.fromOffset(206, SLOT_BOX), UDim2.fromOffset(rootX, cy - SLOT_BOX / 2), z)
+	local align = if mirrored then Enum.TextXAlignment.Left else Enum.TextXAlignment.Right
+	local labelX = if mirrored then SLOT_BOX + 6 else 0
+	local label = text(root, slotLabel(stat, mirrored, false), 19, Color3.new(1, 1, 1), 2.5, align, z + 1)
+	place(label, labelX, -4, 165, 24)
+	local sub = text(root, "Please Select...", 10, Color3.fromRGB(235, 235, 240), 1.5, align, z + 1)
+	place(sub, labelX, 21, 165, 13)
+
 	local box = Instance.new("TextButton")
 	box.Name = "Box"
 	box.Text = ""
 	box.AutoButtonColor = false
-	box.BackgroundColor3 = Color3.fromRGB(82, 86, 100)
-	box.Position = if mirrored then UDim2.fromOffset(10, 0) else UDim2.fromOffset(214, 0)
-	box.Size = UDim2.fromOffset(76, ROW_H)
+	box.BackgroundColor3 = Color3.fromRGB(128, 132, 146)
+	box.BackgroundTransparency = if mirrored then 0.35 else 0
+	box.Position = UDim2.fromOffset(if mirrored then 0 else 171, 0)
+	box.Size = UDim2.fromOffset(SLOT_BOX, SLOT_BOX)
 	box.ZIndex = z + 2
 	box.Parent = root
-	UIKit.Corner(box, 10)
+	UIKit.Corner(box, 4)
 	local st = Instance.new("UIStroke")
 	st.Color = INK
-	st.Thickness = 4
+	st.Thickness = 2.5
 	st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	st.Parent = box
 	local grad = Instance.new("UIGradient")
 	grad.Rotation = 90
-	grad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(170, 170, 190))
+	grad.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(175, 178, 190))
 	grad.Parent = box
-	local boxShine = Instance.new("Frame")
-	boxShine.Name = "Shine"
-	boxShine.BackgroundColor3 = Color3.new(1, 1, 1)
-	boxShine.Position = UDim2.fromOffset(4, 3)
-	boxShine.Size = UDim2.new(1, -8, 0.42, 0)
-	boxShine.ZIndex = z + 2
-	boxShine.Parent = box
-	UIKit.Corner(boxShine, 7)
-	local bsg = Instance.new("UIGradient")
-	bsg.Rotation = 90
-	bsg.Transparency = NumberSequence.new(0.6, 0.95)
-	bsg.Parent = boxShine
-	local mini = frame(box, "Mini", UDim2.new(1, -6, 1, -6), UDim2.fromOffset(3, 3), z + 3)
+	local mini = frame(box, "Mini", UDim2.new(1, -4, 1, -4), UDim2.fromOffset(2, 2), z + 3)
 	mini.ClipsDescendants = true
-	UIKit.Corner(mini, 8)
+	UIKit.Corner(mini, 3)
 	local portrait = CharacterArt.new(mini, z + 3)
 	portrait.Root.Visible = false
-	local value = text(box, "+", 26, Color3.new(1, 1, 1), 3, nil, z + 6)
-	-- reference look: the empty-slot "+" sits inside a white ring
+	local value = text(box, "+", 15, Color3.new(1, 1, 1), 2, nil, z + 6)
+	value.Size = UDim2.fromScale(1, 1)
+	-- the empty-slot "+" sits inside a white ring
 	local ring = Instance.new("Frame")
 	ring.Name = "PlusRing"
 	ring.AnchorPoint = Vector2.new(0.5, 0.5)
 	ring.Position = UDim2.fromScale(0.5, 0.5)
-	ring.Size = UDim2.fromOffset(30, 30)
+	ring.Size = UDim2.fromOffset(19, 19)
 	ring.BackgroundTransparency = 1
 	ring.ZIndex = z + 5
 	ring.Parent = box
@@ -415,15 +381,14 @@ local function buildSlotRow(parent: Instance, stat: string, index: number, mirro
 	rc.Parent = ring
 	local rs = Instance.new("UIStroke")
 	rs.Color = Color3.new(1, 1, 1)
-	rs.Thickness = 2.5
+	rs.Thickness = 2
 	rs.Parent = ring
-	value.Size = UDim2.fromScale(1, 1)
 	local glow = Instance.new("UIStroke")
 	glow.Name = "Glow"
 	glow.Color = Color3.fromRGB(255, 230, 80)
 	glow.Thickness = 0
 	glow.Transparency = 0.1
-	glow.Parent = root
+	glow.Parent = box
 	return {
 		Root = root,
 		Box = box,
@@ -484,12 +449,12 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 	blur.Name = "IB_MatchBlur"
 
 	-------------------------------------------------------------------- header (shared)
-	local modeLbl = text(canvas, "SHOWDOWN MODE", 16, Theme.Color.TextMuted, 2, nil, 5)
-	place(modeLbl, 300, 2, 400, 20)
-	local title = text(canvas, GameConfig.GAME_TITLE, 44, Color3.new(1, 1, 1), 5, nil, 5)
-	place(title, 200, 20, 600, 52)
-	local timerLbl = text(canvas, "", 50, Color3.new(1, 1, 1), 5, nil, 5)
-	place(timerLbl, 420, 70, 160, 54)
+	local modeLbl = text(canvas, "SHOWDOWN MODE", 11, Color3.fromRGB(235, 235, 240), 1.5, nil, 5)
+	place(modeLbl, 300, 11, 400, 14)
+	local title = text(canvas, GameConfig.GAME_TITLE, 36, Color3.new(1, 1, 1), 4, nil, 5)
+	place(title, 200, 21, 600, 44)
+	local timerLbl = text(canvas, "", 40, Color3.new(1, 1, 1), 4, nil, 5)
+	place(timerLbl, 420, 62, 160, 46)
 	local trendChip = Instance.new("Frame")
 	trendChip.BackgroundColor3 = Theme.Color.Trending
 	trendChip.Position = UDim2.fromOffset(350, 122)
@@ -516,7 +481,7 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 			Remotes.GetEvent("TableAction"):FireServer({ Action = "LeaveTable" })
 		end,
 	})
-	leaveBtn.Root.Position = UDim2.fromOffset(4, 4)
+	leaveBtn.Root.Position = UDim2.fromOffset(4, 52) -- below the Roblox top-bar buttons
 
 	-------------------------------------------------------------------- QUEUE view
 	local queueView = frame(canvas, "Queue", UDim2.fromScale(1, 1), UDim2.new(), 4)
@@ -550,13 +515,14 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 	end
 	-- Simple layout: player head + name above each card, two big square cards with VS, plain slot columns,
 	-- "ROLLING…" + trending line under the cards, one row of power-ups at the bottom.
-	local MY_X, OPP_X = 302, 502
-	local myHead = buildHeadshot(draftView, MY_X + CARD_W / 2 - 40, CARD_Y - 96, 80, 12)
-	local oppHead = buildHeadshot(draftView, OPP_X + CARD_W / 2 - 40, CARD_Y - 96, 80, 12)
-	local myName = text(draftView, "YOU", 15, Color3.fromRGB(120, 230, 255), 3, nil, 13)
-	place(myName, MY_X, CARD_Y - 22, CARD_W, 20)
-	local oppName = text(draftView, "RIVAL", 15, Color3.fromRGB(255, 140, 140), 3, nil, 13)
-	place(oppName, OPP_X, CARD_Y - 22, CARD_W, 20)
+	local MY_X, OPP_X = 297, 533 -- reference card x 594 / 1018 (1080p)
+	local myHead = buildHeadshot(draftView, MY_X + CARD_W / 2 - 48, CARD_Y - 108, 96, 12)
+	local oppHead = buildHeadshot(draftView, OPP_X + CARD_W / 2 - 48, CARD_Y - 108, 96, 12)
+	-- small name tags beside the heads (reference shows tiny usernames)
+	local myName = text(draftView, "YOU", 9, Color3.fromRGB(235, 235, 240), 1.5, Enum.TextXAlignment.Right, 13)
+	place(myName, MY_X - 60, CARD_Y - 52, 108, 14)
+	local oppName = text(draftView, "RIVAL", 9, Color3.fromRGB(235, 235, 240), 1.5, Enum.TextXAlignment.Left, 13)
+	place(oppName, OPP_X + CARD_W - 48, CARD_Y - 72, 108, 14)
 
 	local myCard = buildCard(draftView, MY_X, 10)
 	local oppCard = buildCard(draftView, OPP_X, 10)
@@ -565,8 +531,8 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 	slash.Name = "VsSlash"
 	slash.AnchorPoint = Vector2.new(0.5, 0.5)
 	slash.Position = UDim2.fromOffset(500, CARD_Y + CARD_H / 2)
-	slash.Size = UDim2.fromOffset(26, CARD_H + 40)
-	slash.Rotation = 18
+	slash.Size = UDim2.fromOffset(28, CARD_H + 16)
+	slash.Rotation = 22
 	slash.BackgroundColor3 = Color3.new(1, 1, 1)
 	slash.BorderSizePixel = 0
 	slash.ZIndex = 18
@@ -580,7 +546,7 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 	})
 	sg.Parent = slash
 	local vs = text(draftView, "VS", 78, Color3.new(1, 1, 1), 5, nil, 20)
-	place(vs, 436, CARD_Y + 54, 128, 90)
+	place(vs, 430, CARD_Y + 40, 140, 88)
 	vs.Rotation = -8
 	local vsMain = vs:FindFirstChild("Main")
 	if vsMain then
@@ -612,18 +578,18 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 	})
 	nextOpp.Root.Position = UDim2.fromOffset(OPP_X + CARD_W - 54, CARD_Y - 80)
 
-	local status = text(draftView, "", 28, Color3.new(1, 1, 1), 4, nil, 8)
-	place(status, 300, CARD_Y + CARD_H + 12, 400, 34)
-	local trendSub = text(draftView, "", 15, Color3.fromRGB(255, 200, 60), 2, nil, 8)
-	place(trendSub, 300, CARD_Y + CARD_H + 46, 400, 20)
+	local status = text(draftView, "", 24, Color3.new(1, 1, 1), 3, nil, 8)
+	place(status, 300, 452, 400, 30) -- reference: ROLLING at y 840
+	local trendSub = text(draftView, "", 11, Color3.fromRGB(255, 200, 60), 1.5, nil, 8)
+	place(trendSub, 300, 481, 400, 16)
 
 	-- Power-up bar
-	local bar = frame(draftView, "Actions", UDim2.fromOffset(940, 60), UDim2.fromOffset(30, 532), 10)
+	local bar = frame(draftView, "Actions", UDim2.fromOffset(940, 50), UDim2.fromOffset(30, 514), 10) -- reference y 935..1010
 	local barLayout = Instance.new("UIListLayout")
 	barLayout.FillDirection = Enum.FillDirection.Horizontal
 	barLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	barLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	barLayout.Padding = UDim.new(0, 10)
+	barLayout.Padding = UDim.new(0, 7)
 	barLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	barLayout.Parent = bar
 
@@ -646,7 +612,7 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 			Icon = icon,
 			Width = width,
 			Height = height,
-			TextSize = if height >= 60 then 26 else 20,
+			TextSize = 22,
 			LayoutOrder = order,
 			Parent = bar,
 			ZIndex = 11,
@@ -668,20 +634,20 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 			Remotes.GetEvent("UsePowerup"):FireServer({ Powerup = key })
 		end
 	end
-	local revealBtn = powerBtn("Purple", "REVEAL ALL", "👁", 176, 52, 1, function()
+	local revealBtn = powerBtn("Purple", "REVEAL ALL", "👁", 118, 44, 1, function()
 		usePower("Reveal")
 	end)
-	local bestBtn = powerBtn("Gold", "SEE BEST", "🔍", 160, 52, 2, function()
+	local bestBtn = powerBtn("Gold", "SEE BEST", "🔍", 118, 44, 2, function()
 		usePower("SeeBest")
 	end)
-	local rerollBtn = powerBtn("Green", "REROLL", "🎲", 210, 60, 3, function()
+	local rerollBtn = powerBtn("Green", "REROLL", "🎲", 156, 44, 3, function()
 		usePower("Reroll")
 	end)
-	local readyBtn = powerBtn("Green", "READY!", nil, 210, 60, 3, function()
+	local readyBtn = powerBtn("Green", "READY!", nil, 156, 44, 3, function()
 		Remotes.GetEvent("TableAction"):FireServer({ Action = "ReadyShowdown" })
 	end)
-	local stealBtn = powerBtn("Red", "STEAL", "🦹", 150, 52, 4, nil)
-	local swapBtn = powerBtn("Blue", "SWAP", "🔀", 150, 52, 5, nil)
+	local stealBtn = powerBtn("Red", "STEAL", "😈", 118, 44, 4, nil)
+	local swapBtn = powerBtn("Blue", "SWAP", "🔀", 120, 44, 5, nil)
 
 	-------------------------------------------------------------------- SHOWDOWN view
 	-- Simple layout: two player panels (you blue, rival red) · round banner · one row per stat with both
@@ -1061,7 +1027,7 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 			local row = mySlots[stat]
 			local filled = me and me.Slots[stat]
 			local trending = stat == state.TrendingCategory
-			row.Label.Text = string.upper(stat) .. (if trending then " 🔥x2" else "")
+			row.Label.Text = slotLabel(stat, false, trending)
 			row.Glow.Thickness = 0
 			row.Value.TextColor3 = Color3.new(1, 1, 1)
 			if filled then
@@ -1096,7 +1062,7 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 				else
 					row.Value.Text = "+"
 				end
-				row.Sub.Text = if stat == best then "★ BEST PICK" else "Please select…"
+				row.Sub.Text = if stat == best then "★ BEST PICK" else "Please Select..."
 				if stat == best then
 					row.Glow.Thickness = 4
 					row.Glow.Color = Color3.fromRGB(255, 230, 80)
@@ -1107,7 +1073,7 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 			else
 				row.Portrait.Root.Visible = false
 				row.Value.Text = "+"
-				row.Sub.Text = "Please select…"
+				row.Sub.Text = "Please Select..."
 				row.Box.BackgroundColor3 = Color3.fromRGB(82, 86, 100)
 			end
 
@@ -1115,7 +1081,7 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 			local orow = oppSlots[stat]
 			orow.PlusRing.Visible = false
 			local ofilled = opp and opp.Slots[stat]
-			orow.Label.Text = string.upper(stat)
+			orow.Label.Text = slotLabel(stat, true, stat == state.TrendingCategory)
 			orow.Glow.Thickness = 0
 			if ofilled then
 				orow.Portrait.Root.Visible = true
@@ -1259,14 +1225,15 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 			if rank >= 4 and k > 0.7 then
 				-- anticipation: the frame starts glowing in the real rarity colour
 				myCard.Stroke.Color = (Theme.Rarity :: any)[rarity]
-				myCard.Stroke.Thickness = 5 + math.sin(os.clock() * 30) * 2
+				myCard.Stroke.Thickness = 3 + math.sin(os.clock() * 30) * 2
 			end
 			RunService.RenderStepped:Wait()
 		end
 		reel:Destroy()
 		myCard.Portrait.Root.Visible = true
 		myCard.Name.Visible = true
-		myCard.Stroke.Thickness = 5
+		myCard.Stroke.Thickness = 3
+		myCard.Stroke.Color = INK
 		if rank >= 4 then
 			myCard.Portrait:SetSilhouette(true)
 			task.wait(0.25)
@@ -1297,7 +1264,9 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 				buyMode[key] = prod ~= nil
 			else
 				btn:SetCount("x" .. tostring(count))
-				btn:SetEnabled(usableNow)
+				-- reference: power-ups keep their colours at all times; the server ignores a tap that does not apply
+				local _ = usableNow
+				btn:SetEnabled(true)
 				buyMode[key] = false
 			end
 		end
