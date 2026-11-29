@@ -124,7 +124,14 @@ local function billboard(adornee: BasePart, size: UDim2, offset: Vector3, maxDis
 	return bb
 end
 
-local function bbLabel(parent: Instance, text: string, color: Color3, size: UDim2, pos: UDim2, stroke: number?): TextLabel
+local function bbLabel(
+	parent: Instance,
+	text: string,
+	color: Color3,
+	size: UDim2,
+	pos: UDim2,
+	stroke: number?
+): TextLabel
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = 1
 	l.Size = size
@@ -261,7 +268,8 @@ local function buildSkyline(world: Folder)
 			CFrame = CFrame.new(pos.X, h - 30 + 1.5, pos.Z),
 			Color = col:Lerp(Color3.new(0, 0, 0), 0.25),
 			Parent = sky,
-		}).CastShadow = false
+		}).CastShadow =
+			false
 		if rng:NextNumber() < 0.5 then
 			part({
 				Name = "Antenna",
@@ -271,7 +279,8 @@ local function buildSkyline(world: Folder)
 				Material = Enum.Material.Neon,
 				Parent = sky,
 				CanCollide = false,
-			}).CastShadow = false
+			}).CastShadow =
+				false
 		end
 		-- Every third tower gets a facing billboard
 		if idx % 3 == 0 then
@@ -285,13 +294,20 @@ local function buildSkyline(world: Folder)
 				Parent = sky,
 				CanCollide = false,
 			})
-			local lbl =
-				surfaceText(board, Enum.NormalId.Front, BILLBOARD_TEXTS[(idx // 3 - 1) % #BILLBOARD_TEXTS + 1], neon, Color3.fromRGB(24, 20, 50), 20)
+			local lbl = surfaceText(
+				board,
+				Enum.NormalId.Front,
+				BILLBOARD_TEXTS[(idx // 3 - 1) % #BILLBOARD_TEXTS + 1],
+				neon,
+				Color3.fromRGB(24, 20, 50),
+				20
+			)
 			lbl:SetAttribute("Scroll", true)
 			CollectionService:AddTag(board, "IB_Billboard")
 		end
 	end
 
+	local placed: { { X: number, Z: number, R: number } } = {}
 	-- Ring of towers around the rooftop (outside the parapet), taller towards the back.
 	for i = 0, 31 do
 		local a = (i / 32) * math.pi * 2
@@ -300,7 +316,19 @@ local function buildSkyline(world: Folder)
 		local z = math.cos(a) * r - 10
 		local back = math.clamp((-z + 190) / 380, 0, 1)
 		local h = rng:NextNumber(45, 95) + back * 70
-		tower(Vector3.new(x, 0, z), rng:NextNumber(24, 40), rng:NextNumber(24, 40), h)
+		local w, d = rng:NextNumber(24, 40), rng:NextNumber(24, 40)
+		local r = math.max(w, d) * 0.72
+		local clear = true
+		for _, q in ipairs(placed) do
+			if (Vector2.new(q.X, q.Z) - Vector2.new(x, z)).Magnitude < q.R + r + 2 then
+				clear = false
+				break
+			end
+		end
+		if clear then -- intersecting towers made their window bands z-fight
+			table.insert(placed, { X = x, Z = z, R = r })
+			tower(Vector3.new(x, 0, z), w, d, h)
+		end
 	end
 	-- Street level far below
 	part({
@@ -310,7 +338,8 @@ local function buildSkyline(world: Folder)
 		Color = Color3.fromRGB(70, 80, 95),
 		Material = Enum.Material.Asphalt,
 		Parent = sky,
-	}).CastShadow = false
+	}).CastShadow =
+		false
 end
 
 ---------------------------------------------------------------------------------------------------- rooftop base
@@ -342,7 +371,8 @@ local function buildRooftop(world: Folder)
 			Color = Color3.fromRGB(105, 113, 130),
 			Parent = roof,
 			CanCollide = false,
-		}).CastShadow = false
+		}).CastShadow =
+			false
 	end
 	for j = -9, 9 do
 		part({
@@ -352,7 +382,8 @@ local function buildRooftop(world: Folder)
 			Color = Color3.fromRGB(105, 113, 130),
 			Parent = roof,
 			CanCollide = false,
-		}).CastShadow = false
+		}).CastShadow =
+			false
 	end
 	-- Brick parapet + white rail
 	local function wall(cf: CFrame, len: number)
@@ -440,7 +471,7 @@ local function buildSpawn(world: Folder)
 	local ring = part({
 		Name = "SpawnRing",
 		Size = Vector3.new(0.4, 34, 34),
-		CFrame = CFrame.new(0, ROOF_Y + 0.5, 80) * CFrame.Angles(0, 0, math.rad(90)),
+		CFrame = CFrame.new(0, ROOF_Y + 0.54, 80) * CFrame.Angles(0, 0, math.rad(90)), -- top 0.74, above the walkway (0.70)
 		Color = Color3.fromRGB(255, 225, 40),
 		Material = Enum.Material.Neon,
 		Shape = Enum.PartType.Cylinder,
@@ -451,13 +482,14 @@ local function buildSpawn(world: Folder)
 	part({
 		Name = "SpawnPad",
 		Size = Vector3.new(0.45, 31, 31),
-		CFrame = CFrame.new(0, ROOF_Y + 0.52, 80) * CFrame.Angles(0, 0, math.rad(90)),
+		CFrame = CFrame.new(0, ROOF_Y + 0.56, 80) * CFrame.Angles(0, 0, math.rad(90)),
 		Color = Color3.fromRGB(90, 110, 130),
 		Material = Enum.Material.Concrete,
 		Shape = Enum.PartType.Cylinder,
 		Parent = sp,
 		CanCollide = false,
-	}).CastShadow = false
+	}).CastShadow =
+		false
 	for i = 0, 7 do
 		local a = i / 8 * math.pi * 2
 		local light = part({
@@ -487,76 +519,342 @@ local OUTLINE_COLORS = {
 
 local MODE_LABEL = { StatShowdown = "SHOWDOWN", ArenaAutoBattle = "ARENA MODE", CategoryClash = "CLASH MODE" }
 
+-- Gaming chair: 5-star wheel base, gas lift, bolstered seat, tilted backrest with wings, headrest pillow,
+-- armrests and accent piping. The Seat is the sit target; every other piece is parented to it so chair
+-- cosmetics can restyle the whole chair. Attributes: IB_Accent = takes the accent colour, IB_NoStyle = never restyled.
+local CHAIR_MAIN = Color3.fromRGB(38, 40, 50)
+local CHAIR_METAL = Color3.fromRGB(70, 74, 86)
 local function buildChair(model: Model, pos: Vector3, lookAt: Vector3, accent: Color3): Seat
-	local wood = Color3.fromRGB(196, 128, 72)
-	local cf = CFrame.lookAt(pos, Vector3.new(lookAt.X, pos.Y, lookAt.Z))
+	local cf = CFrame.lookAt(pos, Vector3.new(lookAt.X, pos.Y, lookAt.Z)) -- -Z faces the desk
 	local seat = Instance.new("Seat")
 	seat.Name = "Chair"
 	seat.Anchored = true
-	seat.Size = Vector3.new(2.6, 0.5, 2.6)
-	seat.CFrame = cf * CFrame.new(0, 1.6, 0)
-	seat.Color = wood
-	seat.Material = Enum.Material.WoodPlanks
+	seat.Size = Vector3.new(2.7, 0.55, 2.6)
+	seat.CFrame = cf * CFrame.new(0, 2.15, 0)
+	seat.Color = CHAIR_MAIN
+	seat.Material = Enum.Material.SmoothPlastic
 	seat.TopSurface = Enum.SurfaceType.Smooth
+	seat.BottomSurface = Enum.SurfaceType.Smooth
 	seat.Parent = model
-	part({
-		Name = "Back",
-		Size = Vector3.new(2.6, 3.2, 0.4),
-		CFrame = cf * CFrame.new(0, 3.3, 1.15),
-		Color = wood,
-		Material = Enum.Material.WoodPlanks,
-		Parent = seat,
-	})
-	part({
-		Name = "BackStripe",
-		Size = Vector3.new(2.65, 0.4, 0.45),
-		CFrame = cf * CFrame.new(0, 4.3, 1.15),
-		Color = accent,
-		Material = Enum.Material.Neon,
-		Parent = seat,
-		CanCollide = false,
-	})
-	for _, o in ipairs({ Vector3.new(-1.1, 0.7, -1.1), Vector3.new(1.1, 0.7, -1.1), Vector3.new(-1.1, 0.7, 1.1), Vector3.new(1.1, 0.7, 1.1) }) do
-		part({
-			Name = "Leg",
-			Size = Vector3.new(0.35, 1.4, 0.35),
-			CFrame = cf * CFrame.new(o),
-			Color = wood:Lerp(Color3.new(0, 0, 0), 0.25),
+
+	local function piece(
+		name: string,
+		size: Vector3,
+		offset: CFrame,
+		color: Color3,
+		mat: Enum.Material?,
+		shape: Enum.PartType?,
+		attr: string?
+	): Part
+		local p = part({
+			Name = name,
+			Size = size,
+			CFrame = cf * offset,
+			Color = color,
+			Material = mat or Enum.Material.SmoothPlastic,
+			Shape = shape,
 			Parent = seat,
+			CanCollide = false,
 		})
+		p.CastShadow = size.Magnitude > 1.5
+		if attr then
+			p:SetAttribute(attr, true)
+		end
+		return p
+	end
+
+	-- Base: five spokes + casters, gas lift
+	for i = 0, 4 do
+		local a = math.rad(i * 72)
+		local spoke = CFrame.Angles(0, a, 0) * CFrame.new(0, 0.62, -0.75)
+		piece("BaseSpoke", Vector3.new(0.32, 0.22, 1.5), spoke, CHAIR_METAL, Enum.Material.Metal, nil, "IB_NoStyle")
+		piece(
+			"Caster",
+			Vector3.new(0.38, 0.38, 0.38),
+			CFrame.Angles(0, a, 0) * CFrame.new(0, 0.6, -1.45),
+			Color3.fromRGB(20, 20, 24),
+			nil,
+			Enum.PartType.Ball,
+			"IB_NoStyle"
+		)
+	end
+	piece(
+		"Hub",
+		Vector3.new(0.35, 0.7, 0.7),
+		CFrame.new(0, 0.72, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		CHAIR_METAL,
+		Enum.Material.Metal,
+		Enum.PartType.Cylinder,
+		"IB_NoStyle"
+	)
+	piece(
+		"GasLift",
+		Vector3.new(1.2, 0.32, 0.32),
+		CFrame.new(0, 1.35, 0) * CFrame.Angles(0, 0, math.rad(90)),
+		Color3.fromRGB(150, 155, 165),
+		Enum.Material.Metal,
+		Enum.PartType.Cylinder,
+		"IB_NoStyle"
+	)
+	piece(
+		"SeatPan",
+		Vector3.new(2.3, 0.25, 2.2),
+		CFrame.new(0, 1.85, 0),
+		Color3.fromRGB(28, 28, 34),
+		nil,
+		nil,
+		"IB_NoStyle"
+	)
+
+	-- Seat bolsters (accent)
+	for _, sx in ipairs({ -1, 1 }) do
+		piece(
+			"SeatBolster",
+			Vector3.new(0.42, 0.42, 2.5),
+			CFrame.new(1.2 * sx, 2.42, 0.02),
+			accent,
+			Enum.Material.SmoothPlastic,
+			nil,
+			"IB_Accent"
+		)
+	end
+	piece("SeatFront", Vector3.new(2.7, 0.4, 0.4), CFrame.new(0, 2.38, -1.2), CHAIR_MAIN, Enum.Material.SmoothPlastic)
+
+	-- Backrest, tilted back, with wings + accent piping + headrest pillow
+	local back = CFrame.new(0, 4.25, 1.38) * CFrame.Angles(math.rad(-9), 0, 0)
+	piece("Back", Vector3.new(2.5, 3.8, 0.5), back, CHAIR_MAIN, Enum.Material.SmoothPlastic)
+	for _, sx in ipairs({ -1, 1 }) do
+		piece(
+			"BackWing",
+			Vector3.new(0.42, 3.3, 0.7),
+			back * CFrame.new(1.28 * sx, -0.1, -0.08),
+			accent,
+			Enum.Material.SmoothPlastic,
+			nil,
+			"IB_Accent"
+		)
+	end
+	local stripe =
+		piece("BackStripe", Vector3.new(0.4, 2.6, 0.1), back * CFrame.new(0, -0.2, -0.27), accent, Enum.Material.Neon)
+	stripe.CastShadow = false
+	piece(
+		"Headrest",
+		Vector3.new(1.3, 0.55, 0.4),
+		back * CFrame.new(0, 1.45, -0.42),
+		Color3.fromRGB(240, 240, 245),
+		Enum.Material.SmoothPlastic,
+		nil,
+		"IB_Accent"
+	)
+	piece(
+		"Lumbar",
+		Vector3.new(1.4, 0.5, 0.35),
+		back * CFrame.new(0, -1.15, -0.4),
+		Color3.fromRGB(240, 240, 245),
+		Enum.Material.SmoothPlastic,
+		nil,
+		"IB_Accent"
+	)
+
+	-- Armrests
+	for _, sx in ipairs({ -1, 1 }) do
+		piece(
+			"ArmPost",
+			Vector3.new(0.22, 0.95, 0.22),
+			CFrame.new(1.55 * sx, 2.75, 0.25),
+			CHAIR_METAL,
+			Enum.Material.Metal,
+			nil,
+			"IB_NoStyle"
+		)
+		piece(
+			"ArmPad",
+			Vector3.new(0.38, 0.18, 1.5),
+			CFrame.new(1.55 * sx, 3.28, 0.05),
+			Color3.fromRGB(26, 26, 32),
+			nil,
+			nil,
+			"IB_NoStyle"
+		)
 	end
 	return seat
 end
 
+-- Streamer desk: dark top with RGB edge lighting, panel legs, and an RGB keyboard + mouse + mic for each seat.
+local function buildDesk(
+	model: Model,
+	center: Vector3,
+	topSize: Vector3,
+	seatOffsets: { Vector3 },
+	accent: Color3
+): BasePart
+	local top = part({
+		Name = "TableTop",
+		Size = topSize,
+		CFrame = CFrame.new(center + Vector3.new(0, 3.1, 0)),
+		Color = Color3.fromRGB(34, 36, 46),
+		Material = Enum.Material.SmoothPlastic,
+		Parent = model,
+	})
+	-- RGB edge strip, slightly larger and lower than the top so no faces are coplanar
+	part({
+		Name = "EdgeGlow",
+		Size = Vector3.new(topSize.X + 0.3, 0.18, topSize.Z + 0.3),
+		CFrame = CFrame.new(center + Vector3.new(0, 2.78, 0)),
+		Color = accent,
+		Material = Enum.Material.Neon,
+		Parent = model,
+		CanCollide = false,
+	}).CastShadow =
+		false
+	-- Legs: slab panels on 1v1 desks, corner posts on square desks
+	if topSize.X > topSize.Z + 2 then
+		for _, sx in ipairs({ -1, 1 }) do
+			part({
+				Name = "LegPanel",
+				Size = Vector3.new(0.5, 2.75, topSize.Z - 1.2),
+				CFrame = CFrame.new(center + Vector3.new(sx * (topSize.X / 2 - 1), 1.38, 0)),
+				Color = Color3.fromRGB(24, 26, 34),
+				Material = Enum.Material.Metal,
+				Parent = model,
+			})
+		end
+	else
+		for _, sx in ipairs({ -1, 1 }) do
+			for _, sz in ipairs({ -1, 1 }) do
+				part({
+					Name = "LegPost",
+					Size = Vector3.new(0.6, 2.75, 0.6),
+					CFrame = CFrame.new(
+						center + Vector3.new(sx * (topSize.X / 2 - 0.9), 1.38, sz * (topSize.Z / 2 - 0.9))
+					),
+					Color = Color3.fromRGB(24, 26, 34),
+					Material = Enum.Material.Metal,
+					Parent = model,
+				})
+			end
+		end
+	end
+	-- Centre divider + glowing puck
+	local topY = 3.1 + topSize.Y / 2
+	part({
+		Name = "Divider",
+		Size = if topSize.X > topSize.Z + 2
+			then Vector3.new(topSize.X - 1.5, 0.08, 0.25)
+			else Vector3.new(0.25, 0.08, topSize.Z - 1.5),
+		CFrame = CFrame.new(center + Vector3.new(0, topY + 0.04, 0)),
+		Color = Color3.fromRGB(255, 215, 50),
+		Material = Enum.Material.Neon,
+		Parent = model,
+		CanCollide = false,
+	}).CastShadow =
+		false
+	local puck = part({
+		Name = "Puck",
+		Size = Vector3.new(0.3, 1.6, 1.6),
+		CFrame = CFrame.new(center + Vector3.new(0, topY + 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = accent,
+		Material = Enum.Material.Neon,
+		Shape = Enum.PartType.Cylinder,
+		Parent = model,
+		CanCollide = false,
+	})
+	puck.CastShadow = false
+	-- Per-seat gear: keyboard (RGB strip), mouse, mic on a stand
+	for _, o in ipairs(seatOffsets) do
+		local dir = Vector3.new(o.X, 0, o.Z).Unit
+		local base =
+			CFrame.lookAt(center + Vector3.new(0, topY, 0) + dir * 1.6, center + Vector3.new(0, topY, 0) + dir * 5)
+		local kb = part({
+			Name = "Keyboard",
+			Size = Vector3.new(2.4, 0.16, 0.8),
+			CFrame = base * CFrame.new(0, 0.08, 0),
+			Color = Color3.fromRGB(20, 20, 26),
+			Parent = model,
+			CanCollide = false,
+		})
+		kb.CastShadow = false
+		part({
+			Name = "KeyGlow",
+			Size = Vector3.new(2.2, 0.06, 0.6),
+			CFrame = base * CFrame.new(0, 0.19, 0),
+			Color = accent,
+			Material = Enum.Material.Neon,
+			Parent = model,
+			CanCollide = false,
+		}).CastShadow =
+			false
+		part({
+			Name = "Mouse",
+			Size = Vector3.new(0.35, 0.18, 0.55),
+			CFrame = base * CFrame.new(1.65, 0.09, 0.05),
+			Color = Color3.fromRGB(20, 20, 26),
+			Parent = model,
+			CanCollide = false,
+		}).CastShadow =
+			false
+		part({
+			Name = "MicStand",
+			Size = Vector3.new(0.12, 1.2, 0.12),
+			CFrame = base * CFrame.new(-1.75, 0.6, -0.1),
+			Color = Color3.fromRGB(60, 64, 76),
+			Material = Enum.Material.Metal,
+			Parent = model,
+			CanCollide = false,
+		}).CastShadow =
+			false
+		part({
+			Name = "Mic",
+			Size = Vector3.new(0.42, 0.42, 0.42),
+			CFrame = base * CFrame.new(-1.75, 1.3, -0.1),
+			Color = Color3.fromRGB(30, 30, 36),
+			Material = Enum.Material.Metal,
+			Shape = Enum.PartType.Ball,
+			Parent = model,
+			CanCollide = false,
+		}).CastShadow =
+			false
+	end
+	return top
+end
+
 local tableBillboards: { [string]: { Mode: TextLabel, Count: TextLabel, Status: TextLabel, Frame: Frame } } = {}
 
-local function buildTable(parent: Folder, tableId: string, center: Vector3, maxSeats: number, mode: string, area: string, outline: Color3)
+local function buildTable(
+	parent: Folder,
+	tableId: string,
+	center: Vector3,
+	maxSeats: number,
+	mode: string,
+	area: string,
+	outline: Color3
+)
 	local model = Instance.new("Model")
 	model.Name = tableId
 	model.Parent = parent
 	model:SetAttribute("TableId", tableId)
 
 	local is4 = maxSeats >= 4
-	local topSize = if is4 then Vector3.new(11, 0.7, 11) else Vector3.new(13, 0.7, 6)
+	local isSquare = maxSeats >= 3 -- 1v1v1 and 4-player tables use the square desk
+	local topSize = if isSquare then Vector3.new(11, 0.7, 11) else Vector3.new(13, 0.7, 6)
 	-- Neon floor outline (reference look) + dark mat
 	local matSize = Vector3.new(topSize.X + 10, 0.1, topSize.Z + 10)
 	part({
 		Name = "Mat",
-		Size = matSize,
-		CFrame = CFrame.new(center + Vector3.new(0, 0.46, 0)),
+		Size = Vector3.new(matSize.X, 0.06, matSize.Z),
+		CFrame = CFrame.new(center + Vector3.new(0, 0.45, 0)),
 		Color = Color3.fromRGB(40, 44, 70),
 		Parent = model,
 		CanCollide = false,
-	}).CastShadow = false
+	}).CastShadow =
+		false
 	local t = 0.5
-	for _, e in
-		ipairs({
-			{ Vector3.new(matSize.X, 0.12, t), Vector3.new(0, 0, matSize.Z / 2) },
-			{ Vector3.new(matSize.X, 0.12, t), Vector3.new(0, 0, -matSize.Z / 2) },
-			{ Vector3.new(t, 0.12, matSize.Z), Vector3.new(matSize.X / 2, 0, 0) },
-			{ Vector3.new(t, 0.12, matSize.Z), Vector3.new(-matSize.X / 2, 0, 0) },
-		})
-	do
+	for _, e in ipairs({
+		{ Vector3.new(matSize.X + t, 0.12, t), Vector3.new(0, 0, matSize.Z / 2) },
+		{ Vector3.new(matSize.X + t, 0.12, t), Vector3.new(0, 0, -matSize.Z / 2) },
+		{ Vector3.new(t, 0.12, matSize.Z), Vector3.new(matSize.X / 2, 0, 0) },
+		{ Vector3.new(t, 0.12, matSize.Z), Vector3.new(-matSize.X / 2, 0, 0) },
+	}) do
 		part({
 			Name = "Outline",
 			Size = e[1],
@@ -565,35 +863,16 @@ local function buildTable(parent: Folder, tableId: string, center: Vector3, maxS
 			Material = Enum.Material.Neon,
 			Parent = model,
 			CanCollide = false,
-		}).CastShadow = false
-	end
-
-	local wood = Color3.fromRGB(205, 135, 78)
-	local top = part({
-		Name = "TableTop",
-		Size = topSize,
-		CFrame = CFrame.new(center + Vector3.new(0, 3.1, 0)),
-		Color = wood,
-		Material = Enum.Material.WoodPlanks,
-		Parent = model,
-	})
-	for _, sx in ipairs({ -1, 1 }) do
-		for _, sz in ipairs({ -1, 1 }) do
-			part({
-				Name = "Leg",
-				Size = Vector3.new(0.6, 2.8, 0.6),
-				CFrame = CFrame.new(center + Vector3.new(sx * (topSize.X / 2 - 0.8), 1.4, sz * (topSize.Z / 2 - 0.6))),
-				Color = wood:Lerp(Color3.new(0, 0, 0), 0.2),
-				Material = Enum.Material.WoodPlanks,
-				Parent = model,
-			})
-		end
+		}).CastShadow =
+			false
 	end
 
 	local chairs = {}
 	local offsets = if is4
 		then { Vector3.new(-8, 0, 0), Vector3.new(8, 0, 0), Vector3.new(0, 0, -8), Vector3.new(0, 0, 8) }
+		elseif maxSeats == 3 then { Vector3.new(-8, 0, 0), Vector3.new(8, 0, 0), Vector3.new(0, 0, 8) }
 		else { Vector3.new(0, 0, -5.2), Vector3.new(0, 0, 5.2) }
+	local top = buildDesk(model, center, topSize, offsets, outline)
 	for _, o in ipairs(offsets) do
 		local seat = buildChair(model, center + o, center, outline)
 		table.insert(chairs, seat)
@@ -604,7 +883,10 @@ local function buildTable(parent: Folder, tableId: string, center: Vector3, maxS
 			if plr then
 				lastOccupant = plr
 				if not DraftAndTableService.IsSeated(plr) then
-					if DraftAndTableService.RecentlyStood(plr) or not DraftAndTableService.SeatPlayer(plr, tableId, false) then
+					if
+						DraftAndTableService.RecentlyStood(plr)
+						or not DraftAndTableService.SeatPlayer(plr, tableId, false)
+					then
 						task.defer(function()
 							if hum and hum.SeatPart == seat then
 								local weld = seat:FindFirstChild("SeatWeld")
@@ -624,12 +906,17 @@ local function buildTable(parent: Folder, tableId: string, center: Vector3, maxS
 		end)
 	end
 
-	prompt(top, if is4 then "Join 4-Player" else "Sit & Battle", MODE_LABEL[mode] or "Battle", function(player)
-		DraftAndTableService.SeatPlayer(player, tableId, false)
-	end)
+	prompt(
+		top,
+		if is4 then "Join 4-Player" elseif maxSeats == 3 then "Join 1v1v1" else "Sit & Battle",
+		MODE_LABEL[mode] or "Battle",
+		function(player)
+			DraftAndTableService.SeatPlayer(player, tableId, false)
+		end
+	)
 
 	-- Status billboard: mode / seats / status (reference: "Default Mode · 1/2 · PLAYING")
-	local bb = billboard(top, UDim2.fromScale(7, 3.8), Vector3.new(0, 6.4, 0), 120) -- stud-sized: shrinks with distance
+	local bb = billboard(top, UDim2.fromScale(6, 3.2), Vector3.new(0, 6.6, 0), 90) -- stud-sized: shrinks with distance
 	local frame = Instance.new("Frame")
 	frame.Size = UDim2.fromScale(1, 1)
 	frame.BackgroundColor3 = Color3.fromRGB(24, 20, 50)
@@ -642,12 +929,23 @@ local function buildTable(parent: Folder, tableId: string, center: Vector3, maxS
 	fs.Color = outline
 	fs.Thickness = 3
 	fs.Parent = frame
-	local modeLbl = bbLabel(frame, MODE_LABEL[mode] or "BATTLE", Color3.fromRGB(255, 230, 120), UDim2.new(1, -10, 0.28, 0), UDim2.new(0, 5, 0.04, 0), 2)
-	local countLbl = bbLabel(frame, "0/" .. maxSeats, Color3.new(1, 1, 1), UDim2.new(1, -10, 0.38, 0), UDim2.new(0, 5, 0.31, 0), 3)
-	local statusLbl = bbLabel(frame, "OPEN", Color3.fromRGB(120, 255, 140), UDim2.new(1, -10, 0.26, 0), UDim2.new(0, 5, 0.7, 0), 2)
+	local modeLbl = bbLabel(
+		frame,
+		MODE_LABEL[mode] or "BATTLE",
+		Color3.fromRGB(255, 230, 120),
+		UDim2.new(1, -10, 0.28, 0),
+		UDim2.new(0, 5, 0.04, 0),
+		2
+	)
+	local countLbl =
+		bbLabel(frame, "0/" .. maxSeats, Color3.new(1, 1, 1), UDim2.new(1, -10, 0.38, 0), UDim2.new(0, 5, 0.31, 0), 3)
+	local statusLbl =
+		bbLabel(frame, "OPEN", Color3.fromRGB(120, 255, 140), UDim2.new(1, -10, 0.26, 0), UDim2.new(0, 5, 0.7, 0), 2)
 	tableBillboards[tableId] = { Mode = modeLbl, Count = countLbl, Status = statusLbl, Frame = frame }
 	if area == "Rooftop" then
 		modeLbl.Text = "PRO · 4 PLAYERS"
+	elseif maxSeats == 3 then
+		modeLbl.Text = "1v1v1 SHOWDOWN"
 	end
 
 	DraftAndTableService.CreateTable(tableId, maxSeats, mode, area)
@@ -675,24 +973,47 @@ end
 
 local function buildTables(world: Folder)
 	local tf = folder("BattleTables", world)
-	local n = 0
-	-- 1v1 Showdown tables: two columns each side, two rows
+	local n1, n3 = 0, 0
+	local function oneVsOne(x: number, z: number, color: Color3)
+		n1 += 1
+		buildTable(tf, "Table_1v1_" .. tostring(n1), Vector3.new(x, ROOF_Y, z), 2, "StatShowdown", "Plaza", color)
+	end
+	local function threeWay(x: number, z: number, color: Color3)
+		n3 += 1
+		buildTable(tf, "Table_3P_" .. tostring(n3), Vector3.new(x, ROOF_Y, z), 3, "StatShowdown", "Plaza", color)
+	end
+	-- Rows run from the spawn (+Z) toward the leaderboards (-Z); two tables per side of the walkway.
+	-- 1v1 Showdown x8
 	for row, z in ipairs({ 48, 22 }) do
 		for _, side in ipairs({ -1, 1 }) do
 			for col, x in ipairs({ 26, 52 }) do
-				n += 1
-				local id = "Table_1v1_" .. tostring(n)
-				buildTable(tf, id, Vector3.new(x * side, ROOF_Y, z), 2, "StatShowdown", "Plaza", OUTLINE_COLORS[((n + row + col) % #OUTLINE_COLORS) + 1])
+				oneVsOne(x * side, z, OUTLINE_COLORS[((n1 + row + col) % #OUTLINE_COLORS) + 1])
 			end
 		end
 	end
-	-- Arena tables (unlock at 5 wins)
-	for i, side in ipairs({ -1, 1 }) do
-		buildTable(tf, "Table_Arena_" .. tostring(i), Vector3.new(39 * side, ROOF_Y, -6), 2, "ArenaAutoBattle", "Plaza", Color3.fromRGB(255, 90, 60))
+	-- 1v1v1 Showdown x4 (square desks, three chairs)
+	for _, side in ipairs({ -1, 1 }) do
+		for _, x in ipairs({ 26, 52 }) do
+			threeWay(x * side, -6, Color3.fromRGB(255, 200, 40))
+		end
 	end
-	-- Extra Showdown row near the towers
+	-- Arena tables (unlock at 5 wins) + 1v1 x2
 	for i, side in ipairs({ -1, 1 }) do
-		buildTable(tf, "Table_1v1_" .. tostring(n + i), Vector3.new(39 * side, ROOF_Y, -32), 2, "StatShowdown", "Plaza", Color3.fromRGB(60, 220, 255))
+		buildTable(
+			tf,
+			"Table_Arena_" .. tostring(i),
+			Vector3.new(26 * side, ROOF_Y, -36),
+			2,
+			"ArenaAutoBattle",
+			"Plaza",
+			Color3.fromRGB(255, 90, 60)
+		)
+		oneVsOne(52 * side, -36, Color3.fromRGB(60, 220, 255))
+	end
+	-- Back row: 1v1v1 x2 + 1v1 x2
+	for _, side in ipairs({ -1, 1 }) do
+		threeWay(26 * side, -62, Color3.fromRGB(255, 200, 40))
+		oneVsOne(52 * side, -62, OUTLINE_COLORS[(n1 % #OUTLINE_COLORS) + 1])
 	end
 end
 
@@ -702,9 +1023,9 @@ local boardLabels: { [string]: { TextLabel } } = {}
 local function buildLeaderboards(world: Folder)
 	local lf = folder("Leaderboards", world)
 	local specs = {
-		{ Key = "TopCash", Title = "TOP CASH", Color = Color3.fromRGB(70, 210, 90), X = -16 },
+		{ Key = "TopCash", Title = "TOP CASH", Color = Color3.fromRGB(70, 210, 90), X = -17 },
 		{ Key = "TopWins", Title = "TOP WINS", Color = Color3.fromRGB(255, 200, 40), X = 0 },
-		{ Key = "TopStreaks", Title = "TOP STREAKS", Color = Color3.fromRGB(255, 130, 40), X = 16 },
+		{ Key = "TopStreaks", Title = "TOP STREAKS", Color = Color3.fromRGB(255, 130, 40), X = 17 },
 	}
 	for _, s in ipairs(specs) do
 		local z = -66
@@ -737,7 +1058,7 @@ local function buildLeaderboards(world: Folder)
 		})
 		local header = part({
 			Name = s.Key .. "_Header",
-			Size = Vector3.new(14, 3.4, 1.2),
+			Size = Vector3.new(14.6, 3.4, 1.2),
 			CFrame = CFrame.new(s.X, ROOF_Y + 3 + pillarH - 1, z),
 			Color = frameColor,
 			Parent = lf,
@@ -794,7 +1115,14 @@ local function buildLeaderboards(world: Folder)
 		Color = Color3.fromRGB(24, 20, 50),
 		Parent = lf,
 	})
-	surfaceText(logo, Enum.NormalId.Back, GameConfig.GAME_TITLE, Color3.fromRGB(255, 225, 60), Color3.fromRGB(110, 40, 220), 16)
+	surfaceText(
+		logo,
+		Enum.NormalId.Back,
+		GameConfig.GAME_TITLE,
+		Color3.fromRGB(255, 225, 60),
+		Color3.fromRGB(110, 40, 220),
+		16
+	)
 	for _, side in ipairs({ -1, 1 }) do
 		part({
 			Name = "LogoPost",
@@ -911,7 +1239,14 @@ local function buildStands(world: Folder)
 		Color = Color3.fromRGB(24, 20, 50),
 		Parent = sf,
 	})
-	surfaceText(questBoard, Enum.NormalId.Front, "📜 QUESTS", Color3.fromRGB(255, 230, 90), Color3.fromRGB(240, 140, 30), 24)
+	surfaceText(
+		questBoard,
+		Enum.NormalId.Front,
+		"📜 QUESTS",
+		Color3.fromRGB(255, 230, 90),
+		Color3.fromRGB(240, 140, 30),
+		24
+	)
 	part({
 		Name = "QuestPost",
 		Size = Vector3.new(1, 5, 1),
@@ -938,7 +1273,14 @@ local function buildStands(world: Folder)
 		Color = Color3.fromRGB(24, 20, 50),
 		Parent = sf,
 	})
-	surfaceText(sign, Enum.NormalId.Front, "INFLUENCER INDEX", Color3.fromRGB(255, 120, 230), Color3.fromRGB(70, 30, 140), 20)
+	surfaceText(
+		sign,
+		Enum.NormalId.Front,
+		"INFLUENCER INDEX",
+		Color3.fromRGB(255, 120, 230),
+		Color3.fromRGB(70, 30, 140),
+		20
+	)
 	prompt(showcase, "Open", "Collection Index", function(player)
 		openModal(player, "Index")
 	end)
@@ -958,16 +1300,18 @@ local function buildStands(world: Folder)
 		ped.Size = Vector3.new(2.4, 6, 6)
 		local info = StreamerPublicConfig.ROSTER[id]
 		if info then
-			local ok, rig = pcall(RigAndGagGenerator.BuildRigModel, info)
-			if ok and rig then
-				rig.Name = "Showcase_" .. id
-				rig:PivotTo(CFrame.new(x, ROOF_Y + 6.2, 66) * CFrame.Angles(0, math.rad(180 + 30), 0))
-				rig.Parent = sf
-				local root = rig.PrimaryPart
-				if root then
-					CollectionService:AddTag(root, "IB_Turntable")
+			task.spawn(function() -- dressed avatars load catalog items, so don't hold up the world build
+				local ok, rig = pcall(RigAndGagGenerator.BuildDressedRig, info)
+				if ok and rig then
+					rig.Name = "Showcase_" .. id
+					rig:PivotTo(CFrame.new(x, ROOF_Y + 6.2, 66) * CFrame.Angles(0, math.rad(180 + 30), 0))
+					rig.Parent = sf
+					local root = rig.PrimaryPart
+					if root then
+						CollectionService:AddTag(root, "IB_Turntable")
+					end
 				end
-			end
+			end)
 		end
 	end
 end
@@ -1004,8 +1348,24 @@ local function buildProRooftop(world: Folder)
 		})
 	end
 	-- Rails
-	part({ Name = "Rail", Size = Vector3.new(80, 3, 0.6), CFrame = CFrame.new(0, VIP_Y + 1.5, deckZ + 15), Color = Color3.fromRGB(200, 210, 230), Transparency = 0.5, Material = Enum.Material.Glass, Parent = vf })
-	part({ Name = "Rail", Size = Vector3.new(80, 3, 0.6), CFrame = CFrame.new(0, VIP_Y + 1.5, deckZ - 15), Color = Color3.fromRGB(200, 210, 230), Transparency = 0.5, Material = Enum.Material.Glass, Parent = vf })
+	part({
+		Name = "Rail",
+		Size = Vector3.new(80, 3, 0.6),
+		CFrame = CFrame.new(0, VIP_Y + 1.5, deckZ + 15),
+		Color = Color3.fromRGB(200, 210, 230),
+		Transparency = 0.5,
+		Material = Enum.Material.Glass,
+		Parent = vf,
+	})
+	part({
+		Name = "Rail",
+		Size = Vector3.new(80, 3, 0.6),
+		CFrame = CFrame.new(0, VIP_Y + 1.5, deckZ - 15),
+		Color = Color3.fromRGB(200, 210, 230),
+		Transparency = 0.5,
+		Material = Enum.Material.Glass,
+		Parent = vf,
+	})
 
 	local sign = part({
 		Name = "ProSign",
@@ -1014,10 +1374,25 @@ local function buildProRooftop(world: Folder)
 		Color = Color3.fromRGB(24, 20, 50),
 		Parent = vf,
 	})
-	surfaceText(sign, Enum.NormalId.Back, "👑 PRO ROOFTOP", Color3.fromRGB(255, 225, 60), Color3.fromRGB(200, 40, 120), 20)
+	surfaceText(
+		sign,
+		Enum.NormalId.Back,
+		"👑 PRO ROOFTOP",
+		Color3.fromRGB(255, 225, 60),
+		Color3.fromRGB(200, 40, 120),
+		20
+	)
 
 	for i, side in ipairs({ -1, 1 }) do
-		buildTable(vf, "Table_4P_" .. tostring(i), Vector3.new(side * 18, VIP_Y, deckZ), 4, "StatShowdown", "Rooftop", Color3.fromRGB(255, 90, 220))
+		buildTable(
+			vf,
+			"Table_4P_" .. tostring(i),
+			Vector3.new(side * 18, VIP_Y, deckZ),
+			4,
+			"StatShowdown",
+			"Rooftop",
+			Color3.fromRGB(255, 90, 220)
+		)
 	end
 
 	-- Elevator pad on the main roof (server-checked access, then teleport up)
@@ -1068,32 +1443,101 @@ end
 ---------------------------------------------------------------------------------------------------- props
 local function buildProps(world: Folder)
 	local pf = folder("Props", world)
-	-- Floating neon cash coins over the plaza (spun client-side)
+	-- Collectible cash coins at hand height along the walkway edges (spun + bobbed client-side).
+	-- Touch one: +$COIN_CASH (server), it vanishes and respawns after COIN_RESPAWN seconds.
+	local COIN_CASH, COIN_RESPAWN = 10, 40
 	local coinSpots = {
-		Vector3.new(-14, 9, 60),
-		Vector3.new(14, 10, 35),
-		Vector3.new(-14, 11, 8),
-		Vector3.new(14, 9, -20),
-		Vector3.new(-40, 12, 62),
-		Vector3.new(40, 12, 62),
+		Vector3.new(-10, 3.2, 62),
+		Vector3.new(10, 3.2, 48),
+		Vector3.new(-10, 3.2, 34),
+		Vector3.new(10, 3.2, 20),
+		Vector3.new(-10, 3.2, 6),
+		Vector3.new(10, 3.2, -8),
+		Vector3.new(-10, 3.2, -22),
+		Vector3.new(10, 3.2, -36),
 	}
 	for _, pos in ipairs(coinSpots) do
 		local coin = part({
 			Name = "CashCoin",
-			Size = Vector3.new(0.5, 3, 3),
-			CFrame = CFrame.new(pos + Vector3.new(0, ROOF_Y, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-			Color = Color3.fromRGB(255, 205, 50),
-			Material = Enum.Material.Neon,
+			Size = Vector3.new(0.45, 2.6, 2.6),
+			CFrame = CFrame.new(pos + Vector3.new(0, ROOF_Y, 0)),
+			Color = Color3.fromRGB(255, 196, 40),
+			Material = Enum.Material.Metal,
 			Shape = Enum.PartType.Cylinder,
 			Parent = pf,
 			CanCollide = false,
 		})
-		coin.CFrame = CFrame.new(pos + Vector3.new(0, ROOF_Y, 0))
-		coin.Size = Vector3.new(3, 3, 0.5)
-		coin.Shape = Enum.PartType.Block
-		local bb = billboard(coin, UDim2.fromOffset(60, 60), Vector3.new(), 70)
-		bbLabel(bb, "$", Color3.fromRGB(255, 240, 120), UDim2.fromScale(1, 1), UDim2.new(), 4)
+		coin.CanTouch = true
+		coin.Reflectance = 0.15
+		-- "$" stamped on both faces of the disc
+		for _, face in ipairs({ Enum.NormalId.Right, Enum.NormalId.Left }) do
+			local sg = Instance.new("SurfaceGui")
+			sg.Face = face
+			sg.CanvasSize = Vector2.new(200, 200)
+			sg.LightInfluence = 0.4
+			sg.Parent = coin
+			local rim = Instance.new("Frame")
+			rim.AnchorPoint = Vector2.new(0.5, 0.5)
+			rim.Position = UDim2.fromScale(0.5, 0.5)
+			rim.Size = UDim2.fromScale(0.78, 0.78)
+			rim.BackgroundColor3 = Color3.fromRGB(255, 225, 90)
+			rim.Parent = sg
+			local rc = Instance.new("UICorner")
+			rc.CornerRadius = UDim.new(0.5, 0)
+			rc.Parent = rim
+			local rs = Instance.new("UIStroke")
+			rs.Color = Color3.fromRGB(200, 130, 10)
+			rs.Thickness = 8
+			rs.Parent = rim
+			local d = Instance.new("TextLabel")
+			d.BackgroundTransparency = 1
+			d.Size = UDim2.fromScale(1, 1)
+			d.Text = "$"
+			d.Font = Enum.Font.FredokaOne
+			d.TextScaled = true
+			d.TextColor3 = Color3.fromRGB(205, 135, 15)
+			d.Parent = rim
+		end
+		local glow = Instance.new("PointLight")
+		glow.Color = Color3.fromRGB(255, 210, 80)
+		glow.Range = 8
+		glow.Brightness = 1.2
+		glow.Parent = coin
 		CollectionService:AddTag(coin, "IB_Spin")
+
+		local available = true
+		coin.Touched:Connect(function(hit)
+			if not available then
+				return
+			end
+			local char = hit:FindFirstAncestorOfClass("Model")
+			local player = char and Players:GetPlayerFromCharacter(char)
+			local profile = player and DataService.GetProfile(player)
+			if not player or not profile then
+				return
+			end
+			available = false
+			profile.Cash += COIN_CASH
+			DataService.SyncToClient(player)
+			DataService.Toast(player, string.format("+$%d", COIN_CASH), "Cash")
+			coin.Transparency = 1
+			glow.Enabled = false
+			for _, sg in ipairs(coin:GetChildren()) do
+				if sg:IsA("SurfaceGui") then
+					sg.Enabled = false
+				end
+			end
+			task.delay(COIN_RESPAWN, function()
+				coin.Transparency = 0
+				glow.Enabled = true
+				for _, sg in ipairs(coin:GetChildren()) do
+					if sg:IsA("SurfaceGui") then
+						sg.Enabled = true
+					end
+				end
+				available = true
+			end)
+		end)
 	end
 	-- Stat orbs above the walkway entrance (the six stat colours)
 	for i, stat in ipairs(GameConfig.STAT_ORDER) do
@@ -1125,15 +1569,36 @@ local function buildProps(world: Folder)
 	end
 	local arch = part({
 		Name = "ArchSign",
-		Size = Vector3.new(26, 5, 1.2),
+		Size = Vector3.new(27, 5, 1.2),
 		CFrame = CFrame.new(0, ROOF_Y + 19, 58),
 		Color = Color3.fromRGB(24, 20, 50),
 		Parent = pf,
 	})
-	surfaceText(arch, Enum.NormalId.Front, GameConfig.GAME_TITLE, Color3.fromRGB(255, 225, 60), Color3.fromRGB(110, 40, 220), 20)
-	surfaceText(arch, Enum.NormalId.Back, "⚔️ BATTLE TABLES ⚔️", Color3.fromRGB(255, 225, 60), Color3.fromRGB(110, 40, 220), 20)
+	surfaceText(
+		arch,
+		Enum.NormalId.Front,
+		GameConfig.GAME_TITLE,
+		Color3.fromRGB(255, 225, 60),
+		Color3.fromRGB(110, 40, 220),
+		20
+	)
+	surfaceText(
+		arch,
+		Enum.NormalId.Back,
+		"⚔️ BATTLE TABLES ⚔️",
+		Color3.fromRGB(255, 225, 60),
+		Color3.fromRGB(110, 40, 220),
+		20
+	)
 	-- Planters along the parapet
-	for _, pos in ipairs({ Vector3.new(-78, 0, 40), Vector3.new(78, 0, 40), Vector3.new(-78, 0, -30), Vector3.new(78, 0, -30), Vector3.new(-78, 0, 90), Vector3.new(78, 0, 90) }) do
+	for _, pos in ipairs({
+		Vector3.new(-78, 0, 40),
+		Vector3.new(78, 0, 40),
+		Vector3.new(-78, 0, -30),
+		Vector3.new(78, 0, -30),
+		Vector3.new(-78, 0, 90),
+		Vector3.new(78, 0, 90),
+	}) do
 		part({
 			Name = "Planter",
 			Size = Vector3.new(6, 2.4, 6),
@@ -1152,7 +1617,12 @@ local function buildProps(world: Folder)
 		})
 	end
 	-- AC units / vents for rooftop flavour
-	for _, pos in ipairs({ Vector3.new(-70, 0, -60), Vector3.new(70, 0, -60), Vector3.new(-70, 0, 0), Vector3.new(70, 0, 10) }) do
+	for _, pos in ipairs({
+		Vector3.new(-70, 0, -60),
+		Vector3.new(70, 0, -60),
+		Vector3.new(-70, 0, 0),
+		Vector3.new(70, 0, 10),
+	}) do
 		part({
 			Name = "ACUnit",
 			Size = Vector3.new(7, 4, 5),

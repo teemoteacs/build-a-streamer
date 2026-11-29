@@ -534,7 +534,6 @@ export type Bevel = {
 	SetColors: (self: Bevel, top: Color3, bottom: Color3) -> (),
 }
 
-
 function UIKit.Bevel(
 	parent: GuiObject,
 	kind: "Button" | "Tile" | "Panel",
@@ -759,12 +758,40 @@ function UIKit.Button(props: ButtonProps): Button
 
 	local bevel = UIKit.Bevel(face, "Button", palette.Top, palette.Base, z + 1, { Stripes = false })
 
+	-- Content row: label · count · icon, centred. It sits in a padded box and shrinks (UIScale) when it would
+	-- overflow, so long labels in fixed-width buttons stay centred and inside the button.
+	local box = Instance.new("Frame")
+	box.Name = "ContentBox"
+	box.BackgroundTransparency = 1
+	box.Position = UDim2.fromOffset(12, 0)
+	box.Size = UDim2.new(1, -24, 1, -3)
+	box.ZIndex = z + 3
+	box.Parent = face
 	local content = Instance.new("Frame")
 	content.Name = "Content"
 	content.BackgroundTransparency = 1
-	content.Size = UDim2.new(1, 0, 1, -3)
+	content.AnchorPoint = Vector2.new(0.5, 0.5)
+	content.Position = UDim2.fromScale(0.5, 0.5)
+	content.AutomaticSize = Enum.AutomaticSize.XY
+	content.Size = UDim2.fromOffset(0, 0)
 	content.ZIndex = z + 3
-	content.Parent = face
+	content.Parent = box
+	local fitScale = Instance.new("UIScale")
+	fitScale.Parent = content
+	local function fit()
+		local s = fitScale.Scale
+		local natural = content.AbsoluteSize.X / math.max(s, 0.01)
+		local target = box.AbsoluteSize.X
+		if natural <= 0 or target <= 0 then
+			return
+		end
+		local want = math.clamp(target / natural, 0.55, 1)
+		if math.abs(want - s) > 0.01 then
+			fitScale.Scale = want
+		end
+	end
+	content:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	box:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 	local list = Instance.new("UIListLayout")
 	list.FillDirection = Enum.FillDirection.Horizontal
 	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
@@ -1423,6 +1450,272 @@ function UIKit.CountUp(label: TextLabel, from: number, to: number, seconds: numb
 		value:Destroy()
 	end)
 	tween:Play()
+end
+
+---------------------------------------------------------------------------------------------------- confetti
+-- 2D celebration bursts: paper confetti that flips and flutters down, sparkle stars and a flash ring.
+-- Drawn on its own top-most ScreenGui so it plays over any screen. Sizes: "Small" (Epic reveal, 2nd place),
+-- "Medium" (reward popups, Legendary reveal), "Big" (victory, level up, Mythic/Secret reveal).
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+export type CelebrateSize = "Small" | "Medium" | "Big"
+
+local CONFETTI_COLORS = {
+	Color3.fromRGB(255, 214, 40),
+	Color3.fromRGB(255, 80, 120),
+	Color3.fromRGB(60, 200, 255),
+	Color3.fromRGB(120, 230, 60),
+	Color3.fromRGB(180, 90, 255),
+	Color3.fromRGB(255, 140, 30),
+	Color3.new(1, 1, 1),
+}
+local MAX_BITS = 260
+
+type Bit = {
+	Gui: GuiObject,
+	X: number,
+	Y: number,
+	VX: number,
+	VY: number,
+	R: number,
+	VR: number,
+	W: number,
+	H: number,
+	Flip: number,
+	Phase: number,
+	Age: number,
+	Life: number,
+}
+local bits: { Bit } = {}
+local fxGui: ScreenGui? = nil
+local stepConn: RBXScriptConnection? = nil
+
+local function fxLayer(): ScreenGui?
+	if fxGui and fxGui.Parent then
+		return fxGui
+	end
+	local lp = Players.LocalPlayer
+	local pg = lp and lp:FindFirstChildOfClass("PlayerGui")
+	if not pg then
+		return nil
+	end
+	local g = Instance.new("ScreenGui")
+	g.Name = "IB_Confetti"
+	g.IgnoreGuiInset = true
+	g.ResetOnSpawn = false
+	g.DisplayOrder = 1000
+	g.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	g.Parent = pg
+	fxGui = g
+	return g
+end
+
+local function stepBits(dt: number)
+	local g = fxGui
+	local height = if g then g.AbsoluteSize.Y else 1000
+	for i = #bits, 1, -1 do
+		local b = bits[i]
+		b.Age += dt
+		-- Air drag first (fast burst slows quickly), then gravity up to a slow paper terminal speed with sway.
+		local drag = math.exp(-2.4 * dt)
+		b.VX *= drag
+		b.VY = b.VY * drag + 1100 * dt
+		if b.VY > 210 then
+			b.VY = 210
+		end
+		b.X += (b.VX + math.sin(b.Age * 3.2 + b.Phase) * 55) * dt
+		b.Y += b.VY * dt
+		b.R += b.VR * dt
+		local flip = math.abs(math.cos(b.Age * b.Flip + b.Phase))
+		local gui = b.Gui
+		gui.Position = UDim2.fromOffset(b.X, b.Y)
+		gui.Size = UDim2.fromOffset(b.W, math.max(1, b.H * flip))
+		gui.Rotation = b.R
+		local fade = math.clamp((b.Life - b.Age) / 0.5, 0, 1)
+		gui.BackgroundTransparency = 1 - fade
+		if b.Age >= b.Life or b.Y > height + 40 then
+			gui:Destroy()
+			table.remove(bits, i)
+		end
+	end
+	if #bits == 0 and stepConn then
+		stepConn:Disconnect()
+		stepConn = nil
+	end
+end
+
+-- Fires `count` confetti bits from (x, y) at `angle` degrees (screen space: -90 = straight up) +/- spread.
+local function burst(
+	g: ScreenGui,
+	x: number,
+	y: number,
+	count: number,
+	angle: number,
+	spread: number,
+	speed: NumberRange,
+	k: number,
+	tint: Color3?
+)
+	for _ = 1, count do
+		if #bits >= MAX_BITS then
+			break
+		end
+		local a = math.rad(angle + (math.random() * 2 - 1) * spread)
+		local v = (speed.Min + math.random() * (speed.Max - speed.Min)) * k
+		local round = math.random() < 0.22
+		local w = (if round then 9 else 7 + math.random() * 6) * k
+		local h = (if round then 9 else 13 + math.random() * 9) * k
+		local f = Instance.new("Frame")
+		f.AnchorPoint = Vector2.new(0.5, 0.5)
+		f.BorderSizePixel = 0
+		f.BackgroundColor3 = if tint and math.random() < 0.35
+			then tint
+			else CONFETTI_COLORS[math.random(#CONFETTI_COLORS)]
+		f.Size = UDim2.fromOffset(w, h)
+		f.ZIndex = 5
+		if round then
+			local c = Instance.new("UICorner")
+			c.CornerRadius = UDim.new(0.5, 0)
+			c.Parent = f
+		end
+		f.Parent = g
+		table.insert(bits, {
+			Gui = f,
+			X = x,
+			Y = y,
+			VX = math.cos(a) * v,
+			VY = math.sin(a) * v,
+			R = math.random(0, 360),
+			VR = (math.random() * 2 - 1) * 420,
+			W = w,
+			H = h,
+			Flip = 5 + math.random() * 7,
+			Phase = math.random() * 6.28,
+			Age = 0,
+			Life = 2.6 + math.random() * 1.6,
+		})
+	end
+	if not stepConn then
+		stepConn = RunService.RenderStepped:Connect(stepBits)
+	end
+end
+
+-- A star that pops in, spins a little and fades (graphic sparkle).
+local function sparkle(g: ScreenGui, x: number, y: number, size: number, color: Color3, delay: number)
+	task.delay(delay, function()
+		local s = Instance.new("TextLabel")
+		s.AnchorPoint = Vector2.new(0.5, 0.5)
+		s.BackgroundTransparency = 1
+		s.Position = UDim2.fromOffset(x, y)
+		s.Size = UDim2.fromOffset(0, 0)
+		s.Text = "★"
+		s.TextScaled = true
+		s.Font = Enum.Font.GothamBlack
+		s.TextColor3 = color
+		s.ZIndex = 6
+		s.Parent = g
+		local st = Instance.new("UIStroke")
+		st.Color = Color3.new(1, 1, 1)
+		st.Thickness = 2
+		st.Parent = s
+		TweenService:Create(s, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Size = UDim2.fromOffset(size, size),
+			Rotation = math.random(-25, 25),
+		}):Play()
+		task.delay(0.45, function()
+			TweenService
+				:Create(
+					s,
+					TweenInfo.new(0.35),
+					{ Size = UDim2.fromOffset(size * 0.3, size * 0.3), TextTransparency = 1 }
+				)
+				:Play()
+			TweenService:Create(st, TweenInfo.new(0.35), { Transparency = 1 }):Play()
+			task.delay(0.4, function()
+				s:Destroy()
+			end)
+		end)
+	end)
+end
+
+-- An expanding light ring from the centre (the "pop" before the confetti lands).
+local function ring(g: ScreenGui, x: number, y: number, size: number, color: Color3)
+	local r = Instance.new("Frame")
+	r.AnchorPoint = Vector2.new(0.5, 0.5)
+	r.BackgroundTransparency = 1
+	r.Position = UDim2.fromOffset(x, y)
+	r.Size = UDim2.fromOffset(size * 0.15, size * 0.15)
+	r.ZIndex = 4
+	r.Parent = g
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0.5, 0)
+	c.Parent = r
+	local st = Instance.new("UIStroke")
+	st.Color = color
+	st.Thickness = 14
+	st.Parent = r
+	local info = TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(r, info, { Size = UDim2.fromOffset(size, size) }):Play()
+	TweenService:Create(st, info, { Thickness = 1, Transparency = 1 }):Play()
+	task.delay(0.6, function()
+		r:Destroy()
+	end)
+end
+
+function UIKit.Celebrate(size: CelebrateSize, tint: Color3?)
+	local g = fxLayer()
+	if not g then
+		return
+	end
+	local vs = g.AbsoluteSize
+	local k = math.clamp(vs.Y / 760, 0.6, 1.4)
+	local cx, cy = vs.X / 2, vs.Y * 0.42
+	local gold = Color3.fromRGB(255, 220, 60)
+	if size == "Big" then
+		ring(g, cx, cy, 520 * k, tint or gold)
+		-- Two cannons from the bottom corners, then a second wave a beat later
+		burst(g, 0, vs.Y, 55, -58, 14, NumberRange.new(1100, 1700), k, tint)
+		burst(g, vs.X, vs.Y, 55, -122, 14, NumberRange.new(1100, 1700), k, tint)
+		task.delay(0.35, function()
+			burst(g, cx, cy, 50, -90, 75, NumberRange.new(500, 950), k, tint)
+		end)
+		for i = 1, 8 do
+			sparkle(
+				g,
+				cx + (math.random() * 2 - 1) * vs.X * 0.35,
+				cy + (math.random() * 2 - 1) * vs.Y * 0.25,
+				(34 + math.random() * 26) * k,
+				if i % 2 == 0 then gold else (tint or Color3.new(1, 1, 1)),
+				i * 0.07
+			)
+		end
+	elseif size == "Medium" then
+		ring(g, cx, cy, 380 * k, tint or gold)
+		burst(g, cx, cy, 60, -90, 80, NumberRange.new(500, 1000), k, tint)
+		for i = 1, 5 do
+			sparkle(
+				g,
+				cx + (math.random() * 2 - 1) * 240 * k,
+				cy + (math.random() * 2 - 1) * 150 * k,
+				(28 + math.random() * 20) * k,
+				if i % 2 == 0 then gold else (tint or Color3.new(1, 1, 1)),
+				i * 0.08
+			)
+		end
+	else
+		burst(g, cx, cy, 26, -90, 65, NumberRange.new(400, 750), k, tint)
+		for i = 1, 3 do
+			sparkle(
+				g,
+				cx + (math.random() * 2 - 1) * 180 * k,
+				cy + (math.random() * 2 - 1) * 110 * k,
+				26 * k,
+				tint or gold,
+				i * 0.08
+			)
+		end
+	end
 end
 
 return UIKit

@@ -44,8 +44,19 @@ local INK = Color3.fromRGB(17, 18, 23)
 local Z = 30
 
 ---------------------------------------------------------------------------------------------------- helpers
-local function txt(parent: Instance, s: string, size: number, color: Color3?, outline: number?, xa: Enum.TextXAlignment?, z: number?): TextLabel
-	return UIKit.Text(parent, { Text = s, Size = size, Color = color, Outline = outline or 2, XAlign = xa, ZIndex = z or Z + 3 })
+local function txt(
+	parent: Instance,
+	s: string,
+	size: number,
+	color: Color3?,
+	outline: number?,
+	xa: Enum.TextXAlignment?,
+	z: number?
+): TextLabel
+	return UIKit.Text(
+		parent,
+		{ Text = s, Size = size, Color = color, Outline = outline or 2, XAlign = xa, ZIndex = z or Z + 3 }
+	)
 end
 
 local function place(g: GuiObject, x: number, y: number, w: number, h: number)
@@ -67,7 +78,14 @@ local function card(parent: Instance, color: Color3?, z: number?): Frame
 	return f
 end
 
-local function scroll(parent: Instance, x: number, y: number, w: number, h: number, horizontal: boolean?): ScrollingFrame
+local function scroll(
+	parent: Instance,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	horizontal: boolean?
+): ScrollingFrame
 	local sf = Instance.new("ScrollingFrame")
 	sf.BackgroundTransparency = 1
 	sf.BorderSizePixel = 0
@@ -116,7 +134,15 @@ local function fmtCash(n: number): string
 	return "$" .. out
 end
 
-local function progressBar(parent: Instance, x: number, y: number, w: number, h: number, frac: number, color: Color3): Frame
+local function progressBar(
+	parent: Instance,
+	x: number,
+	y: number,
+	w: number,
+	h: number,
+	frac: number,
+	color: Color3
+): Frame
 	local track = Instance.new("Frame")
 	track.BackgroundColor3 = Color3.fromRGB(26, 28, 34)
 	track.Position = UDim2.fromOffset(x, y)
@@ -168,7 +194,7 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 	local function rescale()
 		local cam = Workspace.CurrentCamera
 		local vp = if cam then cam.ViewportSize else Vector2.new(1280, 720)
-		local s = math.clamp(math.min(vp.X / 1080, vp.Y / 680), 0.42, 1.4)
+		local s = math.clamp(math.min(vp.X / 1100, vp.Y / 760), 0.42, 1.4) -- leaves room for the tallest menu (Index) + header icon
 		scaler.Scale = s
 		holder.Size = UDim2.fromOffset(vp.X / s, vp.Y / s)
 	end
@@ -336,9 +362,17 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 					then Theme.Button.Gold.Base
 					elseif done then Color3.fromRGB(40, 110, 70)
 					else Theme.Color.Panel
-				t.State.Text = if done then "✔ CLAIMED" elseif isToday then "TODAY!" elseif i == nextDay then "TOMORROW" else ""
+				t.State.Text = if done
+					then "✔ CLAIMED"
+					elseif isToday then "TODAY!"
+					elseif i == nextDay then "TOMORROW"
+					else ""
 			end
-			streakLbl.Text = string.format("🔥 Streak: %d day%s · miss a day and it restarts at Day 1", d.Streak or 0, if (d.Streak or 0) == 1 then "" else "s")
+			streakLbl.Text = string.format(
+				"🔥 Streak: %d day%s · miss a day and it restarts at Day 1",
+				d.Streak or 0,
+				if (d.Streak or 0) == 1 then "" else "s"
+			)
 			claimBtn:SetEnabled(d.CanClaim == true)
 			claimBtn:SetLabel(if d.CanClaim then "CLAIM DAY " .. tostring(nextDay) .. "!" else "COME BACK SOON")
 			local joined = profile.SessionJoinedAt or os.time()
@@ -402,10 +436,24 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 			row.LayoutOrder = order
 			local t1 = txt(row, def.Label, 22, nil, 3, Enum.TextXAlignment.Left)
 			place(t1, 18, 6, 520, 30)
-			local t2 = txt(row, "Reward: " .. def.RewardLabel .. (if def.XP then string.format("  ·  +%d XP", def.XP) else ""), 16, Theme.Color.TextGold, 2, Enum.TextXAlignment.Left)
+			local t2 = txt(
+				row,
+				"Reward: " .. def.RewardLabel .. (if def.XP then string.format("  ·  +%d XP", def.XP) else ""),
+				16,
+				Theme.Color.TextGold,
+				2,
+				Enum.TextXAlignment.Left
+			)
 			place(t2, 18, 36, 520, 20)
 			progressBar(row, 18, 60, 480, 14, entry.Progress / def.Goal, Theme.Color.HpFull)
-			local pl = txt(row, string.format("%d / %d", math.min(entry.Progress, def.Goal), def.Goal), 16, nil, 2, Enum.TextXAlignment.Left)
+			local pl = txt(
+				row,
+				string.format("%d / %d", math.min(entry.Progress, def.Goal), def.Goal),
+				16,
+				nil,
+				2,
+				Enum.TextXAlignment.Left
+			)
 			place(pl, 506, 56, 100, 22)
 			local ready = entry.Progress >= def.Goal and not entry.Claimed
 			local b = UIKit.Button({
@@ -477,7 +525,15 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 				local lbl = txt(node, r.Label, 18, Theme.Color.TextGold, 2)
 				place(lbl, 6, 150, 158, 50)
 				lbl.TextWrapped = true
-				progressBar(node, 15, 206, 140, 12, (trophies - prev) / math.max(1, r.Trophies - prev), Theme.Color.HpMid)
+				progressBar(
+					node,
+					15,
+					206,
+					140,
+					12,
+					(trophies - prev) / math.max(1, r.Trophies - prev),
+					Theme.Color.HpMid
+				)
 				local b = UIKit.Button({
 					Color = if reached and not claimed then "Gold" else "Purple",
 					Label = if claimed then "✔" elseif reached then "CLAIM" else "🔒",
@@ -502,7 +558,14 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 		local m = modal("Shop", "SHOP", 940, 600)
 		local cashLbl = txt(m.Body, "", 24, Color3.fromRGB(91, 255, 107), 3, Enum.TextXAlignment.Right)
 		place(cashLbl, 560, -6, 340, 30)
-		local note = txt(m.Body, "Cosmetic only. Battles are decided by your draft, never by purchases.", 15, Theme.Color.TextMuted, 2, Enum.TextXAlignment.Left)
+		local note = txt(
+			m.Body,
+			"Chairs, titles and finishers are cosmetic. Power-up packs (Robux) are in PASSES.",
+			15,
+			Theme.Color.TextMuted,
+			2,
+			Enum.TextXAlignment.Left
+		)
 		place(note, 0, 410, 900, 22)
 		local list = scroll(m.Body, 0, 26, 908, 376)
 		local category = "Chair"
@@ -519,7 +582,14 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 			row.LayoutOrder = order
 			local t1 = txt(row, item.Name, 24, nil, 3, Enum.TextXAlignment.Left)
 			place(t1, 20, 6, 520, 34)
-			local t2 = txt(row, if owned then "Owned" elseif item.CostCash == 0 then "Free" else fmtCash(item.CostCash), 18, if owned then Theme.Color.TextMuted else Color3.fromRGB(91, 255, 107), 2, Enum.TextXAlignment.Left)
+			local t2 = txt(
+				row,
+				if owned then "Owned" elseif item.CostCash == 0 then "Free" else fmtCash(item.CostCash),
+				18,
+				if owned then Theme.Color.TextMuted else Color3.fromRGB(91, 255, 107),
+				2,
+				Enum.TextXAlignment.Left
+			)
 			place(t2, 20, 40, 520, 24)
 			local b = UIKit.Button({
 				Color = if equipped then "Purple" elseif owned then "Blue" else "Green",
@@ -605,8 +675,16 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 		local body = m.Body
 		local countLbl = txt(body, "", 22, Theme.Color.TextGold, 3, Enum.TextXAlignment.Left)
 		place(countLbl, 0, -6, 380, 30)
-		local oddsBtn = UIKit.Button({ Color = "Blue", Label = "ODDS [?]", Width = 140, Height = 44, TextSize = 18, Parent = body, ZIndex = Z + 4 })
-		oddsBtn.Root.Position = UDim2.fromOffset(392, -12)
+		local oddsBtn = UIKit.Button({
+			Color = "Blue",
+			Label = "ODDS [?]",
+			Width = 140,
+			Height = 44,
+			TextSize = 18,
+			Parent = body,
+			ZIndex = Z + 4,
+		})
+		oddsBtn.Root.Position = UDim2.fromOffset(392, -6)
 		local grid = Instance.new("ScrollingFrame")
 		grid.BackgroundTransparency = 1
 		grid.BorderSizePixel = 0
@@ -642,7 +720,14 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 		local statRows = {}
 		for i, stat in ipairs(GameConfig.STAT_ORDER) do
 			local y = 290 + (i - 1) * 26
-			local nm = txt(detail, string.upper(stat), 15, (GameConfig.STAT_META :: any)[stat].Color, 2, Enum.TextXAlignment.Left)
+			local nm = txt(
+				detail,
+				string.upper(stat),
+				15,
+				(GameConfig.STAT_META :: any)[stat].Color,
+				2,
+				Enum.TextXAlignment.Left
+			)
 			place(nm, 16, y, 110, 22)
 			local base = progressBar(detail, 126, y + 5, 170, 12, 0, (GameConfig.STAT_META :: any)[stat].Color)
 			local val = txt(detail, "", 15, nil, 2, Enum.TextXAlignment.Right)
@@ -665,7 +750,7 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 				end
 			end,
 		})
-		equipBtn.Root.Position = UDim2.fromOffset(76, 466)
+		equipBtn.Root.Position = UDim2.fromOffset(76, 452)
 
 		-- Milestones strip
 		local ms = Instance.new("Frame")
@@ -701,9 +786,17 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 		place(oddsText, 40, 50, 480, 260)
 		oddsText.TextYAlignment = Enum.TextYAlignment.Top
 		oddsText.TextWrapped = true
-		local oddsClose = UIKit.Button({ Color = "Red", Label = "CLOSE", Width = 160, Height = 48, Parent = odds, ZIndex = Z + 12, OnActivated = function()
-			odds.Visible = false
-		end })
+		local oddsClose = UIKit.Button({
+			Color = "Red",
+			Label = "CLOSE",
+			Width = 160,
+			Height = 48,
+			Parent = odds,
+			ZIndex = Z + 12,
+			OnActivated = function()
+				odds.Visible = false
+			end,
+		})
 		oddsClose.Root.Position = UDim2.fromOffset(200, 318)
 		oddsBtn.Activated:Connect(function()
 			local ctx = {
@@ -716,7 +809,16 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 			local lines = {}
 			for _, r in ipairs(GameConfig.RARITY_ORDER) do
 				local n = #StreamerPublicConfig.GetIdsByRarity(r)
-				table.insert(lines, string.format("%s %s: %.1f%%  (%d influencers)", (Theme.RarityGlyph :: any)[r], r, (dist :: any)[r], n))
+				table.insert(
+					lines,
+					string.format(
+						"%s %s: %.1f%%  (%d influencers)",
+						(Theme.RarityGlyph :: any)[r],
+						r,
+						(dist :: any)[r],
+						n
+					)
+				)
 			end
 			table.insert(lines, "")
 			table.insert(lines, "Same odds for draft spins and Fan Mail. Rolls are free and can't be bought.")
@@ -747,7 +849,12 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 				dName.Text = "???"
 				dTag.Text = "Roll this influencer in a battle or from Fan Mail to unlock."
 			end
-			dRarity.Text = string.format("%s %s · %s", (Theme.RarityGlyph :: any)[info.Rarity], string.upper(info.Rarity), info.Platform)
+			dRarity.Text = string.format(
+				"%s %s · %s",
+				(Theme.RarityGlyph :: any)[info.Rarity],
+				string.upper(info.Rarity),
+				info.Platform
+			)
 			dRarity.TextColor3 = (Theme.Rarity :: any)[info.Rarity]
 			for _, stat in ipairs(GameConfig.STAT_ORDER) do
 				local base = (info.Stats :: any)[stat]
@@ -759,7 +866,9 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 				end
 				row.Value.Text = if best and best > 0 then string.format("%d (best %d)", base, best) else tostring(base)
 			end
-			dCount.Text = if entry then string.format("Rolled %d time%s", entry.Count or 1, if (entry.Count or 1) == 1 then "" else "s") else "Not collected yet"
+			dCount.Text = if entry
+				then string.format("Rolled %d time%s", entry.Count or 1, if (entry.Count or 1) == 1 then "" else "s")
+				else "Not collected yet"
 			equipBtn.Root.Visible = entry ~= nil
 			equipBtn:SetLabel(if profile.EquippedMain == id then "⭐ YOUR MAIN" else "SET AS MAIN")
 			equipBtn:SetEnabled(profile.EquippedMain ~= id)
@@ -843,7 +952,9 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 				t.Name.Text = if owned then StreamerPublicConfig.ROSTER[id].DisplayName else "???"
 				local tileStroke = t.Root:FindFirstChildOfClass("UIStroke")
 				if tileStroke then
-					tileStroke.Color = if profile.EquippedMain == id then Color3.fromRGB(255, 225, 60) else Color3.new(0, 0, 0)
+					tileStroke.Color = if profile.EquippedMain == id
+						then Color3.fromRGB(255, 225, 60)
+						else Color3.new(0, 0, 0)
 				end
 			end
 			for i, mstone in ipairs(GameConfig.INDEX_MILESTONES) do
@@ -862,7 +973,8 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 	do
 		local m = modal("Crates", "FAN MAIL", 760, 560)
 		local body = m.Body
-		local info = txt(body, "Earned from Daily, Quests, Playtime and the Win Road. Never sold.", 16, Theme.Color.TextMuted, 2)
+		local info =
+			txt(body, "Earned from Daily, Quests, Playtime and the Win Road. Never sold.", 16, Theme.Color.TextMuted, 2)
 		place(info, 0, -4, 728, 22)
 		local count = txt(body, "", 30, Theme.Color.TextGold, 3)
 		place(count, 0, 22, 728, 36)
@@ -920,14 +1032,31 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 			art:Set(r.CharacterId)
 			local ri = StreamerPublicConfig.ROSTER[r.CharacterId]
 			rName.Text = (if r.IsNew then "NEW! " else "") .. (ri and ri.DisplayName or "?")
-			rSub.Text = string.format("%s %s%s", (Theme.RarityGlyph :: any)[r.Rarity], string.upper(r.Rarity), if r.DupCash > 0 then string.format("  ·  duplicate +$%d", r.DupCash) else "")
+			rSub.Text = string.format(
+				"%s %s%s",
+				(Theme.RarityGlyph :: any)[r.Rarity],
+				string.upper(r.Rarity),
+				if r.DupCash > 0 then string.format("  ·  duplicate +$%d", r.DupCash) else ""
+			)
 			rSub.TextColor3 = (Theme.Rarity :: any)[r.Rarity]
 			local parts = {}
 			for _, stat in ipairs(GameConfig.STAT_ORDER) do
 				table.insert(parts, string.format("%s %d", string.sub(stat, 1, 3):upper(), r.Stats[stat] or 0))
 			end
 			statLine.Text = table.concat(parts, "  ·  ")
-			UIKit.Play(if rank >= 5 then "RevealMythic" elseif rank >= 4 then "RevealLegendary" elseif rank >= 2 then "RevealRare" else "Reveal")
+			UIKit.Play(
+				if rank >= 5
+					then "RevealMythic"
+					elseif rank >= 4 then "RevealLegendary"
+					elseif rank >= 2 then "RevealRare"
+					else "Reveal"
+			)
+			if rank >= 3 then
+				UIKit.Celebrate(
+					if rank >= 5 then "Big" elseif rank >= 4 then "Medium" else "Small",
+					(Theme.Rarity :: any)[r.Rarity]
+				)
+			end
 			local s = Instance.new("UIScale")
 			s.Scale = 1.3
 			s.Parent = stage
@@ -952,7 +1081,11 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 		UIKit.Corner(avatar, 20)
 		task.spawn(function()
 			local ok, img = pcall(function()
-				return Players:GetUserThumbnailAsync(Players.LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size180x180)
+				return Players:GetUserThumbnailAsync(
+					Players.LocalPlayer.UserId,
+					Enum.ThumbnailType.HeadShot,
+					Enum.ThumbnailSize.Size180x180
+				)
 			end)
 			if ok then
 				avatar.Image = img
@@ -988,7 +1121,16 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 		g.CellPadding = UDim2.fromOffset(12, 12)
 		g.Parent = statsGrid
 		local statCards: { [string]: TextLabel } = {}
-		for i, key in ipairs({ "Trophies", "Wins", "Matches", "Win rate", "Best streak", "Collected", "Rolls", "Rounds won" }) do
+		for i, key in ipairs({
+			"Trophies",
+			"Wins",
+			"Matches",
+			"Win rate",
+			"Best streak",
+			"Collected",
+			"Rolls",
+			"Rounds won",
+		}) do
 			local c = card(statsGrid)
 			c.LayoutOrder = i
 			local cap = txt(c, string.upper(key), 15, Theme.Color.TextMuted, 2)
@@ -998,19 +1140,37 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 			statCards[key] = v
 		end
 		refreshers.Profile = function()
-			rank.Text = string.format("🎬 %s%s", profile.RankName or "", if (profile.EquippedTitle or "") ~= "" then "  ·  [" .. profile.EquippedTitle .. "]" else "")
-			lvl.Text = string.format("LEVEL %d  ·  %d / %d XP", profile.Level or 1, profile.XP or 0, profile.XPNeeded or 100)
+			rank.Text = string.format(
+				"🎬 %s%s",
+				profile.RankName or "",
+				if (profile.EquippedTitle or "") ~= "" then "  ·  [" .. profile.EquippedTitle .. "]" else ""
+			)
+			lvl.Text =
+				string.format("LEVEL %d  ·  %d / %d XP", profile.Level or 1, profile.XP or 0, profile.XPNeeded or 100)
 			clear(xpHolder)
-			progressBar(xpHolder, 0, 0, 400, 18, (profile.XP or 0) / math.max(1, profile.XPNeeded or 100), Color3.fromRGB(120, 200, 255))
+			progressBar(
+				xpHolder,
+				0,
+				0,
+				400,
+				18,
+				(profile.XP or 0) / math.max(1, profile.XPNeeded or 100),
+				Color3.fromRGB(120, 200, 255)
+			)
 			mainArt:Set(if (profile.EquippedMain or "") ~= "" then profile.EquippedMain else nil)
-			mainLbl.Text = if (profile.EquippedMain or "") ~= "" then "MAIN: " .. StreamerPublicConfig.ROSTER[profile.EquippedMain].DisplayName else "No Main yet"
+			mainLbl.Text = if (profile.EquippedMain or "") ~= ""
+				then "MAIN: " .. StreamerPublicConfig.ROSTER[profile.EquippedMain].DisplayName
+				else "No Main yet"
 			local life = profile.Lifetime or {}
 			statCards.Trophies.Text = tostring(profile.Trophies or 0)
 			statCards.Wins.Text = tostring(profile.Wins or 0)
 			statCards.Matches.Text = tostring(profile.MatchesPlayed or 0)
-			statCards["Win rate"].Text = if (profile.MatchesPlayed or 0) > 0 then string.format("%d%%", math.floor(100 * (profile.Wins or 0) / profile.MatchesPlayed + 0.5)) else "–"
+			statCards["Win rate"].Text = if (profile.MatchesPlayed or 0) > 0
+				then string.format("%d%%", math.floor(100 * (profile.Wins or 0) / profile.MatchesPlayed + 0.5))
+				else "–"
 			statCards["Best streak"].Text = tostring(profile.BestStreak or 0)
-			statCards.Collected.Text = string.format("%d/%d", profile.DiscoveredCount or 0, StreamerPublicConfig.Count())
+			statCards.Collected.Text =
+				string.format("%d/%d", profile.DiscoveredCount or 0, StreamerPublicConfig.Count())
 			statCards.Rolls.Text = tostring(life.Rolls or 0)
 			statCards["Rounds won"].Text = tostring(life.RoundsWon or 0)
 		end
@@ -1049,12 +1209,26 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 			for key, list in pairs(cols) do
 				clear(list)
 				for i, r in ipairs((boardsData.Boards or {})[key] or {}) do
-					local row = txt(list, string.format("#%d  %s  ·  %s", i, string.sub(r.Name, 1, 14), if key == "TopCash" then fmtCash(r.Value) else tostring(r.Value)), 17, if r.UserId == Players.LocalPlayer.UserId then Theme.Color.TextGold else nil, 2, Enum.TextXAlignment.Left)
+					local row = txt(
+						list,
+						string.format(
+							"#%d  %s  ·  %s",
+							i,
+							string.sub(r.Name, 1, 14),
+							if key == "TopCash" then fmtCash(r.Value) else tostring(r.Value)
+						),
+						17,
+						if r.UserId == Players.LocalPlayer.UserId then Theme.Color.TextGold else nil,
+						2,
+						Enum.TextXAlignment.Left
+					)
 					row.Size = UDim2.fromOffset(288, 34)
 					row.LayoutOrder = i
 				end
 			end
-			scopeLbl.Text = if boardsData.Global then "Global leaderboards · refresh every minute" else "This server (global boards turn on in a published game)"
+			scopeLbl.Text = if boardsData.Global
+				then "Global leaderboards · refresh every minute"
+				else "This server (global boards turn on in a published game)"
 		end
 	end
 
@@ -1106,8 +1280,8 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 			local pct = txt(body, "50%", 20, nil, 2)
 			place(pct, 586, y, 80, 40)
 			local function set(v: number)
-				v = math.clamp(v, 0, 1)
-				;(settings :: any)[key] = v
+				v = math.clamp(v, 0, 1);
+				(settings :: any)[key] = v
 				fill.Size = UDim2.fromScale(v, 1)
 				knob.Position = UDim2.fromScale(v, 0.5)
 				pct.Text = string.format("%d%%", math.floor(v * 100 + 0.5))
@@ -1120,23 +1294,38 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 				push()
 			end
 			knob.InputBegan:Connect(function(input)
-				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				if
+					input.UserInputType == Enum.UserInputType.MouseButton1
+					or input.UserInputType == Enum.UserInputType.Touch
+				then
 					dragging = true
 				end
 			end)
 			track.InputBegan:Connect(function(input)
-				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				if
+					input.UserInputType == Enum.UserInputType.MouseButton1
+					or input.UserInputType == Enum.UserInputType.Touch
+				then
 					dragging = true
 					fromInput(input.Position)
 				end
 			end)
 			UserInputService.InputChanged:Connect(function(input)
-				if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+				if
+					dragging
+					and (
+						input.UserInputType == Enum.UserInputType.MouseMovement
+						or input.UserInputType == Enum.UserInputType.Touch
+					)
+				then
 					fromInput(input.Position)
 				end
 			end)
 			UserInputService.InputEnded:Connect(function(input)
-				if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				if
+					input.UserInputType == Enum.UserInputType.MouseButton1
+					or input.UserInputType == Enum.UserInputType.Touch
+				then
 					dragging = false
 				end
 			end)
@@ -1168,7 +1357,10 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 			Parent = body,
 			ZIndex = Z + 4,
 			OnActivated = function()
-				settings.TextScale = if settings.TextScale < 1.1 then 1.15 elseif settings.TextScale < 1.25 then 1.3 else 1
+				settings.TextScale = if settings.TextScale < 1.1
+					then 1.15
+					elseif settings.TextScale < 1.25 then 1.3
+					else 1
 				textBtn:SetLabel(string.format("TEXT SIZE: %d%%", math.floor(settings.TextScale * 100 + 0.5)))
 				push()
 			end,
@@ -1187,7 +1379,13 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 			end,
 		})
 		tutBtn.Root.Position = UDim2.fromOffset(134, 276)
-		local ver = txt(body, GameConfig.GAME_TITLE .. " · data v" .. tostring(GameConfig.DATA_VERSION), 14, Theme.Color.TextMuted, 2)
+		local ver = txt(
+			body,
+			GameConfig.GAME_TITLE .. " · data v" .. tostring(GameConfig.DATA_VERSION),
+			14,
+			Theme.Color.TextMuted,
+			2
+		)
 		place(ver, 0, 350, 668, 20)
 		local loaded = false
 		refreshers.Settings = function()
@@ -1334,7 +1532,8 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 		Luck = "Index",
 		Odds = "Index",
 	}
-	local SHOP_TAB: { [string]: string } = { Skins = "CHAIRS", Titles = "TITLES", Premium = "PASSES", StarterPack = "PASSES", Shop = "CHAIRS" }
+	local SHOP_TAB: { [string]: string } =
+		{ Skins = "CHAIRS", Titles = "TITLES", Premium = "PASSES", StarterPack = "PASSES", Shop = "CHAIRS" }
 
 	local screens = {} :: Screens
 	screens.Gui = gui

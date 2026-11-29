@@ -2,11 +2,12 @@
 -- Tables, matchmaking, draft and battle (server authority).
 --
 -- Flow per table:  Idle → Queueing (countdown, bot backfill / "needs an opponent" invite) → Trending
---   → Drafting (6 spins: each card + all six rolled stats is revealed, the player locks ONE stat into an empty slot)
+--   → Drafting (6 spins: each card's identity is revealed but its stats stay hidden until the showdown; the player
+--     locks the card into ONE empty stat slot. REVEAL ALL / SEE BEST are one free use each per match)
 --   → LastChance (free SWAP, READY) → Battle (mode) → payouts → Idle.
 -- Battle modes (per table):  "StatShowdown"  pick-a-stat rounds, first to 3 (ShowdownRules)
 --                            "ArenaAutoBattle" seeded HP auto-battle (BattleService)
--- Powerups are EARNED: one free REROLL + one free SWAP per match, plus tokens from rewards. STEAL is token-only.
+-- Power-ups run on tokens: bought in cheap Robux packs or earned (starter tokens, quests, Win Road, streaks).
 -- Disconnects become bots so the remaining players always finish.
 
 local Players = game:GetService("Players")
@@ -47,6 +48,11 @@ type SeatState = {
 	StealShielded: boolean,
 	FreeRerollsLeft: number,
 	FreeSwapsLeft: number,
+	FreeRevealsLeft: number,
+	FreeBestLeft: number,
+	CardRevealed: boolean, -- REVEAL ALL used on the current card: its six numbers go to this player only
+	BestSlotHint: string?, -- SEE BEST used on the current card
+	CardSerial: number, -- bumps on every new card (lets the client spot rerolls without seeing stats)
 	ReadyForShowdown: boolean,
 	BotSkill: string?,
 	Forfeited: boolean,
@@ -165,6 +171,11 @@ local function newSeat(player: Player?, seatId: string, displayName: string, bot
 		StealShielded = false,
 		FreeRerollsLeft = GameConfig.POWERUPS.Reroll.FreePerMatch,
 		FreeSwapsLeft = GameConfig.POWERUPS.Swap.FreePerMatch,
+		FreeRevealsLeft = GameConfig.POWERUPS.Reveal.FreePerMatch,
+		FreeBestLeft = GameConfig.POWERUPS.SeeBest.FreePerMatch,
+		CardRevealed = false,
+		BestSlotHint = nil,
+		CardSerial = 0,
 		ReadyForShowdown = false,
 		BotSkill = botSkill,
 		Forfeited = false,
@@ -187,11 +198,16 @@ end
 
 local function powerupCounts(seat: SeatState): { [string]: number }
 	local profile = if seat.Player then DataService.GetProfile(seat.Player) else nil
-	local tokens = if profile then profile.FreeTokens else { Reroll = 0, Steal = 0 }
+	local tokens: any = if profile then profile.FreeTokens else {}
+	local function t(k: string): number
+		return tonumber(tokens[k]) or 0
+	end
 	return {
-		Reroll = seat.FreeRerollsLeft + tokens.Reroll,
-		Swap = seat.FreeSwapsLeft,
-		Steal = tokens.Steal,
+		Reroll = seat.FreeRerollsLeft + t("Reroll"),
+		Swap = seat.FreeSwapsLeft + t("Swap"),
+		Steal = t("Steal"),
+		Reveal = seat.FreeRevealsLeft + t("Reveal"),
+		SeeBest = seat.FreeBestLeft + t("SeeBest"),
 	}
 end
 
@@ -210,8 +226,10 @@ local function styleChair(chair: Seat, styleId: string?)
 			p:SetAttribute("OrigColor", p.Color)
 			p:SetAttribute("OrigMaterial", p.Material.Name)
 		end
-		if style then
-			if p.Name == "BackStripe" then
+		if p:GetAttribute("IB_NoStyle") then
+			continue -- wheels, metal frame, arm pads keep their look
+		elseif style then
+			if p.Name == "BackStripe" or p:GetAttribute("IB_Accent") then
 				p.Color = style.Accent
 			else
 				p.Color = style.Color
@@ -269,11 +287,13 @@ local function standUp(player: Player)
 end
 
 ---------------------------------------------------------------------------------------------------- broadcast
-local function publicCard(card: SlotCard?): any
+-- Stats stay secret during the draft: clients only learn who was rolled. Numbers come out at the showdown
+-- (or for your own current card after REVEAL ALL).
+local function publicCard(card: SlotCard?, serial: number): any
 	if not card then
 		return nil
 	end
-	return { Id = card.Id, Stats = card.Stats }
+	return { Id = card.Id, Serial = serial }
 end
 
 local function broadcastTableState(session: TableSession)
@@ -281,7 +301,7 @@ local function broadcastTableState(session: TableSession)
 	for _, s in ipairs(session.Seats) do
 		local slots = {}
 		for stat, card in pairs(s.SlotCards) do
-			slots[stat] = { Id = card.Id, Value = card.Stats[stat] or 0 }
+			slots[stat] = { Id = card.Id }
 		end
 		table.insert(publicSeats, {
 			SeatId = s.SeatId,
@@ -290,7 +310,7 @@ local function broadcastTableState(session: TableSession)
 			IsBot = s.IsBot,
 			MainId = s.MainId,
 			Slots = slots,
-			CurrentCard = publicCard(s.CurrentCard),
+			CurrentCard = publicCard(s.CurrentCard, s.CardSerial),
 			HasPicked = s.SelectedSlotThisRound ~= nil,
 			StealShielded = s.StealShielded,
 			Ready = s.ReadyForShowdown,
@@ -311,6 +331,10 @@ local function broadcastTableState(session: TableSession)
 				IsCurrentCardNew = recipient.IsCurrentCardNew,
 				SelectedSlot = recipient.SelectedSlotThisRound,
 				Powerups = powerupCounts(recipient),
+				MyCardStats = if recipient.CardRevealed and recipient.CurrentCard
+					then recipient.CurrentCard.Stats
+					else nil,
+				MyBestSlot = if recipient.CurrentCard then recipient.BestSlotHint else nil,
 				Seats = publicSeats,
 			})
 		end
@@ -339,6 +363,9 @@ local function giveCard(seat: SeatState, card: SlotCard)
 	seat.CurrentCard = card
 	seat.SelectedSlotThisRound = nil
 	seat.IsCurrentCardNew = false
+	seat.CardRevealed = false
+	seat.BestSlotHint = nil
+	seat.CardSerial += 1
 	if seat.Player then
 		seat.IsCurrentCardNew = RosterService.RecordRoll(seat.Player, card.Id, card.Stats)
 		DataService.SyncToClient(seat.Player)
@@ -351,9 +378,14 @@ local function lockCurrentCard(session: TableSession, seat: SeatState)
 		return
 	end
 	local chosen = seat.SelectedSlotThisRound
+	-- Timed-out humans get a random open slot (stats are hidden, so auto-picking the best would be free info).
 	local finalSlot = if chosen and not seat.SlotCards[chosen]
 		then chosen
-		else bestOpenSlot(seat, card, session.TrendingCategory)
+		elseif seat.IsBot then bestOpenSlot(seat, card, session.TrendingCategory)
+		else (function()
+			local open = getOpenSlots(seat)
+			return open[rng:NextInteger(1, #open)]
+		end)()
 	seat.SlotCards[finalSlot] = card
 	seat.CurrentCard = nil
 	seat.SelectedSlotThisRound = nil
@@ -363,39 +395,39 @@ local function lockCurrentCard(session: TableSession, seat: SeatState)
 end
 
 ---------------------------------------------------------------------------------------------------- powerups
+-- Per-match free charges first (config currently gives none), then the player's tokens (bought or earned).
+local FREE_FIELD = {
+	Reroll = "FreeRerollsLeft",
+	Swap = "FreeSwapsLeft",
+	Reveal = "FreeRevealsLeft",
+	SeeBest = "FreeBestLeft",
+}
 local function consumePowerup(seat: SeatState, key: string): boolean
+	local s = seat :: any
+	local field = FREE_FIELD[key]
+	if field and (s[field] or 0) > 0 then
+		s[field] -= 1
+		return true
+	end
 	local profile = if seat.Player then DataService.GetProfile(seat.Player) else nil
-	if key == "Reroll" then
-		if seat.FreeRerollsLeft > 0 then
-			seat.FreeRerollsLeft -= 1
-			return true
-		elseif profile and profile.FreeTokens.Reroll > 0 then
-			profile.FreeTokens.Reroll -= 1
-			return true
-		end
-	elseif key == "Swap" then
-		if seat.FreeSwapsLeft > 0 then
-			seat.FreeSwapsLeft -= 1
-			return true
-		end
-	elseif key == "Steal" then
-		if profile and profile.FreeTokens.Steal > 0 then
-			profile.FreeTokens.Steal -= 1
-			return true
-		end
+	local tokens = if profile then profile.FreeTokens :: any else nil
+	if tokens and (tonumber(tokens[key]) or 0) > 0 then
+		tokens[key] -= 1
+		return true
 	end
 	return false
 end
 
 local function refundPowerup(seat: SeatState, key: string)
 	local profile = if seat.Player then DataService.GetProfile(seat.Player) else nil
-	if key == "Reroll" and profile then
-		profile.FreeTokens.Reroll += 1
-	elseif key == "Swap" then
-		seat.FreeSwapsLeft += 1
-	elseif key == "Steal" and profile then
-		profile.FreeTokens.Steal += 1
+	if profile then
+		local tokens = profile.FreeTokens :: any
+		tokens[key] = (tonumber(tokens[key]) or 0) + 1
 	end
+end
+
+local function outOfTokens(player: Player, label: string)
+	DataService.Toast(player, "No " .. label .. " left! Grab more from the power-up button.", "Deny")
 end
 
 local function handlePowerup(player: Player, payload: any)
@@ -404,12 +436,36 @@ local function handlePowerup(player: Player, payload: any)
 		return
 	end
 	local key = payload.Powerup
-	if key == "Reroll" then
+	if key == "Reveal" or key == "SeeBest" then
+		if session.Phase ~= "Drafting" or not seat.CurrentCard or seat.SelectedSlotThisRound then
+			return
+		end
+		if key == "Reveal" then
+			if seat.CardRevealed then
+				return
+			end
+			if not consumePowerup(seat, "Reveal") then
+				outOfTokens(player, "Reveal All")
+				return
+			end
+			seat.CardRevealed = true
+		else
+			if seat.BestSlotHint then
+				return
+			end
+			if not consumePowerup(seat, "SeeBest") then
+				outOfTokens(player, "See Best")
+				return
+			end
+			seat.BestSlotHint = bestOpenSlot(seat, seat.CurrentCard, session.TrendingCategory)
+		end
+		broadcastTableState(session)
+	elseif key == "Reroll" then
 		if session.Phase ~= "Drafting" or not seat.CurrentCard or seat.SelectedSlotThisRound then
 			return
 		end
 		if not consumePowerup(seat, "Reroll") then
-			DataService.Toast(player, "No rerolls left. Earn more from Quests and the Win Road!", "Deny")
+			outOfTokens(player, "Rerolls")
 			return
 		end
 		giveCard(seat, rollCardForSeat(seat, session.Round, seat.CurrentCard.Id))
@@ -426,7 +482,7 @@ local function handlePowerup(player: Player, payload: any)
 			return
 		end
 		if not consumePowerup(seat, "Swap") then
-			DataService.Toast(player, "Your free swap is used up this match.", "Deny")
+			outOfTokens(player, "Swaps")
 			return
 		end
 		seat.SlotCards[a], seat.SlotCards[b] = seat.SlotCards[b], seat.SlotCards[a]
@@ -450,7 +506,7 @@ local function handlePowerup(player: Player, payload: any)
 			return
 		end
 		if not consumePowerup(seat, "Steal") then
-			DataService.Toast(player, "No Steal tokens. Win streaks and the Win Road give them!", "Deny")
+			outOfTokens(player, "Steals")
 			return
 		end
 		seat.SlotCards[stat], target.SlotCards[stat] = target.SlotCards[stat], seat.SlotCards[stat]
@@ -460,7 +516,11 @@ local function handlePowerup(player: Player, payload: any)
 			if victim then
 				victim.FreeTokens.Reroll += 1
 			end
-			DataService.Toast(target.Player, "🦹 " .. seat.DisplayName .. " stole your " .. stat .. "! +1 Reroll for you.", "Deny")
+			DataService.Toast(
+				target.Player,
+				"🦹 " .. seat.DisplayName .. " stole your " .. stat .. "! +1 Reroll for you.",
+				"Deny"
+			)
 			DataService.SyncToClient(target.Player)
 		end
 		local _ = refundPowerup
@@ -612,7 +672,7 @@ end
 
 ---------------------------------------------------------------------------------------------------- payouts
 local function payOut(session: TableSession, placements: { string })
-	local isFFA = session.MaxSeats >= 4
+	local isFFA = session.MaxSeats >= 3
 	local humans = 0
 	for _, s in ipairs(session.Seats) do
 		if s.Player then
@@ -655,7 +715,11 @@ local function payOut(session: TableSession, placements: { string })
 				if profile.WinStreak % GameConfig.PITY.FreeStealEveryNStreak == 0 then
 					if profile.FreeTokens.Steal < GameConfig.PITY.MaxHeldFreeStealTokens then
 						profile.FreeTokens.Steal += 1
-						DataService.Toast(player, "🔥 " .. profile.WinStreak .. "-win streak! +1 STEAL token", "Trophy")
+						DataService.Toast(
+							player,
+							"🔥 " .. profile.WinStreak .. "-win streak! +1 STEAL token",
+							"Trophy"
+						)
 					end
 				end
 				if profile.Wins == 1 then
@@ -669,7 +733,9 @@ local function payOut(session: TableSession, placements: { string })
 					profile.PendingBrokenStreak = profile.WinStreak
 					DataService.Toast(
 						player,
-						"💔 Streak of " .. profile.WinStreak .. " broken! Beat the Redemption Bot to restore it (free).",
+						"💔 Streak of "
+							.. profile.WinStreak
+							.. " broken! Beat the Redemption Bot to restore it (free).",
 						"Defeat"
 					)
 				else
@@ -968,7 +1034,10 @@ local function canUseTable(player: Player, session: TableSession): (boolean, str
 	if session.Area == "Rooftop" and not DataService.HasRooftopAccess(player, profile) then
 		return false, "🔒 Pro Rooftop: win 10 battles or reach 250 trophies"
 	end
-	if session.Mode == "ArenaAutoBattle" and not (profile.Unlocks.Arena or profile.Wins >= GameConfig.ARENA_UNLOCK_WINS) then
+	if
+		session.Mode == "ArenaAutoBattle"
+		and not (profile.Unlocks.Arena or profile.Wins >= GameConfig.ARENA_UNLOCK_WINS)
+	then
 		return false, "🔒 Arena mode unlocks at " .. GameConfig.ARENA_UNLOCK_WINS .. " wins"
 	end
 	return true, nil
@@ -1172,7 +1241,12 @@ function DraftAndTableService.Init()
 		elseif action == "SelectSlot" then
 			local session, seat = findSeatForPlayer(player)
 			local slotKey = payload.StatKey
-			if not session or not seat or type(slotKey) ~= "string" or not table.find(GameConfig.STAT_ORDER, slotKey) then
+			if
+				not session
+				or not seat
+				or type(slotKey) ~= "string"
+				or not table.find(GameConfig.STAT_ORDER, slotKey)
+			then
 				return
 			end
 			if session.Phase == "Drafting" and seat.CurrentCard and not seat.SlotCards[slotKey] then
@@ -1188,7 +1262,13 @@ function DraftAndTableService.Init()
 		elseif action == "PickStat" then
 			local session, seat = findSeatForPlayer(player)
 			local st = session and session.Showdown
-			if session and seat and st and st.Picker == seat.SeatId and ShowdownRules.IsValidPick(st, payload.StatKey) then
+			if
+				session
+				and seat
+				and st
+				and st.Picker == seat.SeatId
+				and ShowdownRules.IsValidPick(st, payload.StatKey)
+			then
 				session.PendingPick = payload.StatKey
 			end
 		elseif action == "StreakChoice" then

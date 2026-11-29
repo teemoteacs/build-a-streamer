@@ -195,8 +195,28 @@ local GAMEPASSES: { [string]: GamepassInfo } = {
 }
 GameConfig.GAMEPASSES = GAMEPASSES
 
-export type DevProductInfo =
-	{ Id: number, PriceRobux: number, Name: string, Description: string, IsRandom: boolean, Grants: { string } }
+export type DevProductInfo = {
+	Id: number,
+	PriceRobux: number,
+	Name: string,
+	Description: string,
+	IsRandom: boolean,
+	Grants: { string },
+	Tokens: { [string]: number }?, -- power-up tokens added to the profile (Reroll / Reveal / SeeBest / Swap / Steal)
+}
+-- Power-up packs. Set each Id to the developer product you create in Creator Hub (Monetization > Developer
+-- Products) with the same price. Id 0 = not on sale on a live server (Studio grants it free for testing).
+local function powerPack(name: string, price: number, key: string, count: number): DevProductInfo
+	return {
+		Id = 0,
+		PriceRobux = price,
+		Name = name,
+		Description = string.format("+%d %s power-ups for your matches.", count, key),
+		IsRandom = false,
+		Grants = {},
+		Tokens = { [key] = count },
+	}
+end
 local DEV_PRODUCTS: { [string]: DevProductInfo } = {
 	CreatorBundle = {
 		Id = 0,
@@ -206,14 +226,22 @@ local DEV_PRODUCTS: { [string]: DevProductInfo } = {
 		IsRandom = false,
 		Grants = { "Chair_NeonStudio", "Title_VerifiedVibes", "Emote_GoldConfetti" },
 	},
+	Power_Reroll = powerPack("Reroll x3", 25, "Reroll", 3),
+	Power_Reveal = powerPack("Reveal All x3", 25, "Reveal", 3),
+	Power_SeeBest = powerPack("See Best x3", 19, "SeeBest", 3),
+	Power_Swap = powerPack("Swap x3", 15, "Swap", 3),
+	Power_Steal = powerPack("Steal x2", 29, "Steal", 2),
 }
 GameConfig.DEV_PRODUCTS = DEV_PRODUCTS
 
--- In-match powerups. EARNED ONLY: a free charge each match + tokens from quests, Win Road and streaks.
+-- In-match power-ups run on tokens. Tokens come from Robux packs (ProductKey), plus a few earned ones
+-- (new players start with 1 of each; Quests / Win Road / streaks give Reroll and Steal). Nothing is free per match.
 GameConfig.POWERUPS = {
-	Reroll = { FreePerMatch = 1, TokenKey = "Reroll", Label = "REROLL", Blurb = "Re-spin your current card" },
-	Swap = { FreePerMatch = 1, TokenKey = nil, Label = "SWAP", Blurb = "Swap two of your filled slots" },
-	Steal = { FreePerMatch = 0, TokenKey = "Steal", Label = "STEAL", Blurb = "Swap one slot with a rival" },
+	Reroll = { FreePerMatch = 0, TokenKey = "Reroll", ProductKey = "Power_Reroll", Label = "REROLL" },
+	Swap = { FreePerMatch = 0, TokenKey = "Swap", ProductKey = "Power_Swap", Label = "SWAP" },
+	Steal = { FreePerMatch = 0, TokenKey = "Steal", ProductKey = "Power_Steal", Label = "STEAL" },
+	Reveal = { FreePerMatch = 0, TokenKey = "Reveal", ProductKey = "Power_Reveal", Label = "REVEAL ALL" },
+	SeeBest = { FreePerMatch = 0, TokenKey = "SeeBest", ProductKey = "Power_SeeBest", Label = "SEE BEST" },
 }
 
 -- Cash shop: cosmetics only.
@@ -222,15 +250,38 @@ GameConfig.COSMETIC_SHOP = {
 	Chair_GamingRGB = { Name = "RGB Pro Throne", CostCash = 750, Category = "Chair" },
 	Chair_KiddiePool = { Name = "Hot-Tub Stream Pool", CostCash = 2200, Category = "Chair" },
 	Chair_GoldVault = { Name = "MrFeast Gold Desk", CostCash = 6500, Category = "Chair" },
+	Chair_Beanbag = { Name = "Comfy Beanbag", CostCash = 400, Category = "Chair" },
+	Chair_OfficeSwivel = { Name = "Office Swivel", CostCash = 1000, Category = "Chair" },
+	Chair_CandyPop = { Name = "Candy Pop Chair", CostCash = 1500, Category = "Chair" },
+	Chair_ToxicSlime = { Name = "Toxic Slime Seat", CostCash = 2600, Category = "Chair" },
+	Chair_FrostyChill = { Name = "Frosty Chill Chair", CostCash = 3000, Category = "Chair" },
+	Chair_StreamerThrone = { Name = "Streamer Throne", CostCash = 3500, Category = "Chair" },
+	Chair_GalaxyGamer = { Name = "Galaxy Gamer", CostCash = 5000, Category = "Chair" },
+	Chair_LavaLounge = { Name = "Lava Lounge", CostCash = 8000, Category = "Chair" },
+	Chair_ShadowRealm = { Name = "Shadow Realm Seat", CostCash = 12000, Category = "Chair" },
 	Chair_RGBRingLight = { Name = "Ring-Light Chair", CostCash = -1, Category = "Chair" }, -- reward only
 	Chair_DiamondFeastDesk = { Name = "Diamond Desk", CostCash = -1, Category = "Chair" }, -- reward only
 	Chair_NeonStudio = { Name = "Neon Studio Chair", CostCash = -1, Category = "Chair" }, -- bundle only
 	Emote_ClipThatSign = { Name = "Neon CLIP THAT Finisher", CostCash = 1200, Category = "Finisher" },
 	Emote_SadViolin = { Name = "Tiny Violin on Loser", CostCash = 1800, Category = "Finisher" },
 	Emote_GoldConfetti = { Name = "Gold Confetti Finisher", CostCash = -1, Category = "Finisher" }, -- bundle only
+	Emote_RainbowConfetti = { Name = "Rainbow Confetti Pop", CostCash = 900, Category = "Finisher" },
+	Emote_HeartStorm = { Name = "Heart Storm", CostCash = 2000, Category = "Finisher" },
+	Emote_MoneyRain = { Name = "Money Rain", CostCash = 3000, Category = "Finisher" },
+	Emote_ToxicSplash = { Name = "Toxic Splash", CostCash = 3800, Category = "Finisher" },
+	Emote_LightningStrike = { Name = "Lightning Strike", CostCash = 4500, Category = "Finisher" },
 	Title_ClipFarmer = { Name = "Clip Farmer", CostCash = 500, Category = "Title" },
 	Title_Cancelled10x = { Name = "Cancelled 10x", CostCash = 2500, Category = "Title" },
 	Title_MainCharacter = { Name = "Main Character", CostCash = 4000, Category = "Title" },
+	Title_Lurker = { Name = "Professional Lurker", CostCash = 250, Category = "Title" },
+	Title_JustChatting = { Name = "Just Chatting", CostCash = 750, Category = "Title" },
+	Title_TouchGrass = { Name = "Needs To Touch Grass", CostCash = 1000, Category = "Title" },
+	Title_Sponsored = { Name = "#Sponsored", CostCash = 1500, Category = "Title" },
+	Title_RatioKing = { Name = "Ratio King", CostCash = 2000, Category = "Title" },
+	Title_GoingViral = { Name = "Going Viral", CostCash = 3000, Category = "Title" },
+	Title_TopDonor = { Name = "Top Donor", CostCash = 5000, Category = "Title" },
+	Title_AlgorithmFav = { Name = "Algorithm's Favourite", CostCash = 6500, Category = "Title" },
+	Title_Unbannable = { Name = "Unbannable", CostCash = 10000, Category = "Title" },
 	Title_VerifiedVibes = { Name = "Verified Vibes", CostCash = -1, Category = "Title" }, -- bundle only
 	Title_Rookie = { Name = "Rookie Creator", CostCash = -1, Category = "Title" }, -- Win Road
 	Title_Trendsetter = { Name = "Trendsetter", CostCash = -1, Category = "Title" }, -- Win Road
@@ -239,12 +290,93 @@ GameConfig.COSMETIC_SHOP = {
 
 -- How an equipped chair cosmetic restyles the table chair you sit in (server-side, everyone sees it).
 GameConfig.CHAIR_STYLES = {
-	Chair_GamingRGB = { Color = Color3.fromRGB(40, 40, 52), Material = Enum.Material.SmoothPlastic, Accent = Color3.fromRGB(255, 60, 200) },
-	Chair_KiddiePool = { Color = Color3.fromRGB(90, 200, 255), Material = Enum.Material.Plastic, Accent = Color3.fromRGB(255, 255, 255) },
-	Chair_GoldVault = { Color = Color3.fromRGB(255, 196, 50), Material = Enum.Material.Metal, Accent = Color3.fromRGB(255, 240, 160) },
-	Chair_RGBRingLight = { Color = Color3.fromRGB(240, 240, 248), Material = Enum.Material.SmoothPlastic, Accent = Color3.fromRGB(60, 230, 255) },
-	Chair_DiamondFeastDesk = { Color = Color3.fromRGB(170, 235, 255), Material = Enum.Material.Glass, Accent = Color3.fromRGB(255, 255, 255) },
-	Chair_NeonStudio = { Color = Color3.fromRGB(110, 40, 220), Material = Enum.Material.SmoothPlastic, Accent = Color3.fromRGB(255, 225, 60) },
+	Chair_GamingRGB = {
+		Color = Color3.fromRGB(40, 40, 52),
+		Material = Enum.Material.SmoothPlastic,
+		Accent = Color3.fromRGB(255, 60, 200),
+	},
+	Chair_KiddiePool = {
+		Color = Color3.fromRGB(90, 200, 255),
+		Material = Enum.Material.Plastic,
+		Accent = Color3.fromRGB(255, 255, 255),
+	},
+	Chair_GoldVault = {
+		Color = Color3.fromRGB(255, 196, 50),
+		Material = Enum.Material.Metal,
+		Accent = Color3.fromRGB(255, 240, 160),
+	},
+	Chair_RGBRingLight = {
+		Color = Color3.fromRGB(240, 240, 248),
+		Material = Enum.Material.SmoothPlastic,
+		Accent = Color3.fromRGB(60, 230, 255),
+	},
+	Chair_DiamondFeastDesk = {
+		Color = Color3.fromRGB(170, 235, 255),
+		Material = Enum.Material.Glass,
+		Accent = Color3.fromRGB(255, 255, 255),
+	},
+	Chair_NeonStudio = {
+		Color = Color3.fromRGB(110, 40, 220),
+		Material = Enum.Material.SmoothPlastic,
+		Accent = Color3.fromRGB(255, 225, 60),
+	},
+	Chair_Beanbag = {
+		Color = Color3.fromRGB(230, 120, 60),
+		Material = Enum.Material.Fabric,
+		Accent = Color3.fromRGB(255, 200, 120),
+	},
+	Chair_OfficeSwivel = {
+		Color = Color3.fromRGB(70, 74, 86),
+		Material = Enum.Material.Fabric,
+		Accent = Color3.fromRGB(160, 165, 180),
+	},
+	Chair_CandyPop = {
+		Color = Color3.fromRGB(255, 150, 210),
+		Material = Enum.Material.SmoothPlastic,
+		Accent = Color3.fromRGB(120, 230, 255),
+	},
+	Chair_ToxicSlime = {
+		Color = Color3.fromRGB(60, 70, 50),
+		Material = Enum.Material.SmoothPlastic,
+		Accent = Color3.fromRGB(130, 255, 60),
+	},
+	Chair_FrostyChill = {
+		Color = Color3.fromRGB(200, 235, 255),
+		Material = Enum.Material.Ice,
+		Accent = Color3.fromRGB(120, 200, 255),
+	},
+	Chair_StreamerThrone = {
+		Color = Color3.fromRGB(150, 30, 50),
+		Material = Enum.Material.Fabric,
+		Accent = Color3.fromRGB(255, 200, 60),
+	},
+	Chair_GalaxyGamer = {
+		Color = Color3.fromRGB(30, 20, 70),
+		Material = Enum.Material.SmoothPlastic,
+		Accent = Color3.fromRGB(170, 110, 255),
+	},
+	Chair_LavaLounge = {
+		Color = Color3.fromRGB(40, 20, 20),
+		Material = Enum.Material.Basalt,
+		Accent = Color3.fromRGB(255, 90, 20),
+	},
+	Chair_ShadowRealm = {
+		Color = Color3.fromRGB(15, 15, 20),
+		Material = Enum.Material.SmoothPlastic,
+		Accent = Color3.fromRGB(255, 40, 70),
+	},
+}
+
+-- Finisher = the confetti colour scheme that plays on YOUR victory screen (cosmetic only).
+GameConfig.FINISHER_TINTS = {
+	Emote_GoldConfetti = Color3.fromRGB(255, 205, 50),
+	Emote_ClipThatSign = Color3.fromRGB(60, 220, 255),
+	Emote_SadViolin = Color3.fromRGB(150, 160, 190),
+	Emote_RainbowConfetti = Color3.fromRGB(255, 255, 255),
+	Emote_HeartStorm = Color3.fromRGB(255, 70, 130),
+	Emote_MoneyRain = Color3.fromRGB(70, 200, 90),
+	Emote_ToxicSplash = Color3.fromRGB(130, 255, 60),
+	Emote_LightningStrike = Color3.fromRGB(120, 180, 255),
 }
 
 -- Placeholder animation IDs (procedural tweens are used until real R15 animations are uploaded).
@@ -347,28 +479,154 @@ GameConfig.UI_ICONS = {
 -- Sound library. Id = public Roblox library audio (verified to load in Studio 2026-11-28; picked from the SFX reference pack, which names each file by its asset ID). Empty Id plays the built-in Fallback, pitched.
 -- Category drives the Settings volume sliders: "SFX" or "Music".
 GameConfig.AUDIO = {
-	Click = { Id = "rbxassetid://10128760939", Fallback = "rbxasset://sounds/button.wav", Volume = 0.35, Pitch = 0.85, Category = "SFX" },
+	Click = {
+		Id = "rbxassetid://10128760939",
+		Fallback = "rbxasset://sounds/button.wav",
+		Volume = 0.35,
+		Pitch = 0.85,
+		Category = "SFX",
+	},
 	Hover = { Id = "rbxassetid://10066936758", Fallback = "", Volume = 0.12, Pitch = 1, Category = "SFX" },
-	Open = { Id = "rbxassetid://10128766965", Fallback = "rbxasset://sounds/swoosh.wav", Volume = 0.25, Pitch = 1.1, Category = "SFX" },
-	Close = { Id = "rbxassetid://6698737249", Fallback = "rbxasset://sounds/swoosh.wav", Volume = 0.18, Pitch = 0.8, Category = "SFX" },
-	Deny = { Id = "rbxassetid://550209561", Fallback = "rbxasset://sounds/button.wav", Volume = 0.3, Pitch = 0.6, Category = "SFX" },
-	RollStart = { Id = "rbxassetid://9120742716", Fallback = "rbxasset://sounds/swoosh.wav", Volume = 0.35, Pitch = 1.4, Category = "SFX" },
-	ReelTick = { Id = "rbxassetid://4621722813", Fallback = "rbxasset://sounds/clickfast.wav", Volume = 0.2, Pitch = 1.3, Category = "SFX" },
-	Reveal = { Id = "rbxassetid://9119668788", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.4, Pitch = 1, Category = "SFX" },
-	RevealRare = { Id = "rbxassetid://9119834423", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.5, Pitch = 1.25, Category = "SFX" },
-	RevealLegendary = { Id = "rbxassetid://182765513", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.55, Pitch = 1.2, Category = "SFX" },
-	RevealMythic = { Id = "rbxassetid://9116395085", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.65, Pitch = 1.4, Category = "SFX" },
-	Lock = { Id = "rbxassetid://6042053626", Fallback = "rbxasset://sounds/button.wav", Volume = 0.45, Pitch = 0.7, Category = "SFX" },
-	Countdown = { Id = "rbxassetid://9119144736", Fallback = "rbxasset://sounds/clickfast.wav", Volume = 0.4, Pitch = 0.9, Category = "SFX" },
-	StatWin = { Id = "rbxassetid://3785105076", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.5, Pitch = 1.5, Category = "SFX" },
-	StatLose = { Id = "rbxassetid://2865228231", Fallback = "rbxasset://sounds/button.wav", Volume = 0.4, Pitch = 0.5, Category = "SFX" },
-	Victory = { Id = "rbxassetid://74216560469867", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.6, Pitch = 1, Category = "SFX" },
-	Defeat = { Id = "rbxassetid://9116406375", Fallback = "rbxasset://sounds/swoosh.wav", Volume = 0.45, Pitch = 0.55, Category = "SFX" },
-	Cash = { Id = "rbxassetid://7437419566", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.35, Pitch = 1.8, Category = "SFX" },
-	Trophy = { Id = "rbxassetid://6044781309", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.4, Pitch = 1.1, Category = "SFX" },
-	Daily = { Id = "rbxassetid://4612375802", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.5, Pitch = 1.3, Category = "SFX" },
-	LevelUp = { Id = "rbxassetid://9065783664", Fallback = "rbxasset://sounds/victory.wav", Volume = 0.55, Pitch = 1.1, Category = "SFX" },
-	Quest = { Id = "rbxassetid://644569388", Fallback = "rbxasset://sounds/electronicpingshort.wav", Volume = 0.45, Pitch = 1.6, Category = "SFX" },
+	Open = {
+		Id = "rbxassetid://10128766965",
+		Fallback = "rbxasset://sounds/swoosh.wav",
+		Volume = 0.25,
+		Pitch = 1.1,
+		Category = "SFX",
+	},
+	Close = {
+		Id = "rbxassetid://6698737249",
+		Fallback = "rbxasset://sounds/swoosh.wav",
+		Volume = 0.18,
+		Pitch = 0.8,
+		Category = "SFX",
+	},
+	Deny = {
+		Id = "rbxassetid://550209561",
+		Fallback = "rbxasset://sounds/button.wav",
+		Volume = 0.3,
+		Pitch = 0.6,
+		Category = "SFX",
+	},
+	RollStart = {
+		Id = "rbxassetid://9120742716",
+		Fallback = "rbxasset://sounds/swoosh.wav",
+		Volume = 0.35,
+		Pitch = 1.4,
+		Category = "SFX",
+	},
+	ReelTick = {
+		Id = "rbxassetid://4621722813",
+		Fallback = "rbxasset://sounds/clickfast.wav",
+		Volume = 0.2,
+		Pitch = 1.3,
+		Category = "SFX",
+	},
+	Reveal = {
+		Id = "rbxassetid://9119668788",
+		Fallback = "rbxasset://sounds/electronicpingshort.wav",
+		Volume = 0.4,
+		Pitch = 1,
+		Category = "SFX",
+	},
+	RevealRare = {
+		Id = "rbxassetid://9119834423",
+		Fallback = "rbxasset://sounds/electronicpingshort.wav",
+		Volume = 0.5,
+		Pitch = 1.25,
+		Category = "SFX",
+	},
+	RevealLegendary = {
+		Id = "rbxassetid://182765513",
+		Fallback = "rbxasset://sounds/victory.wav",
+		Volume = 0.55,
+		Pitch = 1.2,
+		Category = "SFX",
+	},
+	RevealMythic = {
+		Id = "rbxassetid://9116395085",
+		Fallback = "rbxasset://sounds/victory.wav",
+		Volume = 0.65,
+		Pitch = 1.4,
+		Category = "SFX",
+	},
+	Lock = {
+		Id = "rbxassetid://6042053626",
+		Fallback = "rbxasset://sounds/button.wav",
+		Volume = 0.45,
+		Pitch = 0.7,
+		Category = "SFX",
+	},
+	Countdown = {
+		Id = "rbxassetid://9119144736",
+		Fallback = "rbxasset://sounds/clickfast.wav",
+		Volume = 0.4,
+		Pitch = 0.9,
+		Category = "SFX",
+	},
+	StatWin = {
+		Id = "rbxassetid://3785105076",
+		Fallback = "rbxasset://sounds/electronicpingshort.wav",
+		Volume = 0.5,
+		Pitch = 1.5,
+		Category = "SFX",
+	},
+	StatLose = {
+		Id = "rbxassetid://2865228231",
+		Fallback = "rbxasset://sounds/button.wav",
+		Volume = 0.4,
+		Pitch = 0.5,
+		Category = "SFX",
+	},
+	Victory = {
+		Id = "rbxassetid://74216560469867",
+		Fallback = "rbxasset://sounds/victory.wav",
+		Volume = 0.6,
+		Pitch = 1,
+		Category = "SFX",
+	},
+	Defeat = {
+		Id = "rbxassetid://9116406375",
+		Fallback = "rbxasset://sounds/swoosh.wav",
+		Volume = 0.45,
+		Pitch = 0.55,
+		Category = "SFX",
+	},
+	Cash = {
+		Id = "rbxassetid://7437419566",
+		Fallback = "rbxasset://sounds/electronicpingshort.wav",
+		Volume = 0.35,
+		Pitch = 1.8,
+		Category = "SFX",
+	},
+	Trophy = {
+		Id = "rbxassetid://6044781309",
+		Fallback = "rbxasset://sounds/electronicpingshort.wav",
+		Volume = 0.4,
+		Pitch = 1.1,
+		Category = "SFX",
+	},
+	Daily = {
+		Id = "rbxassetid://4612375802",
+		Fallback = "rbxasset://sounds/victory.wav",
+		Volume = 0.5,
+		Pitch = 1.3,
+		Category = "SFX",
+	},
+	LevelUp = {
+		Id = "rbxassetid://9065783664",
+		Fallback = "rbxasset://sounds/victory.wav",
+		Volume = 0.55,
+		Pitch = 1.1,
+		Category = "SFX",
+	},
+	Quest = {
+		Id = "rbxassetid://644569388",
+		Fallback = "rbxasset://sounds/electronicpingshort.wav",
+		Volume = 0.45,
+		Pitch = 1.6,
+		Category = "SFX",
+	},
 	Music = { Id = "", Fallback = "", Volume = 0.25, Pitch = 1, Category = "Music" },
 }
 
@@ -441,26 +699,146 @@ export type QuestDef = {
 	XP: number?,
 }
 local DAILY_QUEST_POOL: { QuestDef } = {
-	{ Id = "D_Play3", Label = "Play 3 battles", Event = "MatchPlayed", Goal = 3, RewardLabel = "$300", Cash = 300, XP = 40 },
-	{ Id = "D_Win2", Label = "Win 2 battles", Event = "MatchWon", Goal = 2, RewardLabel = "Fan Mail", Crates = 1, XP = 60 },
-	{ Id = "D_Roll15", Label = "Roll 15 influencers", Event = "Rolled", Goal = 15, RewardLabel = "$250", Cash = 250, XP = 30 },
-	{ Id = "D_Epic", Label = "Roll an Epic or better", Event = "RolledEpicPlus", Goal = 1, RewardLabel = "+1 Reroll", Rerolls = 1, XP = 40 },
-	{ Id = "D_Trending", Label = "Win a TRENDING round", Event = "TrendingRoundWon", Goal = 2, RewardLabel = "$400", Cash = 400, XP = 40 },
-	{ Id = "D_Comeback", Label = "Win a round you picked", Event = "PickedRoundWon", Goal = 4, RewardLabel = "$350", Cash = 350, XP = 40 },
-	{ Id = "D_Friends", Label = "Battle a real player", Event = "PlayedVsHuman", Goal = 1, RewardLabel = "Fan Mail", Crates = 1, XP = 60 },
-	{ Id = "D_Crate", Label = "Open Fan Mail", Event = "CrateOpened", Goal = 1, RewardLabel = "$200", Cash = 200, XP = 20 },
-	{ Id = "D_Stat90", Label = "Lock a stat of 90+", Event = "Locked90", Goal = 1, RewardLabel = "$300", Cash = 300, XP = 30 },
+	{
+		Id = "D_Play3",
+		Label = "Play 3 battles",
+		Event = "MatchPlayed",
+		Goal = 3,
+		RewardLabel = "$300",
+		Cash = 300,
+		XP = 40,
+	},
+	{
+		Id = "D_Win2",
+		Label = "Win 2 battles",
+		Event = "MatchWon",
+		Goal = 2,
+		RewardLabel = "Fan Mail",
+		Crates = 1,
+		XP = 60,
+	},
+	{
+		Id = "D_Roll15",
+		Label = "Roll 15 influencers",
+		Event = "Rolled",
+		Goal = 15,
+		RewardLabel = "$250",
+		Cash = 250,
+		XP = 30,
+	},
+	{
+		Id = "D_Epic",
+		Label = "Roll an Epic or better",
+		Event = "RolledEpicPlus",
+		Goal = 1,
+		RewardLabel = "+1 Reroll",
+		Rerolls = 1,
+		XP = 40,
+	},
+	{
+		Id = "D_Trending",
+		Label = "Win a TRENDING round",
+		Event = "TrendingRoundWon",
+		Goal = 2,
+		RewardLabel = "$400",
+		Cash = 400,
+		XP = 40,
+	},
+	{
+		Id = "D_Comeback",
+		Label = "Win a round you picked",
+		Event = "PickedRoundWon",
+		Goal = 4,
+		RewardLabel = "$350",
+		Cash = 350,
+		XP = 40,
+	},
+	{
+		Id = "D_Friends",
+		Label = "Battle a real player",
+		Event = "PlayedVsHuman",
+		Goal = 1,
+		RewardLabel = "Fan Mail",
+		Crates = 1,
+		XP = 60,
+	},
+	{
+		Id = "D_Crate",
+		Label = "Open Fan Mail",
+		Event = "CrateOpened",
+		Goal = 1,
+		RewardLabel = "$200",
+		Cash = 200,
+		XP = 20,
+	},
+	{
+		Id = "D_Stat90",
+		Label = "Lock a stat of 90+",
+		Event = "Locked90",
+		Goal = 1,
+		RewardLabel = "$300",
+		Cash = 300,
+		XP = 30,
+	},
 }
 GameConfig.DAILY_QUEST_POOL = DAILY_QUEST_POOL
 GameConfig.DAILY_QUEST_COUNT = 3
 
 local LONG_QUESTS: { QuestDef } = {
-	{ Id = "L_Win10", Label = "Win 10 battles", Event = "MatchWon", Goal = 10, RewardLabel = "3 Fan Mail", Crates = 3, XP = 150 },
-	{ Id = "L_Win50", Label = "Win 50 battles", Event = "MatchWon", Goal = 50, RewardLabel = "$5,000", Cash = 5000, XP = 400 },
-	{ Id = "L_Collect25", Label = "Collect 25 influencers", Event = "NewCollected", Goal = 25, RewardLabel = "$2,500", Cash = 2500, XP = 200 },
-	{ Id = "L_Legendary", Label = "Roll a Legendary or better", Event = "RolledLegendaryPlus", Goal = 1, RewardLabel = "2 Fan Mail", Crates = 2, XP = 100 },
-	{ Id = "L_Roll200", Label = "Roll 200 influencers", Event = "Rolled", Goal = 200, RewardLabel = "+2 Rerolls", Rerolls = 2, XP = 250 },
-	{ Id = "L_Streak5", Label = "Reach a 5-win streak", Event = "StreakReached5", Goal = 1, RewardLabel = "$2,000", Cash = 2000, XP = 200 },
+	{
+		Id = "L_Win10",
+		Label = "Win 10 battles",
+		Event = "MatchWon",
+		Goal = 10,
+		RewardLabel = "3 Fan Mail",
+		Crates = 3,
+		XP = 150,
+	},
+	{
+		Id = "L_Win50",
+		Label = "Win 50 battles",
+		Event = "MatchWon",
+		Goal = 50,
+		RewardLabel = "$5,000",
+		Cash = 5000,
+		XP = 400,
+	},
+	{
+		Id = "L_Collect25",
+		Label = "Collect 25 influencers",
+		Event = "NewCollected",
+		Goal = 25,
+		RewardLabel = "$2,500",
+		Cash = 2500,
+		XP = 200,
+	},
+	{
+		Id = "L_Legendary",
+		Label = "Roll a Legendary or better",
+		Event = "RolledLegendaryPlus",
+		Goal = 1,
+		RewardLabel = "2 Fan Mail",
+		Crates = 2,
+		XP = 100,
+	},
+	{
+		Id = "L_Roll200",
+		Label = "Roll 200 influencers",
+		Event = "Rolled",
+		Goal = 200,
+		RewardLabel = "+2 Rerolls",
+		Rerolls = 2,
+		XP = 250,
+	},
+	{
+		Id = "L_Streak5",
+		Label = "Reach a 5-win streak",
+		Event = "StreakReached5",
+		Goal = 1,
+		RewardLabel = "$2,000",
+		Cash = 2000,
+		XP = 200,
+	},
 }
 GameConfig.LONG_QUESTS = LONG_QUESTS
 
@@ -473,11 +851,17 @@ GameConfig.CRATES = {
 
 -- Tutorial steps (client shows them; server records completion).
 GameConfig.TUTORIAL_STEPS = {
-	{ Id = "Welcome", Text = "Welcome to INFLUENCER BATTLE! Build the strongest parody influencer and out-clout your rivals." },
+	{
+		Id = "Welcome",
+		Text = "Welcome to INFLUENCER BATTLE! Build the strongest parody influencer and out-clout your rivals.",
+	},
 	{ Id = "Daily", Text = "Grab your free DAILY reward first. Tap the FREE gift on the left." },
 	{ Id = "Play", Text = "Tap PLAY (or sit at any table) to start a battle. A bot joins if nobody else is around." },
-	{ Id = "Roll", Text = "Each spin reveals an influencer and all SIX stats. Look at the bars!" },
-	{ Id = "Slot", Text = "Tap ONE empty slot to keep that stat from this card. Put big numbers where they count." },
+	{ Id = "Roll", Text = "Each spin reveals an influencer, but their stats stay SECRET until the showdown!" },
+	{
+		Id = "Slot",
+		Text = "Tap ONE empty slot to place them. Know your influencers! REVEAL ALL and SEE BEST help once a match.",
+	},
 	{ Id = "Showdown", Text = "SHOWDOWN: the picker chooses a stat. Higher number wins the point. First to 3 wins!" },
 	{ Id = "Collect", Text = "Every influencer you roll joins your INDEX. Equip a favourite as your Main!" },
 }

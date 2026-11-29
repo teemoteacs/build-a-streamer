@@ -48,7 +48,7 @@ export type PlayerProfileData = {
 	EquippedTitle: string,
 	EquippedFinisher: string,
 	HasCollectorLuck: boolean,
-	FreeTokens: { Steal: number, Reroll: number },
+	FreeTokens: { Steal: number, Reroll: number, Reveal: number, SeeBest: number, Swap: number },
 	Daily: { Streak: number, LastClaimDay: number, TotalClaims: number },
 	Quests: { Day: number, Daily: { QuestProgress }, Long: { [string]: QuestProgress } },
 	WinRoadClaimed: { [string]: boolean },
@@ -84,7 +84,7 @@ local DEFAULT_PROFILE: PlayerProfileData = {
 	EquippedTitle = "",
 	EquippedFinisher = "",
 	HasCollectorLuck = false,
-	FreeTokens = { Steal = 0, Reroll = 1 },
+	FreeTokens = { Steal = 0, Reroll = 1, Reveal = 1, SeeBest = 1, Swap = 1 }, -- starter tokens; more from Robux packs
 	Daily = { Streak = 0, LastClaimDay = -1, TotalClaims = 0 },
 	Quests = { Day = -1, Daily = {}, Long = {} },
 	WinRoadClaimed = {},
@@ -147,7 +147,8 @@ local function migrate(data: any)
 			data.FreeTokens.Reroll = (data.FreeTokens.Reroll or 0) + (tonumber(paid.Reroll) or 0)
 			data.FreeTokens.Steal = (data.FreeTokens.Steal or 0) + (tonumber(paid.Steal) or 0)
 			data.Cash = (tonumber(data.Cash) or 0)
-				+ 50 * ((tonumber(paid.SeeBest) or 0) + (tonumber(paid.RevealAll) or 0) + (tonumber(paid.Shuffle) or 0))
+				+ 50
+					* ((tonumber(paid.SeeBest) or 0) + (tonumber(paid.RevealAll) or 0) + (tonumber(paid.Shuffle) or 0))
 		end
 		data.PaidCredits = nil
 		-- Discovered characters become collection entries (best stats unknown -> 0 until rolled again).
@@ -168,8 +169,12 @@ local function sanitize(data: PlayerProfileData)
 	data.Cash = math.max(0, math.floor(tonumber(data.Cash) or 0))
 	data.Trophies = math.max(0, math.floor(tonumber(data.Trophies) or 0))
 	data.Crates = math.clamp(math.floor(tonumber(data.Crates) or 0), 0, 999)
-	data.FreeTokens.Reroll = math.clamp(math.floor(tonumber(data.FreeTokens.Reroll) or 0), 0, 99)
-	data.FreeTokens.Steal = math.clamp(math.floor(tonumber(data.FreeTokens.Steal) or 0), 0, 99)
+	data.FreeTokens.Reroll = math.clamp(math.floor(tonumber(data.FreeTokens.Reroll) or 0), 0, 999)
+	data.FreeTokens.Steal = math.clamp(math.floor(tonumber(data.FreeTokens.Steal) or 0), 0, 999)
+	for _, k in ipairs({ "Reveal", "SeeBest", "Swap" }) do
+		local t = data.FreeTokens :: any
+		t[k] = math.clamp(math.floor(tonumber(t[k]) or 0), 0, 999)
+	end
 	data.Settings.Music = math.clamp(tonumber(data.Settings.Music) or 0.5, 0, 1)
 	data.Settings.SFX = math.clamp(tonumber(data.Settings.SFX) or 0.8, 0, 1)
 	-- Session data is never trusted from storage.
@@ -222,7 +227,13 @@ function DataService.OnProfileLoaded(callback: (player: Player, data: PlayerProf
 	table.insert(loadedCallbacks, callback)
 end
 
-function DataService.RegisterSnapshotHook(hook: (player: Player, data: PlayerProfileData, snapshot: { [string]: any }) -> ())
+function DataService.RegisterSnapshotHook(
+	hook: (
+		player: Player,
+		data: PlayerProfileData,
+		snapshot: { [string]: any }
+	) -> ()
+)
 	table.insert(snapshotHooks, hook)
 end
 

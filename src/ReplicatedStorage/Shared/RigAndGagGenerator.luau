@@ -1,13 +1,17 @@
 --!strict
 -- Parody influencer rigs + procedural VFX gags.
--- Every rig is an ORIGINAL blocky avatar generated from the character id (skin, hair, outfit, signature accessory).
--- No real Roblox account avatars are ever loaded. Gags: beam lightning, sparkle bursts, comic callouts.
+-- The server dresses each character as an R15 avatar from CharacterOutfits (Roblox-made catalog items, body colours,
+-- a procedural hand prop). The procedural blocky rig is the fallback. No real account avatars are ever loaded.
+-- Gags: beam lightning, sparkle bursts, comic callouts.
 
 local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local CharacterOutfits = require(script.Parent.CharacterOutfits)
 local GameConfig = require(script.Parent.GameConfig)
 local StreamerPublicConfig = require(script.Parent.StreamerPublicConfig)
 
@@ -239,18 +243,6 @@ local function decorateStreamerModel(model: Model, info: StreamerPublicConfig.St
 		hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	end
 
-	-- Signature Parody Scale Mods (e.g., Galactic QuesoOh / QuesoOh wide titan build!)
-	if (info.Id == "STR_015" or info.Id == "STR_075") and hum then
-		local w = hum:FindFirstChild("BodyWidthScale") :: NumberValue?
-		local d = hum:FindFirstChild("BodyDepthScale") :: NumberValue?
-		if w then
-			w.Value = 1.45
-		end
-		if d then
-			d.Value = 1.35
-		end
-	end
-
 	-- Rarity Highlight + Orbiting Magic Aura for Epic+ (from animation-vfx.md!)
 	local rarityColor = (GameConfig.RARITY_COLORS :: any)[info.Rarity] or Color3.new(1, 1, 1)
 	if info.Rarity ~= "Common" and info.Rarity ~= "Rare" then
@@ -304,6 +296,144 @@ function RigAndGagGenerator.BuildRigModel(info: StreamerPublicConfig.StreamerPub
 	return fallback
 end
 
+-- Signature hand prop for dressed avatars (procedural, welded to the right hand).
+local function addProp(model: Model, kind: string)
+	local hand = model:FindFirstChild("RightHand") :: BasePart?
+	if not hand then
+		return
+	end
+	if kind == "Cash" then
+		local stack = makePart("PropCash", Vector3.new(0.75, 0.32, 0.42), Color3.fromRGB(70, 175, 80), model)
+		weldTo(stack, hand, CFrame.new(0, -0.35, -0.15))
+		local band = makePart("PropBand", Vector3.new(0.2, 0.34, 0.44), Color3.fromRGB(240, 220, 120), model)
+		weldTo(band, stack, CFrame.new())
+	elseif kind == "Mic" then
+		local handle = makePart("PropMicHandle", Vector3.new(0.18, 0.7, 0.18), Color3.fromRGB(30, 30, 36), model)
+		weldTo(handle, hand, CFrame.new(0, -0.2, -0.2) * CFrame.Angles(math.rad(-70), 0, 0))
+		local ball = makePart("PropMicHead", Vector3.new(0.34, 0.34, 0.34), Color3.fromRGB(150, 155, 165), model)
+		ball.Shape = Enum.PartType.Ball
+		ball.Material = Enum.Material.Metal
+		weldTo(ball, handle, CFrame.new(0, 0.45, 0))
+	elseif kind == "Controller" then
+		local pad = makePart("PropController", Vector3.new(0.8, 0.2, 0.45), Color3.fromRGB(28, 28, 34), model)
+		weldTo(pad, hand, CFrame.new(0, -0.3, -0.2))
+		local glow = makePart("PropControllerGlow", Vector3.new(0.5, 0.05, 0.12), Color3.fromRGB(60, 200, 255), model)
+		glow.Material = Enum.Material.Neon
+		weldTo(glow, pad, CFrame.new(0, 0.12, -0.1))
+	elseif kind == "Trophy" then
+		local cup = makePart("PropTrophy", Vector3.new(0.45, 0.55, 0.45), Color3.fromRGB(255, 200, 50), model)
+		cup.Material = Enum.Material.Metal
+		weldTo(cup, hand, CFrame.new(0, -0.45, -0.1))
+	end
+end
+
+-- Classic face asset id -> its decal texture (loaded once per face via InsertService; Roblox-made faces only).
+local faceTextures: { [number]: string | false } = {}
+local function faceTexture(faceId: number): string?
+	local cached = faceTextures[faceId]
+	if cached ~= nil then
+		return if cached then cached else nil
+	end
+	local ok, asset = pcall(function()
+		return game:GetService("InsertService"):LoadAsset(faceId)
+	end)
+	local decal = ok and asset and asset:FindFirstChildWhichIsA("Decal", true)
+	local tex = if decal and decal:IsA("Decal") then decal.Texture else nil
+	if ok and asset then
+		asset:Destroy()
+	end
+	faceTextures[faceId] = tex or false
+	return tex
+end
+
+-- Server only: an R15 avatar dressed from CharacterOutfits (Roblox-made catalog items + body colours).
+-- Falls back to the procedural rig when there is no outfit, on the client, or if the catalog load fails.
+function RigAndGagGenerator.BuildDressedRig(info: StreamerPublicConfig.StreamerPublicInfo): Model
+	local outfit = CharacterOutfits.Get(info.Id)
+	if outfit and RunService:IsServer() then
+		local desc = Instance.new("HumanoidDescription")
+		local function asset(n: number?): string
+			return if n then tostring(n) else ""
+		end
+		desc.HairAccessory = asset(outfit.Hair)
+		desc.HatAccessory = asset(outfit.Hat)
+		desc.FaceAccessory = asset(outfit.FaceAcc)
+		desc.BackAccessory = asset(outfit.Back)
+		desc.ShouldersAccessory = asset(outfit.Shoulder)
+		desc.NeckAccessory = asset(outfit.Neck)
+		desc.Face = outfit.Face
+		desc.HeadColor = outfit.Skin
+		desc.LeftArmColor = outfit.Skin
+		desc.RightArmColor = outfit.Skin
+		desc.TorsoColor = outfit.Shirt
+		desc.LeftLegColor = outfit.Pants
+		desc.RightLegColor = outfit.Pants
+		if info.Id == "STR_015" or info.Id == "STR_075" then -- QuesoOh's wide build
+			desc.WidthScale = 1.35
+			desc.DepthScale = 1.25
+		end
+		local ok, result = pcall(function()
+			return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+		end)
+		if ok and result then
+			local model = result :: Model
+			-- The blocky body's upper-arm mesh covers the whole arm, so arms read as sleeves.
+			for _, n in ipairs({ "LeftUpperArm", "RightUpperArm" }) do
+				local p = model:FindFirstChild(n) :: BasePart?
+				if p then
+					p.Color = outfit.Shirt
+				end
+			end
+			-- The default head is a dynamic head (face baked into the mesh), and classic face decals look wrong on it.
+			-- Hide it (it still carries the neck joint and hat attachments) and weld a classic Roblox head shape on top
+			-- that wears the outfit's classic face decal: full eyes + expression.
+			local head = model:FindFirstChild("Head")
+			local faceTex = faceTexture(outfit.Face)
+			if head and head:IsA("MeshPart") and faceTex then
+				head.Transparency = 1
+				local fc = head:FindFirstChildOfClass("FaceControls")
+				if fc then
+					fc:Destroy()
+				end
+				local classic = Instance.new("Part")
+				classic.Name = "ClassicHead"
+				classic.Size = Vector3.new(1.2, 1.2, 1.2)
+				classic.Color = outfit.Skin
+				classic.CanCollide = false
+				classic.Massless = true
+				classic.TopSurface = Enum.SurfaceType.Smooth
+				classic.BottomSurface = Enum.SurfaceType.Smooth
+				local mesh = Instance.new("SpecialMesh")
+				mesh.MeshType = Enum.MeshType.Head
+				mesh.Scale = Vector3.new(0.98, 0.98, 0.98) -- matches the dynamic head size so hats and hair still fit
+				mesh.Parent = classic
+				local decal = Instance.new("Decal")
+				decal.Name = "face"
+				decal.Texture = faceTex
+				decal.Face = Enum.NormalId.Front
+				decal.Parent = classic
+				classic.Parent = model
+				weldTo(classic, head, CFrame.new())
+			end
+			local bc = model:FindFirstChildOfClass("BodyColors")
+			if bc then
+				bc:Destroy()
+			end
+			local animate = model:FindFirstChild("Animate")
+			if animate then
+				animate:Destroy()
+			end
+			if outfit.Prop then
+				addProp(model, outfit.Prop)
+			end
+			decorateStreamerModel(model, info)
+			return model
+		end
+		warn("[RigAndGagGenerator] dressed rig failed for " .. info.Id .. ": " .. tostring(result))
+	end
+	return RigAndGagGenerator.BuildRigModel(info)
+end
+
 function RigAndGagGenerator.EnsureAllRigsGenerated()
 	local folder = ReplicatedStorage:FindFirstChild("StreamerRigs")
 	if not folder then
@@ -324,7 +454,7 @@ function RigAndGagGenerator.EnsureAllRigsGenerated()
 			local info = StreamerPublicConfig.ROSTER[id]
 			task.spawn(function()
 				if not folder:FindFirstChild(id) then
-					local rig = RigAndGagGenerator.BuildRigModel(info)
+					local rig = RigAndGagGenerator.BuildDressedRig(info)
 					if not folder:FindFirstChild(id) then
 						rig.Parent = folder
 					else

@@ -1,6 +1,7 @@
 --!strict
--- Optional purchases only: cosmetic bundle (developer product) and two passes (Rooftop VIP, Confetti Clip Cannon).
--- No paid random items, no paid luck, no paid stat advantages: everything that affects a battle is earned in play.
+-- Optional purchases: cosmetic bundle + power-up token packs (developer products) and two passes.
+-- No paid random items and no paid luck. Power-up packs (Reroll / Reveal All / See Best / Swap / Steal) are sold
+-- for Robux at low prices; their tokens can also be earned in play.
 -- - Idempotent ProcessReceipt: PurchaseId ring buffer + synchronous save BEFORE returning PurchaseGranted.
 -- - A product/pass ID left at 0 is never sold on a live server (Studio gets a free test grant instead).
 
@@ -27,9 +28,15 @@ local function grantProduct(player: Player, productKey: string): boolean
 	for _, cosmeticId in ipairs(prod.Grants) do
 		profile.OwnedCosmetics[cosmeticId] = true
 	end
+	if prod.Tokens then
+		local tokens = profile.FreeTokens :: any
+		for key, n in pairs(prod.Tokens) do
+			tokens[key] = (tonumber(tokens[key]) or 0) + n
+		end
+	end
 	Remotes.GetEvent("RewardPopup"):FireClient(player, {
 		Title = "THANK YOU!",
-		Lines = { prod.Name, "Equip it in SKINS / TITLES" },
+		Lines = { prod.Name, if prod.Tokens then "Ready to use in your next spin!" else "Equip it in SKINS / TITLES" },
 		Sound = "Daily",
 	})
 	DataService.SyncToClient(player)

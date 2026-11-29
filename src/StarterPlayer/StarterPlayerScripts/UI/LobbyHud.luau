@@ -268,7 +268,11 @@ function LobbyHud.new(playerGui: PlayerGui, callbacks: Callbacks): Hud
 	local tabs = row(gui, "TopTabs", 8)
 	tabs.AnchorPoint = Vector2.new(0.5, 0)
 	tabs.Position = UDim2.new(0.5, 0, 0, if compact then 4 else 6)
-	for i, t in ipairs({ { "SHOP", "Red", "Shop" }, { "PROFILE", "Blue", "Profile" }, { "WIN ROAD", "Green", "WinRoad" } }) do
+	for i, t in ipairs({
+		{ "SHOP", "Red", "Shop" },
+		{ "PROFILE", "Blue", "Profile" },
+		{ "WIN ROAD", "Green", "WinRoad" },
+	}) do
 		UIKit.Button({
 			Color = t[2] :: any,
 			Label = t[1],
@@ -356,7 +360,7 @@ function LobbyHud.new(playerGui: PlayerGui, callbacks: Callbacks): Hud
 	local xpTrack = Instance.new("Frame")
 	xpTrack.Name = "LevelBar"
 	xpTrack.AnchorPoint = Vector2.new(0.5, 1)
-	xpTrack.Position = UDim2.new(0.5, if compact then 70 else 0, 1, -edge - (if compact then 58 else 72))
+	xpTrack.Position = UDim2.new(0.5, if compact then 70 else 0, 1, -edge - (if compact then 66 else 82))
 	xpTrack.Size = UDim2.fromOffset(barW, if compact then 22 else 26)
 	xpTrack.BackgroundColor3 = Color3.fromRGB(44, 47, 56)
 	xpTrack.Parent = gui
@@ -455,7 +459,8 @@ function LobbyHud.new(playerGui: PlayerGui, callbacks: Callbacks): Hud
 	function hud.UpdateProfile(_self: Hud, profile: any)
 		cash.Text = formatCash(profile.Cash or 0)
 		levelLbl.Text = string.format("🏆 %d", profile.Trophies or 0)
-		xpText.Text = string.format("Level %d  ·  %d / %d XP", profile.Level or 1, profile.XP or 0, profile.XPNeeded or 100)
+		xpText.Text =
+			string.format("Level %d  ·  %d / %d XP", profile.Level or 1, profile.XP or 0, profile.XPNeeded or 100)
 		xpFill.Size = UDim2.fromScale(math.clamp((profile.XP or 0) / math.max(1, profile.XPNeeded or 100), 0, 1), 1)
 		dailyInfo = profile.Daily
 		local badges = profile.Badges or {}

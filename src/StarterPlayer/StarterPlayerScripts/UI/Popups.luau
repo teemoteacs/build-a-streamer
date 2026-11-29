@@ -55,7 +55,8 @@ function Popups.new(playerGui: PlayerGui): Api
 	rays.Size = UDim2.fromScale(1.8, 2.4)
 	rays.ZIndex = 39
 	rays.Parent = holder
-	local title = UIKit.Text(holder, { Text = "", Size = 44, Color = Color3.fromRGB(255, 225, 60), Outline = 5, ZIndex = 45 })
+	local title =
+		UIKit.Text(holder, { Text = "", Size = 44, Color = Color3.fromRGB(255, 225, 60), Outline = 5, ZIndex = 45 })
 	title.Position = UDim2.fromOffset(10, 18)
 	title.Size = UDim2.new(1, -20, 0, 56)
 	local body = UIKit.Text(holder, { Text = "", Size = 26, Outline = 3, ZIndex = 45 })
@@ -80,6 +81,7 @@ function Popups.new(playerGui: PlayerGui): Api
 		rays.Rotation = 0
 		TweenService:Create(rays, TweenInfo.new(2.6, Enum.EasingStyle.Linear), { Rotation = 90 }):Play()
 		UIKit.Play(item.Sound or "Daily")
+		UIKit.Celebrate(if item.Sound == "LevelUp" then "Big" else "Medium")
 		task.delay(2.4, function()
 			TweenService:Create(scale, Theme.Tween(0.2), { Scale = 0.6 }):Play()
 			task.wait(0.2)

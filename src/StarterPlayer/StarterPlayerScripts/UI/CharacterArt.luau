@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
 local RigAndGagGenerator = require(Shared:WaitForChild("RigAndGagGenerator"))
+local StreamerPortraits = require(Shared:WaitForChild("StreamerPortraits"))
 local StreamerPublicConfig = require(Shared:WaitForChild("StreamerPublicConfig"))
 
 local CharacterArt = {}
@@ -32,9 +33,24 @@ local function templateFor(id: string): Model?
 	if not info then
 		return nil
 	end
-	local ok, model = pcall(RigAndGagGenerator.BuildRigModel, info)
-	if not ok or not model then
-		return nil
+	-- Prefer the dressed R15 avatar the server built into ReplicatedStorage.StreamerRigs.
+	local folder = ReplicatedStorage:FindFirstChild("StreamerRigs")
+	local dressed = folder and folder:FindFirstChild(id)
+	local model: Model
+	if dressed and dressed:IsA("Model") then
+		model = dressed:Clone()
+	else
+		-- Not replicated yet: use the procedural rig for now, but don't cache it so the avatar shows next time.
+		local ok, fallback = pcall(RigAndGagGenerator.BuildRigModel, info)
+		if not ok or not fallback then
+			return nil
+		end
+		for _, d in ipairs(fallback:GetDescendants()) do
+			if d:IsA("BillboardGui") or d:IsA("ParticleEmitter") or d:IsA("Highlight") then
+				d:Destroy()
+			end
+		end
+		return fallback
 	end
 	-- Strip things a ViewportFrame can't show (name billboards, particles, highlights).
 	for _, d in ipairs(model:GetDescendants()) do
@@ -121,12 +137,21 @@ function CharacterArt.new(parent: Instance, z: number): Portrait
 	vpf.LightColor = Color3.fromRGB(255, 248, 235)
 	vpf.LightDirection = Vector3.new(-0.6, -0.8, 0.9)
 	vpf.Parent = root
+	-- Optional 2D portrait (StreamerPortraits) shown instead of the 3D bust
+	local photo = Instance.new("ImageLabel")
+	photo.Name = "Photo"
+	photo.BackgroundTransparency = 1
+	photo.Size = UDim2.fromScale(1, 1)
+	photo.ScaleType = Enum.ScaleType.Crop
+	photo.ZIndex = z + 1
+	photo.Visible = false
+	photo.Parent = root
 	local world = Instance.new("WorldModel")
 	world.Parent = vpf
 	local cam = Instance.new("Camera")
 	cam.FieldOfView = 32
 	-- Rigs face -Z; look at the head + shoulders from the front, slightly above.
-	cam.CFrame = CFrame.lookAt(Vector3.new(0.7, 2.3, -8.6), Vector3.new(0, 1.15, 0))
+	cam.CFrame = CFrame.lookAt(Vector3.new(0.6, 2.4, -7.4), Vector3.new(0, 1.4, 0)) -- R15 bust (head ~1.7 above root)
 	cam.Parent = vpf
 	vpf.CurrentCamera = cam
 
@@ -176,12 +201,19 @@ function CharacterArt.new(parent: Instance, z: number): Portrait
 		end
 		local info = if id then StreamerPublicConfig.ROSTER[id] else nil
 		rays.Visible = info ~= nil
+		photo.Visible = false
 		if not info or not id then
 			bgGrad.Color = ColorSequence.new(Color3.fromRGB(78, 82, 96), Color3.fromRGB(44, 47, 56))
 			return
 		end
 		local rc2 = (GameConfig.RARITY_COLORS :: any)[info.Rarity] or Color3.new(1, 1, 1)
 		bgGrad.Color = ColorSequence.new(rc2:Lerp(Color3.new(1, 1, 1), 0.45), rc2) -- UI kit card: light to saturated
+		local image = StreamerPortraits[id]
+		if image and image ~= "" then
+			photo.Image = image
+			photo.Visible = true
+			return
+		end
 		local template = templateFor(id)
 		if template then
 			local m = template:Clone()
@@ -198,6 +230,7 @@ function CharacterArt.new(parent: Instance, z: number): Portrait
 
 	function portrait.SetSilhouette(_self: Portrait, on: boolean)
 		vpf.ImageColor3 = if on then Color3.fromRGB(12, 12, 18) else Color3.new(1, 1, 1)
+		photo.ImageColor3 = vpf.ImageColor3
 		q.TextTransparency = if on then 0 else 1
 		qs.Transparency = if on then 0 else 1
 	end
