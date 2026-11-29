@@ -21,6 +21,7 @@ local Remotes = require(ReplicatedStorage.Shared.Remotes)
 local RigAndGagGenerator = require(ReplicatedStorage.Shared.RigAndGagGenerator)
 local StreamerPublicConfig = require(ReplicatedStorage.Shared.StreamerPublicConfig)
 
+local CityDecor = require(script.Parent.CityDecor)
 local DataService = require(script.Parent.DataService)
 local DraftAndTableService = require(script.Parent.DraftAndTableService)
 local LeaderboardService = require(script.Parent.LeaderboardService)
@@ -1164,9 +1165,10 @@ local boardLabels: { [string]: { TextLabel } } = {}
 local function buildLeaderboards(world: Folder)
 	local lf = folder("Leaderboards", world)
 	local specs = {
-		{ Key = "TopCash", Title = "TOP CASH", Color = Color3.fromRGB(70, 210, 90), X = -17 },
-		{ Key = "TopWins", Title = "TOP WINS", Color = Color3.fromRGB(255, 200, 40), X = 0 },
-		{ Key = "TopStreaks", Title = "TOP STREAKS", Color = Color3.fromRGB(255, 130, 40), X = 17 },
+		-- Back corners, either side of the raised Pro Rooftop deck (x ±40, z -105..-75): never under or through it.
+		{ Key = "TopCash", Title = "TOP CASH", Color = Color3.fromRGB(70, 210, 90), X = -66 },
+		{ Key = "TopWins", Title = "TOP WINS", Color = Color3.fromRGB(255, 200, 40), X = -50 },
+		{ Key = "TopStreaks", Title = "TOP STREAKS", Color = Color3.fromRGB(255, 130, 40), X = 50 },
 	}
 	for _, s in ipairs(specs) do
 		local z = -90 -- behind the back row of tables (their mats end at z -73), clear of the wall at -108
@@ -1248,11 +1250,11 @@ local function buildLeaderboards(world: Folder)
 		end)
 	end
 
-	-- Giant logo billboard behind the towers
+	-- Giant logo billboard high above the back wall, behind and above the Pro Rooftop deck and its sign
 	local logo = part({
 		Name = "LogoBillboard",
 		Size = Vector3.new(70, 16, 1),
-		CFrame = CFrame.new(0, ROOF_Y + 44, -78),
+		CFrame = CFrame.new(0, ROOF_Y + 50, -106.4),
 		Color = Color3.fromRGB(24, 20, 50),
 		Parent = lf,
 	})
@@ -1267,8 +1269,8 @@ local function buildLeaderboards(world: Folder)
 	for _, side in ipairs({ -1, 1 }) do
 		part({
 			Name = "LogoPost",
-			Size = Vector3.new(2, 40, 2),
-			CFrame = CFrame.new(side * 30, ROOF_Y + 18, -78),
+			Size = Vector3.new(2, 50, 2),
+			CFrame = CFrame.new(side * 36, ROOF_Y + 25, -106.4),
 			Color = Color3.fromRGB(60, 64, 90),
 			Material = Enum.Material.Metal,
 			Parent = lf,
@@ -1811,6 +1813,7 @@ function WorldBuilderService.Init()
 	world.Parent = Workspace -- parent once (one replication burst)
 	buildSkyline(world)
 	buildStands(world)
+	CityDecor.Build(world)
 
 	DraftAndTableService.OnTableChanged(refreshTableBillboard)
 	for _, id in ipairs(DraftAndTableService.GetTableIds()) do

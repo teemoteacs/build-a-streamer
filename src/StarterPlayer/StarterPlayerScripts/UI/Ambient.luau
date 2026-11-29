@@ -49,11 +49,84 @@ function Ambient.Start()
 				continue
 			end
 			if e.Kind == "IB_Spin" then
-				part.CFrame = e.Base * CFrame.new(0, math.sin(t * 2 + e.Phase) * 0.6, 0) * CFrame.Angles(0, t * 2.2 + e.Phase, 0)
+				part.CFrame = e.Base
+					* CFrame.new(0, math.sin(t * 2 + e.Phase) * 0.6, 0)
+					* CFrame.Angles(0, t * 2.2 + e.Phase, 0)
 			elseif e.Kind == "IB_Bob" then
 				part.CFrame = e.Base * CFrame.new(0, math.sin(t * 1.6 + e.Phase) * 0.5, 0)
 			elseif e.Kind == "IB_Turntable" then
 				part.CFrame = e.Base * CFrame.Angles(0, t * 0.8, 0)
+			end
+		end
+	end)
+
+	-- City decor (CityDecor.luau): orbiting blimps/balloons/clouds, bobbing heart balloons, driving cars and
+	-- swaying searchlights. Few objects, all far away, so no distance culling here.
+	type ModelEntry = { Model: Model, Base: CFrame, Phase: number, Kind: string }
+	local models: { [Instance]: ModelEntry } = {}
+	local function addModel(kind: string, inst: Instance)
+		if models[inst] then
+			return
+		end
+		if inst:IsA("Model") then
+			models[inst] = { Model = inst, Base = inst:GetPivot(), Phase = math.random() * math.pi * 2, Kind = kind }
+		elseif inst:IsA("BasePart") then
+			local holder = Instance.new("Model") -- searchlight beams are single parts; track them through a CFrame
+			holder.Name = "_beam"
+			models[inst] = { Model = holder, Base = inst.CFrame, Phase = math.random() * math.pi * 2, Kind = kind }
+		end
+	end
+	for _, kind in ipairs({ "IB_Orbit", "IB_ModelBob", "IB_Drive", "IB_Searchlight" }) do
+		for _, inst in ipairs(CollectionService:GetTagged(kind)) do
+			addModel(kind, inst)
+		end
+		CollectionService:GetInstanceAddedSignal(kind):Connect(function(inst)
+			addModel(kind, inst)
+		end)
+		CollectionService:GetInstanceRemovedSignal(kind):Connect(function(inst)
+			models[inst] = nil
+		end)
+	end
+	local tm = 0
+	RunService.Heartbeat:Connect(function(dt)
+		tm += dt
+		for inst, e in pairs(models) do
+			if not inst.Parent then
+				models[inst] = nil
+				continue
+			end
+			if e.Kind == "IB_Orbit" then
+				local r = inst:GetAttribute("Radius") or 200
+				local h = inst:GetAttribute("Height") or 80
+				local a = (inst:GetAttribute("Angle") or 0) + tm * (inst:GetAttribute("Speed") or 0.02)
+				local bob = (inst:GetAttribute("Bob") or 0) * math.sin(tm * 0.6 + e.Phase)
+				local pos = Vector3.new(math.cos(a) * r, h + bob, math.sin(a) * r)
+				local dir = if (inst:GetAttribute("Speed") or 0) >= 0 then 1 else -1
+				local tangent = Vector3.new(-math.sin(a), 0, math.cos(a)) * dir
+				local heading = math.rad(inst:GetAttribute("HeadingYaw") or 90)
+				e.Model:PivotTo(CFrame.lookAt(pos, pos + tangent) * CFrame.Angles(0, heading, 0) * e.Base.Rotation)
+			elseif e.Kind == "IB_ModelBob" then
+				e.Model:PivotTo(
+					e.Base
+						* CFrame.new(0, math.sin(tm * 1.4 + e.Phase) * 0.8, 0)
+						* CFrame.Angles(0, math.sin(tm * 0.7 + e.Phase) * 0.25, 0)
+				)
+			elseif e.Kind == "IB_Drive" then
+				local span = inst:GetAttribute("Span") or 200
+				local along = inst:GetAttribute("Along") or 0
+				local speed = inst:GetAttribute("Speed") or 20
+				local x = (along + tm * speed + span) % (2 * span) - span
+				e.Model:PivotTo(e.Base * CFrame.new(0, 0, -(x - along)))
+			elseif e.Kind == "IB_Searchlight" and inst:IsA("BasePart") then
+				local pivot = inst:GetAttribute("Pivot")
+				if typeof(pivot) == "Vector3" then
+					local tilt = math.rad(22 + math.sin(tm * 0.5 + e.Phase) * 10)
+					inst.CFrame = CFrame.new(pivot)
+						* CFrame.Angles(0, tm * 0.35 + e.Phase, 0)
+						* CFrame.Angles(tilt, 0, 0)
+						* CFrame.Angles(0, 0, math.rad(90))
+						* CFrame.new(inst.Size.X / 2, 0, 0)
+				end
 			end
 		end
 	end)

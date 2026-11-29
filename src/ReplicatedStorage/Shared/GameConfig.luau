@@ -91,6 +91,19 @@ GameConfig.RARITY_COLORS = {
 GameConfig.ROLL = { Variance = 6, Min = 1, Max = 100 }
 
 -- Timing (seconds).
+-- Background props modelled in Blender (tools/blender/build_decor.py → assets/models/*.glb), uploaded as Model
+-- assets. 0 = not uploaded yet (CityDecor skips it). DECOR_FIX turns a model upright / facing the right way if the
+-- importer rotated it (degrees).
+GameConfig.DECOR_ASSETS = {
+	Blimp = 0,
+	Trophy = 0,
+	HotAirBalloon = 0,
+	Cloud = 0,
+	WaterTower = 0,
+	HeartBalloon = 0,
+}
+GameConfig.DECOR_FIX = {} :: { [string]: { Pitch: number?, Yaw: number? } }
+
 -- Lobby movement: double the Roblox default (16) so players get around the rooftop fast.
 GameConfig.PLAYER_WALK_SPEED = 32
 
