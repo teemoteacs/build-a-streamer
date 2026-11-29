@@ -34,9 +34,18 @@ local function grantProduct(player: Player, productKey: string): boolean
 			tokens[key] = (tonumber(tokens[key]) or 0) + n
 		end
 	end
+	if prod.Cash then
+		profile.Cash += prod.Cash
+	end
 	Remotes.GetEvent("RewardPopup"):FireClient(player, {
 		Title = "THANK YOU!",
-		Lines = { prod.Name, if prod.Tokens then "Ready to use in your next spin!" else "Equip it in SKINS / TITLES" },
+		Lines = {
+			prod.Name,
+			if prod.Cash
+				then string.format("+$%d added!", prod.Cash)
+				elseif prod.Tokens then "Ready to use in your next spin!"
+				else "Equip it in SKINS / TITLES",
+		},
 		Sound = "Daily",
 	})
 	DataService.SyncToClient(player)

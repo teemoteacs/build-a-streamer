@@ -216,6 +216,7 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 		Quests = { Color3.fromRGB(255, 220, 80), Color3.fromRGB(235, 150, 20), ICONS.Quests },
 		WinRoad = { Color3.fromRGB(255, 205, 70), Color3.fromRGB(225, 130, 20), ICONS.WinRoad },
 		Shop = { Color3.fromRGB(255, 95, 120), Color3.fromRGB(215, 30, 70), ICONS.Shop },
+		Cash = { Color3.fromRGB(120, 235, 110), Color3.fromRGB(30, 160, 60), "rbxassetid://126299816332417" },
 		Index = { Color3.fromRGB(110, 200, 255), Color3.fromRGB(35, 120, 230), ICONS.Index },
 		Crates = { Color3.fromRGB(190, 120, 255), Color3.fromRGB(110, 45, 210), ICONS.Crates },
 		Profile = { Color3.fromRGB(255, 120, 190), Color3.fromRGB(205, 50, 140), ICONS.Profile },
@@ -635,8 +636,10 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 			if category == "Passes" then
 				local i = 0
 				for key, info in pairs(GameConfig.DEV_PRODUCTS) do
-					i += 1
-					passRow("Product", key, info, i)
+					if not (info :: any).Cash then -- cash packs live in GET CASH (the HUD "+")
+						i += 1
+						passRow("Product", key, info, i)
+					end
 				end
 				for key, info in pairs(GameConfig.GAMEPASSES) do
 					i += 1
@@ -665,6 +668,76 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 		setShopTab = setTab
 		placeTabs(m.Body, 440)
 		refreshers.Shop = render
+	end
+
+	------------------------------------------------------------------------------------------ GET CASH (Robux cash packs)
+	do
+		local m = modal("Cash", "GET CASH", 1000, 500)
+		local cashLbl = txt(m.Body, "", 24, Color3.fromRGB(91, 255, 107), 3, Enum.TextXAlignment.Right)
+		place(cashLbl, 600, -6, 340, 30)
+		local note = txt(
+			m.Body,
+			"Cash buys chairs, titles and finishers. It never changes your stats.",
+			15,
+			Theme.Color.TextMuted,
+			2,
+			Enum.TextXAlignment.Left
+		)
+		place(note, 0, -2, 600, 22)
+		local TIER_COLORS = {
+			Color3.fromRGB(70, 150, 90),
+			Color3.fromRGB(60, 140, 200),
+			Color3.fromRGB(140, 90, 220),
+			Color3.fromRGB(220, 140, 40),
+			Color3.fromRGB(230, 70, 110),
+		}
+		local W, H, GAP = 180, 360, 12
+		for i, key in ipairs(GameConfig.CASH_PACK_ORDER) do
+			local info = (GameConfig.DEV_PRODUCTS :: any)[key]
+			local c = card(m.Body, TIER_COLORS[i])
+			place(c, (i - 1) * (W + GAP), 30, W, H)
+			local g = Instance.new("UIGradient")
+			g.Rotation = 90
+			g.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 170))
+			g.Parent = c
+			if info.Bonus then
+				local tag = txt(c, info.Bonus, 14, Color3.new(1, 1, 1), 2)
+				place(tag, 10, -12, W - 20, 26)
+				tag.BackgroundTransparency = 0
+				tag.BackgroundColor3 = Color3.fromRGB(235, 50, 70)
+				tag.ZIndex = Z + 6
+				local tc = Instance.new("UICorner")
+				tc.CornerRadius = UDim.new(0, 8)
+				tc.Parent = tag
+			end
+			local img = Instance.new("ImageLabel")
+			img.BackgroundTransparency = 1
+			img.Image = info.Icon or ""
+			img.ScaleType = Enum.ScaleType.Fit
+			img.ZIndex = Z + 4
+			img.Parent = c
+			place(img, 6, 18, W - 12, W - 12)
+			local nm = txt(c, info.Name, 20, Color3.new(1, 1, 1), 3)
+			place(nm, 4, W + 8, W - 8, 26)
+			local amt = txt(c, fmtCash(info.Cash or 0), 30, Color3.fromRGB(110, 255, 120), 4)
+			place(amt, 4, W + 34, W - 8, 38)
+			local b = UIKit.Button({
+				Color = "Gold",
+				Label = "R$ " .. tostring(info.PriceRobux),
+				Width = W - 24,
+				Height = 54,
+				Parent = c,
+				ZIndex = Z + 5,
+				OnActivated = function()
+					Remotes.GetEvent("PromptPurchase"):FireServer({ Kind = "Product", Key = key })
+					UIKit.Play("Click")
+				end,
+			})
+			b.Root.Position = UDim2.fromOffset(12, H - 66)
+		end
+		refreshers.Cash = function()
+			cashLbl.Text = "YOU HAVE " .. fmtCash(profile.Cash or 0)
+		end
 	end
 
 	------------------------------------------------------------------------------------------ INDEX (collection)

@@ -226,6 +226,9 @@ export type DevProductInfo = {
 	IsRandom: boolean,
 	Grants: { string },
 	Tokens: { [string]: number }?, -- power-up tokens added to the profile (Reroll / Reveal / SeeBest / Swap / Steal)
+	Cash: number?, -- cash added to the profile (cash packs)
+	Icon: string?, -- shop art
+	Bonus: string?, -- shop tag, e.g. "+12% BONUS"
 }
 -- Power-up packs. Set each Id to the developer product you create in Creator Hub (Monetization > Developer
 -- Products) with the same price. Id 0 = not on sale on a live server (Studio grants it free for testing).
@@ -256,6 +259,29 @@ local DEV_PRODUCTS: { [string]: DevProductInfo } = {
 	Power_Steal = powerPack("Steal x2", 29, "Steal", 2),
 	Power_Shuffle = powerPack("Shuffle x3", 15, "Shuffle", 3),
 }
+-- Cash packs (the HUD "+" button). Cash only buys cosmetics, so packs never make anyone stronger in a match.
+-- Base rate ~24 cash per Robux with a small bonus on bigger packs; a 1v1 win pays 150, so the top pack is
+-- roughly 100 wins and buys a couple of rare cosmetics, not the whole shop.
+-- Set each Id to the developer product you create in Creator Hub (same price). Id 0 = Studio test grant only.
+local function cashPack(name: string, price: number, cash: number, icon: string, bonus: string?): DevProductInfo
+	return {
+		Id = 0,
+		PriceRobux = price,
+		Name = name,
+		Description = string.format("+$%s cash for cosmetics.", tostring(cash)),
+		IsRandom = false,
+		Grants = {},
+		Cash = cash,
+		Icon = icon,
+		Bonus = bonus,
+	}
+end
+DEV_PRODUCTS.Cash_1 = cashPack("Pocket Cash", 25, 600, "rbxassetid://110219273582293", nil)
+DEV_PRODUCTS.Cash_2 = cashPack("Cash Bundle", 59, 1500, "rbxassetid://79784701334737", "+6% BONUS")
+DEV_PRODUCTS.Cash_3 = cashPack("Cash Pile", 119, 3200, "rbxassetid://126299816332417", "+12% BONUS")
+DEV_PRODUCTS.Cash_4 = cashPack("Money Bag", 249, 7000, "rbxassetid://132036320392227", "+17% BONUS")
+DEV_PRODUCTS.Cash_5 = cashPack("Treasure Chest", 499, 15000, "rbxassetid://87992090111773", "+25% BEST VALUE")
+GameConfig.CASH_PACK_ORDER = { "Cash_1", "Cash_2", "Cash_3", "Cash_4", "Cash_5" }
 GameConfig.DEV_PRODUCTS = DEV_PRODUCTS
 
 -- In-match power-ups run on tokens. Tokens come from Robux packs (ProductKey), plus a few earned ones

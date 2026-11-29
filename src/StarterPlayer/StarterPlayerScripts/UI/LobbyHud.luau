@@ -347,7 +347,7 @@ function LobbyHud.new(playerGui: PlayerGui, callbacks: Callbacks): Hud
 		LayoutOrder = 3,
 		Parent = cashRow,
 		OnActivated = function()
-			callbacks.OnOpen("Shop")
+			callbacks.OnOpen("Cash") -- Robux cash packs (GET CASH)
 		end,
 	})
 
