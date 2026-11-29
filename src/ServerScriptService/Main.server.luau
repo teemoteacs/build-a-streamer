@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
+local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 local Remotes = require(ReplicatedStorage.Shared.Remotes)
 
 local ComplianceAndAnalytics = require(script.Parent.Services.ComplianceAndAnalytics)
@@ -83,7 +84,19 @@ local function grantClipItBazookaIfOwned(player: Player)
 	tool.Parent = backpack
 end
 
+local function applyWalkSpeed(character: Model)
+	local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
+	if humanoid then
+		humanoid.WalkSpeed = GameConfig.PLAYER_WALK_SPEED
+	end
+end
+
 local function onPlayerAdded(player: Player)
+	-- Hooked before the save loads (that can take seconds), so the first spawn is fast too.
+	player.CharacterAdded:Connect(applyWalkSpeed)
+	if player.Character then
+		task.spawn(applyWalkSpeed, player.Character)
+	end
 	ComplianceAndAnalytics.LoadPlayerPolicy(player)
 	DataService.LoadPlayer(player)
 	MonetizationService.CheckPassesOnJoin(player)

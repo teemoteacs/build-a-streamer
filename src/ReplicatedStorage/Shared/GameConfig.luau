@@ -91,6 +91,9 @@ GameConfig.RARITY_COLORS = {
 GameConfig.ROLL = { Variance = 6, Min = 1, Max = 100 }
 
 -- Timing (seconds).
+-- Lobby movement: double the Roblox default (16) so players get around the rooftop fast.
+GameConfig.PLAYER_WALK_SPEED = 32
+
 GameConfig.TIMING = {
 	BotBackfill1v1Seconds = 6,
 	BotBackfill4PSeconds = 10,

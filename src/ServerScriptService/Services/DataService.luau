@@ -574,6 +574,15 @@ function DataService.LoadPlayer(player: Player)
 			end
 			task.wait(1.5)
 		end
+		if not claimed and RunService:IsStudio() and not lockedElsewhere then
+			-- Studio play-test without "Enable Studio Access to API Services": play on a throwaway profile that never
+			-- saves, instead of kicking. Live servers still kick so a real save is never overwritten.
+			warn("[DataService] DataStore unavailable in Studio; using a temporary profile (nothing will be saved).")
+			store = nil
+			legacyStore = nil
+			claimed = true
+			loadedData = nil
+		end
 		if not claimed then
 			player:Kick(
 				if lockedElsewhere

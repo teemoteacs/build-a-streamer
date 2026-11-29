@@ -1260,7 +1260,13 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 	-- Rival card spins like yours (assigned after playReel below)
 	local oppCardKey = ""
 	local oppSpinning = false
-	local spinOpp: (card: any) -> () = function(_card: any) end
+	local spinOpp: (card: any, duration: number, pause: number) -> () = function(_card: any, _d: number, _p: number) end
+	local reelDuration: (id: string) -> number = function(_id: string): number
+		return 1
+	end
+	local roundTiming: (state: any) -> (number, number) = function(_state: any): (number, number)
+		return 1, 0
+	end
 
 	local function paintSlots(state: any)
 		local me = seatsById(state)[state.MySeatId]
@@ -1372,7 +1378,8 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 				else ""
 			if key ~= "" and key ~= oppCardKey then
 				oppCardKey = key
-				task.spawn(spinOpp, oc)
+				local d, p = roundTiming(state)
+				task.spawn(spinOpp, oc, d, p)
 			elseif not oppSpinning then
 				setCardIdentity(oppCard, if oc then oc.Id else nil)
 			end
@@ -1418,19 +1425,41 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 		table.insert(allIds, id)
 	end
 
-	local function playReel(card: any, isNew: boolean, short: boolean)
-		reeling = true
-		local rarity = rarityOf(card.Id)
-		local rank = RARITY_RANK[rarity] or 1
+	reelDuration = function(id: string): number
+		local rank = RARITY_RANK[rarityOf(id)] or 1
 		local anim = GameConfig.ANIM
-		local duration = if rank >= 5
+		return if rank >= 5
 			then anim.ReelSecondsLegendary + 0.3
 			elseif rank >= 4 then anim.ReelSecondsLegendary
 			elseif rank >= 3 then anim.ReelSecondsRare
 			else anim.ReelSeconds
-		if short then
-			duration *= 0.6
+	end
+	-- Both cards of a round spin for the same time (the longer of the two) so they land together.
+	roundTiming = function(state: any): (number, number)
+		local dur, maxRank = 0, 0
+		local me = seatsById(state)[state.MySeatId]
+		local opp = rivals(state)[focusedOpp]
+		for _, seat in ipairs({ me, opp }) do
+			local c = seat and seat.CurrentCard
+			if c then
+				dur = math.max(dur, reelDuration(c.Id))
+				maxRank = math.max(maxRank, RARITY_RANK[rarityOf(c.Id)] or 1)
+			end
 		end
+		return math.max(dur, GameConfig.ANIM.ReelSeconds), if maxRank >= 4 then 0.25 else 0
+	end
+
+	local function playReel(card: any, isNew: boolean, short: boolean, syncDuration: number?, syncPause: number?)
+		reeling = true
+		local rarity = rarityOf(card.Id)
+		local rank = RARITY_RANK[rarity] or 1
+		local duration = syncDuration or reelDuration(card.Id)
+		if short then
+			duration = reelDuration(card.Id) * 0.6
+		end
+		local endPause = if short
+			then (if rank >= 4 then 0.25 else 0)
+			else (syncPause or (if rank >= 4 then 0.25 else 0))
 		myCard.NewBadge.Visible = false
 		newFlame.Visible = false
 		newBanner.Visible = false
@@ -1500,9 +1529,9 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 		myCard.Name.Visible = true
 		myCard.Stroke.Thickness = 2
 		myCard.Stroke.Color = INK
-		if rank >= 4 then
+		if endPause > 0 then
 			myCard.Portrait:SetSilhouette(true)
-			task.wait(0.25)
+			task.wait(endPause)
 		end
 		setCardIdentity(myCard, card.Id)
 		revealFx(myCard, rarity)
@@ -1530,15 +1559,13 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 	end
 
 	-- Same sliding reel on the rival's card (no sounds, so only your own spin ticks).
-	spinOpp = function(card: any)
+	spinOpp = function(card: any, duration: number, endPause: number)
 		oppSpinning = true
 		local rarity = rarityOf(card.Id)
-		local rank = RARITY_RANK[rarity] or 1
-		local anim = GameConfig.ANIM
-		local duration = if rank >= 4
-			then anim.ReelSecondsLegendary
-			elseif rank >= 3 then anim.ReelSecondsRare
-			else anim.ReelSeconds
+		-- same start beat as your own reel (silhouette flash), so both cards start and stop together
+		oppCard.Portrait:SetSilhouette(true)
+		task.wait(0.2)
+		oppCard.Portrait:SetSilhouette(false)
 		local art = oppCard.Portrait.Root.Parent :: Frame
 		local reel = Instance.new("Frame")
 		reel.Name = "Reel"
@@ -1589,6 +1616,11 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 		reel:Destroy()
 		oppCard.Portrait.Root.Visible = true
 		oppCard.Name.Visible = true
+		if endPause > 0 then
+			oppCard.Portrait:SetSilhouette(true)
+			task.wait(endPause)
+			oppCard.Portrait:SetSilhouette(false)
+		end
 		setCardIdentity(oppCard, card.Id)
 		local color = (Theme.Rarity :: any)[rarity] or Color3.new(1, 1, 1)
 		oppCard.Flash.BackgroundColor3 = color
@@ -1679,7 +1711,8 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 					and string.split(displayedCardKey, ":")[1] == tostring(state.Round)
 				displayedCardKey = key
 				task.spawn(function()
-					playReel(card, state.IsCurrentCardNew == true, rerolled)
+					local d, p = roundTiming(state)
+					playReel(card, state.IsCurrentCardNew == true, rerolled, d, p)
 					if current then
 						paintSlots(current)
 						renderActions(current)
