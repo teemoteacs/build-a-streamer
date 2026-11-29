@@ -1795,7 +1795,7 @@ function WorldBuilderService.Init()
 	if oldBase then
 		oldBase:Destroy()
 	end
-	for _, legacy in ipairs({ "CreatorPlazaWorld", "InfluencerCity" }) do
+	for _, legacy in ipairs({ "CreatorPlazaWorld", "InfluencerCity", "InfluencerCity_Preview" }) do
 		local old = Workspace:FindFirstChild(legacy)
 		if old then
 			old:Destroy()
@@ -1821,6 +1821,34 @@ function WorldBuilderService.Init()
 	end
 	LeaderboardService.OnUpdated(refreshLeaderboards)
 	refreshLeaderboards(LeaderboardService.GetBoards())
+end
+
+-- Studio Edit-mode preview (driven by the "IB Map Preview" plugin): builds the same geometry into
+-- Workspace.InfluencerCity_Preview without starting any game systems. Init() deletes that folder when the game runs,
+-- so a forgotten preview never doubles the map in Play or on live servers.
+function WorldBuilderService.BuildPreview(): Folder
+	WorldBuilderService.ClearPreview()
+	setupLighting()
+	local world = Instance.new("Folder")
+	world.Name = "InfluencerCity_Preview"
+	buildRooftop(world)
+	buildSpawn(world)
+	buildTables(world)
+	buildLeaderboards(world)
+	buildProRooftop(world)
+	buildProps(world)
+	world.Parent = Workspace
+	buildSkyline(world)
+	buildStands(world)
+	CityDecor.Build(world)
+	return world
+end
+
+function WorldBuilderService.ClearPreview()
+	local old = Workspace:FindFirstChild("InfluencerCity_Preview")
+	if old then
+		old:Destroy()
+	end
 end
 
 return WorldBuilderService

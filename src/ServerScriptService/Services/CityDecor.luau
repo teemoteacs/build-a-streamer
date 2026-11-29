@@ -450,6 +450,8 @@ local function orbit(m: Model, radius: number, height: number, speed: number, an
 	m:SetAttribute("Speed", speed)
 	m:SetAttribute("Angle", angle)
 	m:SetAttribute("Bob", bob)
+	-- start at its spot on the orbit (clients animate from here; Edit-mode previews show it in place)
+	m:PivotTo(CFrame.new(math.cos(angle) * radius, height, math.sin(angle) * radius) * m:GetPivot().Rotation)
 	CollectionService:AddTag(m, "IB_Orbit")
 end
 
