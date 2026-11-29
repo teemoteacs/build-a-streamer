@@ -1169,7 +1169,7 @@ local function buildLeaderboards(world: Folder)
 		{ Key = "TopStreaks", Title = "TOP STREAKS", Color = Color3.fromRGB(255, 130, 40), X = 17 },
 	}
 	for _, s in ipairs(specs) do
-		local z = -66
+		local z = -90 -- behind the back row of tables (their mats end at z -73), clear of the wall at -108
 		local base = part({
 			Name = s.Key .. "_Base",
 			Size = Vector3.new(14, 3, 6),
