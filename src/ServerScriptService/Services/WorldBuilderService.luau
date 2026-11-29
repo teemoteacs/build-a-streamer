@@ -285,11 +285,20 @@ local function buildSkyline(world: Folder)
 		end
 		-- Every third tower gets a facing billboard
 		if idx % 3 == 0 then
-			local facing = (Vector3.new(0, 0, 0) - Vector3.new(pos.X, 0, pos.Z)).Unit
-			local bbPos = Vector3.new(pos.X, math.min(h - 30, 40) - 4, pos.Z) + facing * (math.max(w, d) / 2 + 0.6)
+			-- Mount flat on the tower face that points most toward the plaza (towers are axis-aligned boxes), sized
+			-- to that face, so a board never sticks out of its tower into a neighbour.
+			local toCentre = Vector3.new(-pos.X, 0, -pos.Z)
+			local facing, faceHalf, faceLen
+			if math.abs(toCentre.X) > math.abs(toCentre.Z) then
+				facing, faceHalf, faceLen = Vector3.new(math.sign(toCentre.X), 0, 0), w / 2, d
+			else
+				facing, faceHalf, faceLen = Vector3.new(0, 0, math.sign(toCentre.Z)), d / 2, w
+			end
+			local bbW = math.min(26, faceLen - 3)
+			local bbPos = Vector3.new(pos.X, math.min(h - 30, 40) - 4, pos.Z) + facing * (faceHalf + 0.55) -- clear of the window bands (+0.2)
 			local board = part({
 				Name = "Billboard",
-				Size = Vector3.new(26, 12, 0.6),
+				Size = Vector3.new(bbW, bbW * 12 / 26, 0.6),
 				CFrame = CFrame.lookAt(bbPos, bbPos + facing),
 				Color = Color3.fromRGB(20, 20, 30),
 				Parent = sky,
@@ -1160,21 +1169,22 @@ local function buildTables(world: Folder)
 end
 
 ---------------------------------------------------------------------------------------------------- leaderboards
-local boardLabels: { [string]: { TextLabel } } = {}
+local boardLabels: { [string]: { { Name: TextLabel, Value: TextLabel } } } = {}
 
 local function buildLeaderboards(world: Folder)
 	local lf = folder("Leaderboards", world)
 	local specs = {
-		-- Back corners, either side of the raised Pro Rooftop deck (x ±40, z -105..-75): never under or through it.
-		{ Key = "TopCash", Title = "TOP CASH", Color = Color3.fromRGB(70, 210, 90), X = -66 },
-		{ Key = "TopWins", Title = "TOP WINS", Color = Color3.fromRGB(255, 200, 40), X = -50 },
-		{ Key = "TopStreaks", Title = "TOP STREAKS", Color = Color3.fromRGB(255, 130, 40), X = 50 },
+		-- Side by side in the back-left corner, beside the raised Pro Rooftop deck (x ±40, z -105..-75).
+		-- 13.2-stud pitch: x -80.4 .. -40.6, clear of the deck and the west wall.
+		{ Key = "TopCash", Title = "TOP CASH", Color = Color3.fromRGB(70, 210, 90), X = -73.8 },
+		{ Key = "TopWins", Title = "TOP WINS", Color = Color3.fromRGB(255, 200, 40), X = -60.6 },
+		{ Key = "TopStreaks", Title = "TOP STREAKS", Color = Color3.fromRGB(255, 130, 40), X = -47.4 },
 	}
 	for _, s in ipairs(specs) do
 		local z = -90 -- behind the back row of tables (their mats end at z -73), clear of the wall at -108
 		local base = part({
 			Name = s.Key .. "_Base",
-			Size = Vector3.new(14, 3, 6),
+			Size = Vector3.new(12.4, 3, 6),
 			CFrame = CFrame.new(s.X, ROOF_Y + 1.5, z),
 			Color = Color3.fromRGB(40, 44, 70),
 			Parent = lf,
@@ -1186,7 +1196,7 @@ local function buildLeaderboards(world: Folder)
 			part({
 				Name = "Pillar",
 				Size = Vector3.new(1.4, pillarH, 1.4),
-				CFrame = CFrame.new(s.X + side * 6.3, ROOF_Y + 3 + pillarH / 2, z),
+				CFrame = CFrame.new(s.X + side * 5.6, ROOF_Y + 3 + pillarH / 2, z),
 				Color = frameColor,
 				Material = Enum.Material.Neon,
 				Parent = lf,
@@ -1194,14 +1204,14 @@ local function buildLeaderboards(world: Folder)
 		end
 		local screen = part({
 			Name = s.Key .. "_Screen",
-			Size = Vector3.new(11.2, 24, 0.8),
+			Size = Vector3.new(9.8, 24, 0.8),
 			CFrame = CFrame.new(s.X, ROOF_Y + 3 + 13, z),
 			Color = Color3.fromRGB(24, 20, 50),
 			Parent = lf,
 		})
 		local header = part({
 			Name = s.Key .. "_Header",
-			Size = Vector3.new(14.6, 3.4, 1.2),
+			Size = Vector3.new(12.8, 3.4, 1.2),
 			CFrame = CFrame.new(s.X, ROOF_Y + 3 + pillarH - 1, z),
 			Color = frameColor,
 			Parent = lf,
@@ -1223,16 +1233,30 @@ local function buildLeaderboards(world: Folder)
 		layout.Padding = UDim.new(0, 6)
 		layout.Parent = list
 		local labels = {}
+		-- Each row: rank | name (cut with "…" if long) | value, at fixed sizes, so text never wraps or spills.
+		local function cell(row: Frame, x: UDim, w: UDim, align: Enum.TextXAlignment, size: number): TextLabel
+			local t = Instance.new("TextLabel")
+			t.BackgroundTransparency = 1
+			t.Position = UDim2.new(x, UDim.new(0, 0))
+			t.Size = UDim2.new(w, UDim.new(1, 0))
+			t.Font = FONT
+			t.TextSize = size
+			t.TextColor3 = Color3.new(1, 1, 1)
+			t.TextXAlignment = align
+			t.TextTruncate = Enum.TextTruncate.AtEnd
+			t.Text = ""
+			local s2 = Instance.new("UIStroke")
+			s2.Color = INK
+			s2.Thickness = 2
+			s2.Parent = t
+			t.Parent = row
+			return t
+		end
 		for i = 1, 10 do
-			local row = Instance.new("TextLabel")
+			local row = Instance.new("Frame")
 			row.Size = UDim2.new(1, 0, 0.094, 0)
 			row.BackgroundColor3 = if i <= 3 then frameColor else Color3.fromRGB(54, 48, 96)
 			row.BackgroundTransparency = if i <= 3 then 0.1 else 0.2
-			row.TextColor3 = Color3.new(1, 1, 1)
-			row.Font = FONT
-			row.TextScaled = true
-			row.TextXAlignment = Enum.TextXAlignment.Left
-			row.Text = string.format("  #%d  …", i)
 			row.Parent = list
 			local c = Instance.new("UICorner")
 			c.CornerRadius = UDim.new(0, 10)
@@ -1240,9 +1264,13 @@ local function buildLeaderboards(world: Folder)
 			local st = Instance.new("UIStroke")
 			st.Color = INK
 			st.Thickness = 2
-			st.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
 			st.Parent = row
-			table.insert(labels, row)
+			local rank = cell(row, UDim.new(0, 8), UDim.new(0, 46), Enum.TextXAlignment.Left, 30)
+			rank.Text = "#" .. i
+			local nameLbl = cell(row, UDim.new(0, 54), UDim.new(1, -150), Enum.TextXAlignment.Left, 22)
+			nameLbl.Text = "—"
+			local valueLbl = cell(row, UDim.new(1, -94), UDim.new(0, 88), Enum.TextXAlignment.Right, 24)
+			table.insert(labels, { Name = nameLbl, Value = valueLbl })
 		end
 		boardLabels[s.Key] = labels
 		prompt(base, "View", "Leaderboards", function(player)
@@ -1295,9 +1323,8 @@ local function refreshLeaderboards(boards: LeaderboardService.Boards)
 		local rows = boards[key] or {}
 		for i, lbl in ipairs(labels) do
 			local r = rows[i]
-			lbl.Text = if r
-				then string.format("  #%d  %s  ·  %s", i, string.sub(r.Name, 1, 16), fmtValue(key, r.Value))
-				else string.format("  #%d  —", i)
+			lbl.Name.Text = if r then r.Name else "—"
+			lbl.Value.Text = if r then fmtValue(key, r.Value) else ""
 		end
 	end
 end
@@ -1333,41 +1360,93 @@ local function buildStands(world: Folder)
 		openModal(player, "Shop")
 	end)
 
-	-- DAILY gift (near spawn, west)
+	-- DAILY gift (near spawn, west): the detailed Blender gift (or a part-built fallback) floats, bobs and spins
+	-- above a glowing pad, with sparkles and a soft light. An invisible box holds the prompt and the label.
+	local GIFT_POS = Vector3.new(-26, ROOF_Y, 74)
 	local gift = part({
 		Name = "DailyGift",
-		Size = Vector3.new(7, 7, 7),
-		CFrame = CFrame.new(-26, ROOF_Y + 4, 74),
+		Size = Vector3.new(7, 8, 7),
+		CFrame = CFrame.new(GIFT_POS + Vector3.new(0, 6, 0)),
 		Color = Color3.fromRGB(150, 70, 255),
+		Transparency = 1,
+		CanCollide = false,
 		Parent = sf,
 	})
-	part({
-		Name = "RibbonA",
-		Size = Vector3.new(7.2, 7.2, 1.4),
-		CFrame = gift.CFrame,
-		Color = Color3.fromRGB(255, 210, 50),
-		Parent = sf,
-	})
-	part({
-		Name = "RibbonB",
-		Size = Vector3.new(1.4, 7.2, 7.2),
-		CFrame = gift.CFrame,
-		Color = Color3.fromRGB(255, 210, 50),
-		Parent = sf,
-	})
-	CollectionService:AddTag(gift, "IB_Bob")
-	for _, ribbonName in ipairs({ "RibbonA", "RibbonB" }) do
-		local ribbon = sf:FindFirstChild(ribbonName) :: BasePart?
-		if ribbon then
-			ribbon.Name = "DailyGift_" .. ribbonName
-			ribbon.Anchored = false
-			ribbon.CanCollide = false
-			local w = Instance.new("WeldConstraint")
-			w.Part0 = gift
-			w.Part1 = ribbon
-			w.Parent = ribbon
+	local giftModel = CityDecor.PlaceMesh("DailyGift", sf, GIFT_POS + Vector3.new(0, 2.5, 0), 8, math.rad(30))
+	if not giftModel then
+		local fallback = Instance.new("Model")
+		fallback.Name = "DailyGift"
+		local body = part({
+			Name = "Body",
+			Size = Vector3.new(6, 6, 6),
+			CFrame = CFrame.new(GIFT_POS + Vector3.new(0, 5.5, 0)),
+			Color = Color3.fromRGB(150, 70, 255),
+			Parent = fallback,
+		})
+		for _, sz in ipairs({ Vector3.new(6.2, 6.2, 1.2), Vector3.new(1.2, 6.2, 6.2) }) do
+			part({
+				Name = "Ribbon",
+				Size = sz,
+				CFrame = body.CFrame,
+				Color = Color3.fromRGB(255, 210, 50),
+				Parent = fallback,
+			})
+		end
+		fallback.Parent = sf
+		giftModel = fallback
+	end
+	assert(giftModel, "gift")
+	giftModel.WorldPivot = CFrame.new(giftModel:GetBoundingBox().Position) -- spin about its centre
+	for _, d in ipairs(giftModel:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.CanCollide = false
 		end
 	end
+	CollectionService:AddTag(giftModel, "IB_GiftFloat")
+	-- glowing pad on the floor
+	part({
+		Name = "GiftPad",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(0.3, 9, 9),
+		CFrame = CFrame.new(GIFT_POS + Vector3.new(0, 0.2, 0)) * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(190, 110, 255),
+		Material = Enum.Material.Neon,
+		Transparency = 0.35,
+		CanCollide = false,
+		Parent = sf,
+	})
+	-- sparkles + rising stars + light, emitted from the invisible box so they follow the gift area
+	local sparkle = Instance.new("ParticleEmitter")
+	sparkle.Name = "Sparkles"
+	sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	sparkle.Color = ColorSequence.new(Color3.fromRGB(255, 230, 120), Color3.fromRGB(220, 150, 255))
+	sparkle.LightEmission = 1
+	sparkle.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 0) })
+	sparkle.Transparency = NumberSequence.new(0.1, 1)
+	sparkle.Lifetime = NumberRange.new(1.2, 2)
+	sparkle.Rate = 14
+	sparkle.Speed = NumberRange.new(1, 3)
+	sparkle.SpreadAngle = Vector2.new(180, 180)
+	sparkle.RotSpeed = NumberRange.new(-90, 90)
+	sparkle.Parent = gift
+	local stars = Instance.new("ParticleEmitter")
+	stars.Name = "RisingStars"
+	stars.Texture = "rbxasset://textures/particles/star_main.dds"
+	stars.Color = ColorSequence.new(Color3.fromRGB(255, 215, 80))
+	stars.LightEmission = 0.8
+	stars.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(1, 0.2) })
+	stars.Transparency = NumberSequence.new(0, 1)
+	stars.Lifetime = NumberRange.new(1.5, 2.5)
+	stars.Rate = 5
+	stars.Speed = NumberRange.new(2, 4)
+	stars.EmissionDirection = Enum.NormalId.Top
+	stars.SpreadAngle = Vector2.new(25, 25)
+	stars.Parent = gift
+	local glow = Instance.new("PointLight")
+	glow.Color = Color3.fromRGB(210, 140, 255)
+	glow.Brightness = 2
+	glow.Range = 14
+	glow.Parent = gift
 	local giftBB = billboard(gift, UDim2.fromOffset(220, 60), Vector3.new(0, 6.5, 0), 90)
 	bbLabel(giftBB, "🎁 FREE DAILY", Color3.fromRGB(255, 230, 90), UDim2.fromScale(1, 1), UDim2.new(), 3)
 	prompt(gift, "Claim", "Daily Rewards", function(player)
@@ -1390,13 +1469,17 @@ local function buildStands(world: Folder)
 		Color3.fromRGB(240, 140, 30),
 		24
 	)
-	part({
-		Name = "QuestPost",
-		Size = Vector3.new(1, 5, 1),
-		CFrame = CFrame.new(26, ROOF_Y + 2.5, 74),
-		Color = Color3.fromRGB(120, 80, 50),
-		Parent = sf,
-	})
+	-- two legs behind the board (its text faces Front = -Z, so the back is +Z), never through the sign
+	for _, sx in ipairs({ -4.2, 4.2 }) do
+		local legCF = questBoard.CFrame * CFrame.new(sx, -1, 0.75)
+		part({
+			Name = "QuestPost",
+			Size = Vector3.new(0.7, 7, 0.7),
+			CFrame = CFrame.new(legCF.Position.X, ROOF_Y + 3.5, legCF.Position.Z) * questBoard.CFrame.Rotation,
+			Color = Color3.fromRGB(120, 80, 50),
+			Parent = sf,
+		})
+	end
 	prompt(questBoard, "Open", "Quests", function(player)
 		openModal(player, "Quests")
 	end)
@@ -1586,102 +1669,7 @@ end
 ---------------------------------------------------------------------------------------------------- props
 local function buildProps(world: Folder)
 	local pf = folder("Props", world)
-	-- Collectible cash coins at hand height along the walkway edges (spun + bobbed client-side).
-	-- Touch one: +$COIN_CASH (server), it vanishes and respawns after COIN_RESPAWN seconds.
-	local COIN_CASH, COIN_RESPAWN = 10, 40
-	local coinSpots = {
-		Vector3.new(-10, 3.2, 62),
-		Vector3.new(10, 3.2, 48),
-		Vector3.new(-10, 3.2, 34),
-		Vector3.new(10, 3.2, 20),
-		Vector3.new(-10, 3.2, 6),
-		Vector3.new(10, 3.2, -8),
-		Vector3.new(-10, 3.2, -22),
-		Vector3.new(10, 3.2, -36),
-	}
-	for _, pos in ipairs(coinSpots) do
-		local coin = part({
-			Name = "CashCoin",
-			Size = Vector3.new(0.45, 2.6, 2.6),
-			CFrame = CFrame.new(pos + Vector3.new(0, ROOF_Y, 0)),
-			Color = Color3.fromRGB(255, 196, 40),
-			Material = Enum.Material.Metal,
-			Shape = Enum.PartType.Cylinder,
-			Parent = pf,
-			CanCollide = false,
-		})
-		coin.CanTouch = true
-		coin.Reflectance = 0.15
-		-- "$" stamped on both faces of the disc
-		for _, face in ipairs({ Enum.NormalId.Right, Enum.NormalId.Left }) do
-			local sg = Instance.new("SurfaceGui")
-			sg.Face = face
-			sg.CanvasSize = Vector2.new(200, 200)
-			sg.LightInfluence = 0.4
-			sg.Parent = coin
-			local rim = Instance.new("Frame")
-			rim.AnchorPoint = Vector2.new(0.5, 0.5)
-			rim.Position = UDim2.fromScale(0.5, 0.5)
-			rim.Size = UDim2.fromScale(0.78, 0.78)
-			rim.BackgroundColor3 = Color3.fromRGB(255, 225, 90)
-			rim.Parent = sg
-			local rc = Instance.new("UICorner")
-			rc.CornerRadius = UDim.new(0.5, 0)
-			rc.Parent = rim
-			local rs = Instance.new("UIStroke")
-			rs.Color = Color3.fromRGB(200, 130, 10)
-			rs.Thickness = 8
-			rs.Parent = rim
-			local d = Instance.new("TextLabel")
-			d.BackgroundTransparency = 1
-			d.Size = UDim2.fromScale(1, 1)
-			d.Text = "$"
-			d.Font = Enum.Font.FredokaOne
-			d.TextScaled = true
-			d.TextColor3 = Color3.fromRGB(205, 135, 15)
-			d.Parent = rim
-		end
-		local glow = Instance.new("PointLight")
-		glow.Color = Color3.fromRGB(255, 210, 80)
-		glow.Range = 8
-		glow.Brightness = 1.2
-		glow.Parent = coin
-		CollectionService:AddTag(coin, "IB_Spin")
-
-		local available = true
-		coin.Touched:Connect(function(hit)
-			if not available then
-				return
-			end
-			local char = hit:FindFirstAncestorOfClass("Model")
-			local player = char and Players:GetPlayerFromCharacter(char)
-			local profile = player and DataService.GetProfile(player)
-			if not player or not profile then
-				return
-			end
-			available = false
-			profile.Cash += COIN_CASH
-			DataService.SyncToClient(player)
-			DataService.Toast(player, string.format("+$%d", COIN_CASH), "Cash")
-			coin.Transparency = 1
-			glow.Enabled = false
-			for _, sg in ipairs(coin:GetChildren()) do
-				if sg:IsA("SurfaceGui") then
-					sg.Enabled = false
-				end
-			end
-			task.delay(COIN_RESPAWN, function()
-				coin.Transparency = 0
-				glow.Enabled = true
-				for _, sg in ipairs(coin:GetChildren()) do
-					if sg:IsA("SurfaceGui") then
-						sg.Enabled = true
-					end
-				end
-				available = true
-			end)
-		end)
-	end
+	-- (Collectible cash coins removed 2026-11-30: too easy a source of cash.)
 	-- Stat orbs above the walkway entrance (the six stat colours)
 	for i, stat in ipairs(GameConfig.STAT_ORDER) do
 		local meta = (GameConfig.STAT_META :: any)[stat]

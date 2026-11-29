@@ -76,7 +76,7 @@ function Ambient.Start()
 			models[inst] = { Model = holder, Base = inst.CFrame, Phase = math.random() * math.pi * 2, Kind = kind }
 		end
 	end
-	for _, kind in ipairs({ "IB_Orbit", "IB_ModelBob", "IB_Drive", "IB_Searchlight" }) do
+	for _, kind in ipairs({ "IB_Orbit", "IB_ModelBob", "IB_Drive", "IB_Searchlight", "IB_GiftFloat" }) do
 		for _, inst in ipairs(CollectionService:GetTagged(kind)) do
 			addModel(kind, inst)
 		end
@@ -110,6 +110,13 @@ function Ambient.Start()
 					e.Base
 						* CFrame.new(0, math.sin(tm * 1.4 + e.Phase) * 0.8, 0)
 						* CFrame.Angles(0, math.sin(tm * 0.7 + e.Phase) * 0.25, 0)
+				)
+			elseif e.Kind == "IB_GiftFloat" then
+				-- daily gift: floats, bobs up and down and turns slowly
+				e.Model:PivotTo(
+					e.Base
+						* CFrame.new(0, math.sin(tm * 1.8) * 1.0, 0)
+						* CFrame.Angles(0, tm * 0.6, math.sin(tm * 1.1) * 0.05)
 				)
 			elseif e.Kind == "IB_Drive" then
 				local span = inst:GetAttribute("Span") or 200

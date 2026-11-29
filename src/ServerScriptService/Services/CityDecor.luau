@@ -65,6 +65,68 @@ end
 ---------------------------------------------------------------------------------------------------- mesh templates
 local templates: { [string]: Model | false } = {}
 
+-- Colours for parts named "<Model>__<Key>__<n>" (blender/build_decor2.py names every mesh this way, because
+-- Studio's Import 3D keeps mesh names but drops material colours). Keys in NEON glow.
+local PALETTE: { [string]: Color3 } = {
+	Purple = Color3.fromRGB(150, 70, 255),
+	PurpleDark = Color3.fromRGB(105, 40, 200),
+	Gold = Color3.fromRGB(255, 205, 50),
+	Pink = Color3.fromRGB(255, 90, 190),
+	White = Color3.fromRGB(245, 245, 255),
+	Dark = Color3.fromRGB(40, 42, 60),
+	Metal = Color3.fromRGB(120, 125, 140),
+	Glass = Color3.fromRGB(150, 220, 255),
+	Red = Color3.fromRGB(235, 55, 70),
+	Green = Color3.fromRGB(60, 210, 110),
+	Blue = Color3.fromRGB(60, 150, 255),
+	Yellow = Color3.fromRGB(255, 220, 60),
+	Wood = Color3.fromRGB(140, 90, 55),
+	Leaf = Color3.fromRGB(80, 200, 95),
+	LeafDark = Color3.fromRGB(45, 150, 80),
+	Tire = Color3.fromRGB(30, 30, 36),
+	Bulb = Color3.fromRGB(255, 245, 200),
+	Orange = Color3.fromRGB(255, 150, 40),
+	Cyan = Color3.fromRGB(60, 220, 255),
+}
+local NEON_KEYS = { Bulb = true, Cyan = true }
+local NEON_BY_MODEL = { TrafficLight = { Red = true, Yellow = true, Green = true }, NeonHeartSign = { Pink = true } }
+
+local function recolour(m: Model, modelName: string)
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") then
+			local key = string.match(d.Name, "__([%a]+)__")
+			local c = key and PALETTE[key]
+			if c then
+				d.Color = c
+				local neon = NEON_KEYS[key] or (NEON_BY_MODEL[modelName] and NEON_BY_MODEL[modelName][key])
+				d.Material = if neon
+					then Enum.Material.Neon
+					elseif key == "Metal" or key == "Gold" then Enum.Material.Metal
+					elseif key == "Glass" then Enum.Material.Glass
+					else Enum.Material.SmoothPlastic
+				if key == "Glass" then
+					d.Transparency = 0.25
+				end
+			end
+		end
+	end
+end
+
+-- Import 3D drops every model in as "Scene"; name each by the "<Model>__" prefix of its parts.
+local function nameImportedScenes(container: Instance)
+	for _, m in ipairs(container:GetChildren()) do
+		if m:IsA("Model") and m.Name == "Scene" then
+			for _, d in ipairs(m:GetDescendants()) do
+				local prefix = d:IsA("BasePart") and string.match(d.Name, "^(%w+)__")
+				if prefix then
+					m.Name = prefix
+					break
+				end
+			end
+		end
+	end
+end
+
 -- Loads (once) the uploaded Blender model, anchored and non-colliding. Returns nil when not uploaded or not loadable.
 local function template(name: string): Model?
 	local cached = templates[name]
@@ -75,9 +137,13 @@ local function template(name: string): Model?
 	local model: Model? = nil
 	-- Models imported straight into the place (Studio's Import 3D → ServerStorage.IB_Decor.<Name>) win over asset ids.
 	local local_ = ServerStorage:FindFirstChild("IB_Decor")
+	if local_ then
+		nameImportedScenes(local_)
+	end
 	local imported = local_ and local_:FindFirstChild(name)
 	if imported and imported:IsA("Model") then
 		local m = imported:Clone()
+		recolour(m, name)
 		for _, d in ipairs(m:GetDescendants()) do
 			if d:IsA("BasePart") then
 				d.Anchored = true
@@ -151,6 +217,39 @@ local function placeMesh(name: string, parent: Instance, base: Vector3, height: 
 	m.Name = name
 	m.Parent = parent
 	return m
+end
+
+-- Turns a placed model so its "front" (the side its Bulb/marker parts sit on, from its bounding-box centre) faces
+-- `dir`, and sets its pivot to look along `dir` (vehicles drive along the pivot's -Z in Ambient.luau).
+local function faceToward(m: Model, dir: Vector3, markerKey: string?)
+	local key = markerKey or "Bulb"
+	local centre = m:GetBoundingBox().Position
+	local sum, n = Vector3.zero, 0
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") and string.find(d.Name, "__" .. key .. "__", 1, true) then
+			sum += d.Position
+			n += 1
+		end
+	end
+	local flatDir = Vector3.new(dir.X, 0, dir.Z)
+	if n > 0 and flatDir.Magnitude > 0 then
+		local front = (sum / n) - centre
+		front = Vector3.new(front.X, 0, front.Z)
+		if front.Magnitude > 0.01 then
+			local a = math.atan2(-front.X, -front.Z)
+			local b = math.atan2(-flatDir.X, -flatDir.Z)
+			m:PivotTo(CFrame.new(centre) * CFrame.Angles(0, b - a, 0) * CFrame.new(centre):ToObjectSpace(m:GetPivot()))
+		end
+	end
+	local c2 = m:GetBoundingBox().Position
+	if flatDir.Magnitude > 0 then
+		m.WorldPivot = CFrame.lookAt(c2, c2 + flatDir.Unit)
+	end
+end
+
+-- Exposed for WorldBuilderService (daily gift). Returns nil when that model isn't available.
+function CityDecor.PlaceMesh(name: string, parent: Instance, base: Vector3, height: number, yaw: number): Model?
+	return placeMesh(name, parent, base, height, yaw)
 end
 
 ---------------------------------------------------------------------------------------------------- street level
@@ -231,14 +330,24 @@ local function ringRoad(parent: Instance, r: number, width: number)
 		for i = 1, 5 do
 			local x = rng:NextNumber(-r + 20, r - 20)
 			local lane = if i % 2 == 0 then width / 4 else -width / 4
-			local m = Instance.new("Model")
-			m.Name = "Car"
-			car(
-				m,
-				centre * CFrame.new(x, 0, lane) * CFrame.Angles(0, math.rad(if lane > 0 then 90 else -90), 0),
-				CAR_COLORS[rng:NextInteger(1, #CAR_COLORS)]
-			)
-			m.Parent = parent
+			local carCF = centre * CFrame.new(x, 0, lane) * CFrame.Angles(0, math.rad(if lane > 0 then 90 else -90), 0)
+			-- driving cars are the Blender bus/taxi when imported, else the part-built car
+			local m: Model? = nil
+			if i % 2 == 1 then
+				local kind = if i == 1 then "CityBus" else "Taxi"
+				m = placeMesh(kind, parent, carCF.Position, if kind == "CityBus" then 6.5 else 4, 0)
+				if m then
+					faceToward(m, carCF.LookVector, "Bulb")
+				end
+			end
+			if not m then
+				local built = Instance.new("Model")
+				built.Name = "Car"
+				car(built, carCF, CAR_COLORS[rng:NextInteger(1, #CAR_COLORS)])
+				built.Parent = parent
+				m = built
+			end
+			assert(m, "car")
 			if i % 2 == 1 then
 				m:SetAttribute("Span", r - 20)
 				m:SetAttribute("Along", x * (if lane > 0 then 1 else -1))
@@ -251,6 +360,9 @@ local function ringRoad(parent: Instance, r: number, width: number)
 end
 
 local function tree(parent: Instance, pos: Vector3, s: number)
+	if placeMesh("RoundTree", parent, pos, 12 * s, rng:NextNumber(0, 6.28)) then
+		return
+	end
 	part({
 		Name = "Trunk",
 		Size = Vector3.new(1.2 * s, 5 * s, 1.2 * s),
@@ -298,8 +410,44 @@ local function park(parent: Instance, centre: Vector3, size: number)
 	})
 	for _ = 1, 10 do
 		local a = rng:NextNumber(0, math.pi * 2)
-		local d = rng:NextNumber(12, size / 2 - 4)
+		local d = rng:NextNumber(14, size / 2 - 4)
 		tree(parent, centre + Vector3.new(math.cos(a) * d, 0.3, math.sin(a) * d), rng:NextNumber(0.9, 1.4))
+	end
+	-- four benches around the fountain, facing it
+	for k = 0, 3 do
+		local a = k * math.pi / 2 + math.pi / 4
+		local away = Vector3.new(math.cos(a), 0, math.sin(a))
+		local b = placeMesh("Bench", parent, centre + away * 10 + Vector3.new(0, 0.3, 0), 3, 0)
+		if b then
+			faceToward(b, away, "Wood") -- the backrest side faces away, so you sit looking at the fountain
+		end
+	end
+end
+
+-- Street lamps on both sidewalks of the ring road (arms over the road) and a traffic light at each corner.
+local function streetFurniture(parent: Instance, r: number, width: number)
+	for side = 0, 3 do
+		local rot = CFrame.Angles(0, side * math.pi / 2, 0)
+		local centre = rot * CFrame.new(0, STREET_Y + 0.4, r)
+		for x = -r + 25, r - 25, 50 do
+			for _, off in ipairs({ -1, 1 }) do
+				local pos = (centre * CFrame.new(x, 0, off * (width / 2 + 2.5))).Position
+				local lamp = placeMesh("StreetLamp", parent, pos, 16, 0)
+				if lamp then
+					local roadward = (centre * CFrame.new(x, 0, 0)).Position - pos
+					faceToward(lamp, roadward, "Bulb")
+				end
+			end
+		end
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			local pos = Vector3.new(sx * (r - width / 2 - 3), STREET_Y + 0.4, sz * (r - width / 2 - 3))
+			local tl = placeMesh("TrafficLight", parent, pos, 13, 0)
+			if tl then
+				faceToward(tl, Vector3.new(-sx, 0, -sz), "Green")
+			end
+		end
 	end
 end
 
@@ -440,6 +588,22 @@ local function dressTowerRoofs(parent: Instance, skyline: Instance)
 		else
 			searchlight(parent, top, NEON[rng:NextInteger(1, #NEON)])
 		end
+		-- extra roof clutter (Blender props): AC units everywhere but helipads, an antenna mast on the dish roofs,
+		-- and a neon heart sign facing the plaza on every fifth tower
+		local sx, sz = cap.Size.X, cap.Size.Z
+		if k ~= 2 then
+			placeMesh("RooftopAC", parent, top + Vector3.new(-sx * 0.28, 0, sz * 0.28), 4, rng:NextNumber(0, 6.28))
+		end
+		if k == 1 then
+			placeMesh("AntennaMast", parent, top + Vector3.new(sx * 0.25, 0, -sz * 0.25), 16, 0)
+		end
+		if i % 5 == 0 then
+			local toCentre = Vector3.new(-top.X, 0, -top.Z).Unit
+			local sign = placeMesh("NeonHeartSign", parent, top + toCentre * (math.min(sx, sz) * 0.33), 10, 0)
+			if sign then
+				faceToward(sign, toCentre, "Cyan")
+			end
+		end
 	end
 end
 
@@ -495,7 +659,7 @@ end
 ---------------------------------------------------------------------------------------------------- rooftop props
 local function buildRooftopProps(parent: Instance)
 	-- Gold trophy fills the empty back-right corner (the leaderboards stand in the other corner slots).
-	placeMesh("Trophy", parent, Vector3.new(68, 0, -90), 20, math.rad(-20))
+	placeMesh("Trophy", parent, Vector3.new(60, 0, -90), 20, math.rad(-20))
 	-- Heart balloon clusters either side of the walkway near spawn
 	for _, spot in ipairs({
 		Vector3.new(-12, 0, 40),
@@ -523,6 +687,7 @@ function CityDecor.Build(world: Instance)
 	local root = folder("CityDecor", world)
 	local streets = folder("Streets", root)
 	ringRoad(streets, 300, 26)
+	streetFurniture(streets, 300, 26)
 	farBuildings(streets)
 	for _, c in ipairs({
 		Vector3.new(362, STREET_Y, 362),
