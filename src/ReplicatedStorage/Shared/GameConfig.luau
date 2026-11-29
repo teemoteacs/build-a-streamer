@@ -91,7 +91,7 @@ GameConfig.RARITY_COLORS = {
 GameConfig.ROLL = { Variance = 6, Min = 1, Max = 100 }
 
 -- Timing (seconds).
--- Background props modelled in Blender (tools/blender/build_decor.py → assets/models/*.glb), uploaded as Model
+-- Background props modelled in Blender (blender/build_decor.py -> assets/models/*.glb), uploaded as Model
 -- assets. 0 = not uploaded yet (CityDecor skips it). DECOR_FIX turns a model upright / facing the right way if the
 -- importer rotated it (degrees).
 GameConfig.DECOR_ASSETS = {

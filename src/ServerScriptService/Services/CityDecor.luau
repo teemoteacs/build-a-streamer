@@ -6,7 +6,7 @@
 --   Sky:           circling blimps, drifting hot-air balloons and clouds (Blender meshes).
 --   Rooftop:       a giant gold trophy in the empty back corner and heart balloons by the walkway.
 --
--- Meshes come from the Blender sources in tools/blender (GLB files in assets/models), uploaded to Roblox as Model
+-- Meshes come from the Blender sources in blender (GLB files in assets/models), uploaded to Roblox as Model
 -- assets. Their ids live in GameConfig.DECOR_ASSETS; an id of 0 (not uploaded yet) simply skips that prop.
 -- Motion (orbits, bobbing, searchlight sway) is animated on each client by tag (Ambient.luau), never streamed.
 
