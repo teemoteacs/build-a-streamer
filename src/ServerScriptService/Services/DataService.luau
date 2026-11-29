@@ -84,7 +84,7 @@ local DEFAULT_PROFILE: PlayerProfileData = {
 	EquippedTitle = "",
 	EquippedFinisher = "",
 	HasCollectorLuck = false,
-	FreeTokens = { Steal = 0, Reroll = 1, Reveal = 1, SeeBest = 1, Swap = 1, Shuffle = 1 }, -- starter tokens; more from Robux packs
+	FreeTokens = { Steal = 0, Reroll = 0, Reveal = 0, SeeBest = 0, Swap = 0, Shuffle = 0 }, -- power-ups are bought with Robux only
 	Daily = { Streak = 0, LastClaimDay = -1, TotalClaims = 0 },
 	Quests = { Day = -1, Daily = {}, Long = {} },
 	WinRoadClaimed = {},

@@ -180,13 +180,13 @@ export type IndexMilestone = {
 }
 
 local INDEX_MILESTONES: { IndexMilestone } = {
-	{ Count = 10, RewardType = "CashAndReroll", Cash = 1000, FreeRerolls = 1, Label = "+$1,000 & +1 Reroll" },
+	{ Count = 10, RewardType = "CashAndReroll", Cash = 1500, Label = "+$1,500" },
 	{
 		Count = 25,
 		RewardType = "CosmeticAndSteal",
 		CosmeticId = "Chair_RGBRingLight",
-		FreeSteals = 1,
-		Label = "Ring-Light Chair & +1 Steal",
+		-- (was +1 Steal: power-ups are paid only)
+		Label = "Ring-Light Chair",
 	},
 	{ Count = 50, RewardType = "CollectorLuck", BonusLuck = 0.25, Label = "Permanent +0.25x Collector Luck" },
 	{
@@ -237,7 +237,7 @@ local function powerPack(name: string, price: number, key: string, count: number
 		Id = 0,
 		PriceRobux = price,
 		Name = name,
-		Description = string.format("+%d %s power-ups for your matches.", count, key),
+		Description = string.format("+%d %s power-up for your next match.", count, key),
 		IsRandom = false,
 		Grants = {},
 		Tokens = { [key] = count },
@@ -252,12 +252,13 @@ local DEV_PRODUCTS: { [string]: DevProductInfo } = {
 		IsRandom = false,
 		Grants = { "Chair_NeonStudio", "Title_VerifiedVibes", "Emote_GoldConfetti" },
 	},
-	Power_Reroll = powerPack("Reroll x3", 25, "Reroll", 3),
-	Power_Reveal = powerPack("Reveal All x3", 25, "Reveal", 3),
-	Power_SeeBest = powerPack("See Best x3", 19, "SeeBest", 3),
-	Power_Swap = powerPack("Swap x3", 15, "Swap", 3),
-	Power_Steal = powerPack("Steal x2", 29, "Steal", 2),
-	Power_Shuffle = powerPack("Shuffle x3", 15, "Shuffle", 3),
+	-- Every power-up is paid, one use per purchase (no free charges, no starter or earned tokens).
+	Power_Reroll = powerPack("Reroll", 20, "Reroll", 1),
+	Power_Reveal = powerPack("Reveal All", 10, "Reveal", 1),
+	Power_SeeBest = powerPack("See Best", 10, "SeeBest", 1),
+	Power_Swap = powerPack("Swap", 10, "Swap", 1),
+	Power_Steal = powerPack("Steal", 20, "Steal", 1),
+	Power_Shuffle = powerPack("Shuffle", 10, "Shuffle", 1),
 }
 -- Cash packs (the HUD "+" button). Cash only buys cosmetics, so packs never make anyone stronger in a match.
 -- Base rate ~24 cash per Robux with a small bonus on bigger packs; a 1v1 win pays 150, so the top pack is
@@ -284,8 +285,8 @@ DEV_PRODUCTS.Cash_5 = cashPack("Treasure Chest", 499, 15000, "rbxassetid://87992
 GameConfig.CASH_PACK_ORDER = { "Cash_1", "Cash_2", "Cash_3", "Cash_4", "Cash_5" }
 GameConfig.DEV_PRODUCTS = DEV_PRODUCTS
 
--- In-match power-ups run on tokens. Tokens come from Robux packs (ProductKey), plus a few earned ones
--- (new players start with 1 of each; Quests / Win Road / streaks give Reroll and Steal). Nothing is free per match.
+-- In-match power-ups run on tokens, and tokens only come from Robux (ProductKey) -
+-- (no starter tokens, no quest / Win Road / streak tokens). Each purchase is one use: 10 R$, Reroll and Steal 20 R$.
 GameConfig.POWERUPS = {
 	Reroll = { FreePerMatch = 0, TokenKey = "Reroll", ProductKey = "Power_Reroll", Label = "REROLL" },
 	Swap = { FreePerMatch = 0, TokenKey = "Swap", ProductKey = "Power_Swap", Label = "SWAP" },
@@ -708,7 +709,7 @@ local DAILY_REWARDS: { DailyReward } = {
 	{ Day = 1, Label = "$250", Cash = 250 },
 	{ Day = 2, Label = "Fan Mail", Crates = 1 },
 	{ Day = 3, Label = "$500", Cash = 500 },
-	{ Day = 4, Label = "+1 Reroll", Rerolls = 1 },
+	{ Day = 4, Label = "$750", Cash = 750 },
 	{ Day = 5, Label = "$1,000", Cash = 1000 },
 	{ Day = 6, Label = "2 Fan Mail", Crates = 2 },
 	{ Day = 7, Label = "RGB Throne", CosmeticId = "Chair_GamingRGB", Cash = 1500 },
@@ -719,7 +720,7 @@ GameConfig.DAILY_REWARDS = DAILY_REWARDS
 GameConfig.PLAYTIME_REWARDS = {
 	{ Minutes = 5, Label = "$150", Cash = 150 },
 	{ Minutes = 15, Label = "Fan Mail", Crates = 1 },
-	{ Minutes = 30, Label = "+1 Reroll", Rerolls = 1 },
+	{ Minutes = 30, Label = "$400", Cash = 400 },
 	{ Minutes = 60, Label = "$1,500", Cash = 1500 },
 }
 
@@ -738,7 +739,7 @@ local WIN_ROAD: { WinRoadReward } = {
 	{ Trophies = 15, Label = "$250", Cash = 250 },
 	{ Trophies = 45, Label = "Fan Mail", Crates = 1 },
 	{ Trophies = 75, Label = "Title: Rookie Creator", CosmeticId = "Title_Rookie" },
-	{ Trophies = 120, Label = "+1 Steal", Steals = 1 },
+	{ Trophies = 120, Label = "$1,200", Cash = 1200 },
 	{ Trophies = 180, Label = "$1,000", Cash = 1000 },
 	{ Trophies = 250, Label = "PRO ROOFTOP", Unlock = "Rooftop" },
 	{ Trophies = 350, Label = "3 Fan Mail", Crates = 3 },
@@ -795,8 +796,8 @@ local DAILY_QUEST_POOL: { QuestDef } = {
 		Label = "Roll an Epic or better",
 		Event = "RolledEpicPlus",
 		Goal = 1,
-		RewardLabel = "+1 Reroll",
-		Rerolls = 1,
+		RewardLabel = "$300",
+		Cash = 300,
 		XP = 40,
 	},
 	{
@@ -890,8 +891,8 @@ local LONG_QUESTS: { QuestDef } = {
 		Label = "Roll 200 influencers",
 		Event = "Rolled",
 		Goal = 200,
-		RewardLabel = "+2 Rerolls",
-		Rerolls = 2,
+		RewardLabel = "$2,500",
+		Cash = 2500,
 		XP = 250,
 	},
 	{

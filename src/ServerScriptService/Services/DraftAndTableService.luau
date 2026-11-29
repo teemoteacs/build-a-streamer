@@ -541,16 +541,7 @@ local function handlePowerup(player: Player, payload: any)
 		seat.SlotCards[stat], target.SlotCards[stat] = target.SlotCards[stat], seat.SlotCards[stat]
 		target.StealShielded = true
 		if target.Player then
-			local victim = DataService.GetProfile(target.Player)
-			if victim then
-				victim.FreeTokens.Reroll += 1
-			end
-			DataService.Toast(
-				target.Player,
-				"🦹 " .. seat.DisplayName .. " stole your " .. stat .. "! +1 Reroll for you.",
-				"Deny"
-			)
-			DataService.SyncToClient(target.Player)
+			DataService.Toast(target.Player, "🦹 " .. seat.DisplayName .. " stole your " .. stat .. "!", "Deny")
 		end
 		local _ = refundPowerup
 		broadcastTableState(session)
@@ -887,16 +878,7 @@ local function payOut(session: TableSession, placements: { string })
 					profile.WinStreak += 1
 				end
 				profile.BestStreak = math.max(profile.BestStreak, profile.WinStreak)
-				if profile.WinStreak % GameConfig.PITY.FreeStealEveryNStreak == 0 then
-					if profile.FreeTokens.Steal < GameConfig.PITY.MaxHeldFreeStealTokens then
-						profile.FreeTokens.Steal += 1
-						DataService.Toast(
-							player,
-							"🔥 " .. profile.WinStreak .. "-win streak! +1 STEAL token",
-							"Trophy"
-						)
-					end
-				end
+				-- (free Steal every 3-win streak removed: power-ups are paid only)
 				if profile.Wins == 1 then
 					ComplianceAndAnalytics.LogOnboardingStep(player, "4_FirstMatchWon")
 				end
