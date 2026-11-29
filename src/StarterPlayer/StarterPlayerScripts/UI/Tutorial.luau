@@ -56,10 +56,34 @@ function Tutorial.new(playerGui: PlayerGui): Api
 	body.Position = UDim2.fromOffset(16, 30)
 	body.Size = UDim2.new(1, -32, 0, 64)
 	body.TextWrapped = true
+	body.TextScaled = true -- long steps shrink to fit (the in-match panel is narrower)
+	for _, lbl in ipairs({ body, body:FindFirstChild("Main") }) do
+		if lbl then
+			local c = Instance.new("UITextSizeConstraint")
+			c.MaxTextSize = 22
+			c.Parent = lbl
+		end
+	end
 	body.TextXAlignment = Enum.TextXAlignment.Left
-	local nextBtn = UIKit.Button({ Color = "Green", Label = "NEXT", Width = 150, Height = 46, TextSize = 20, Parent = panel, ZIndex = 12 })
+	local nextBtn = UIKit.Button({
+		Color = "Green",
+		Label = "NEXT",
+		Width = 150,
+		Height = 46,
+		TextSize = 20,
+		Parent = panel,
+		ZIndex = 12,
+	})
 	nextBtn.Root.Position = UDim2.new(1, -166, 0, 98)
-	local skipBtn = UIKit.Button({ Color = "Red", Label = "SKIP", Width = 110, Height = 46, TextSize = 18, Parent = panel, ZIndex = 12 })
+	local skipBtn = UIKit.Button({
+		Color = "Red",
+		Label = "SKIP",
+		Width = 110,
+		Height = 46,
+		TextSize = 18,
+		Parent = panel,
+		ZIndex = 12,
+	})
 	skipBtn.Root.Position = UDim2.fromOffset(16, 98)
 
 	local arrow = UIKit.Text(gui, { Text = "👇", Size = 54, Outline = 0, ZIndex = 20 })

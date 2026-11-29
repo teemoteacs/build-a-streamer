@@ -103,9 +103,10 @@ Theme.Font = {
 	Label = Enum.Font.FredokaOne, -- Label/L 22, M 18, S 14
 	Body = Enum.Font.FredokaOne, -- Body/M 16, S 13
 }
--- UI kit typography: Montserrat Heavy (white, black stroke, drop-shadow copy). UIKit.Text applies this FontFace.
-Theme.FontFace = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Heavy)
-Theme.FontFaceBold = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Bold)
+-- Typography: Fredoka One (the front-page simulator standard; white fill, heavy black stroke, drop-shadow copy).
+-- UIKit.Text applies this FontFace to every label.
+Theme.FontFace = Font.new("rbxasset://fonts/families/FredokaOne.json")
+Theme.FontFaceBold = Font.new("rbxasset://fonts/families/FredokaOne.json")
 Theme.TextSize = {
 	DisplayXL = 72,
 	DisplayL = 48,

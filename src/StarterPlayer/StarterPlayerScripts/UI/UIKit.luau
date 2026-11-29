@@ -24,7 +24,7 @@ local POP = TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 
 function UIKit.Corner(parent: GuiObject, radius: number): UICorner
 	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, math.min(radius, 3)) -- UI kit: square blocks
+	c.CornerRadius = UDim.new(0, math.min(radius, 8)) -- simulator look: slightly rounded, never pill-shaped
 	c.Parent = parent
 	return c
 end
@@ -552,15 +552,23 @@ function UIKit.Bevel(
 	-- Built from plain frames (no images), so it tints and scales cleanly.
 	local o = opts or {}
 	local outlineW = Theme.Stroke.Outline
-	local depthPx = if kind == "Panel" then 6 else 5
+	local depthPx = if kind == "Panel" then 6 else 4
+	-- Front-page simulator look: slightly rounded corners on every layer.
+	local cornerPx = o.Corner or (if kind == "Panel" then 8 else 6)
+	local function round(g: GuiObject)
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0, cornerPx)
+		c.Parent = g
+	end
 
 	local function blackStroke(g: GuiObject)
 		local s = Instance.new("UIStroke")
 		s.Color = Color3.new(0, 0, 0)
 		s.Thickness = outlineW
-		s.LineJoinMode = Enum.LineJoinMode.Miter
+		s.LineJoinMode = Enum.LineJoinMode.Round
 		s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		s.Parent = g
+		round(g)
 	end
 
 	local depth: Frame? = nil
@@ -598,6 +606,18 @@ function UIKit.Bevel(
 		clip.Size = UDim2.fromScale(1, 1)
 		clip.ZIndex = z
 		clip.Parent = parent
+		round(clip)
+		-- Diagonal stripe texture over the gradient (the "printed" button surface of the reference games)
+		local stripes = Instance.new("ImageLabel")
+		stripes.Name = "Stripes"
+		stripes.BackgroundTransparency = 1
+		stripes.Image = Theme.Texture.Stripes
+		stripes.ScaleType = Enum.ScaleType.Tile
+		stripes.TileSize = UDim2.fromOffset(28, 28)
+		stripes.ImageTransparency = 0.7
+		stripes.Size = UDim2.fromScale(1, 1)
+		stripes.ZIndex = z
+		stripes.Parent = clip
 		for i, spec in ipairs({ { 0.65, 0.07 }, { 0.755, 0.038 } }) do
 			local bar = Instance.new("Frame")
 			bar.Name = "Bar" .. i
@@ -625,7 +645,10 @@ function UIKit.Bevel(
 	ils.Color = Color3.new(1, 1, 1)
 	ils.Thickness = 1.5
 	ils.Transparency = if kind == "Panel" then 0.8 else 0.55
-	ils.LineJoinMode = Enum.LineJoinMode.Miter
+	ils.LineJoinMode = Enum.LineJoinMode.Round
+	local ic = Instance.new("UICorner")
+	ic.CornerRadius = UDim.new(0, math.max(0, cornerPx - 2))
+	ic.Parent = inner
 	ils.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	ils.Parent = inner
 
@@ -727,12 +750,12 @@ function UIKit.Button(props: ButtonProps): Button
 	local z = props.ZIndex or 1
 
 	local function measure(label: string, count: string?): number
-		local w = TextService:GetTextSize(label, scaledSize(textSize), Enum.Font.GothamBlack, Vector2.new(1000, 100)).X
+		local w = TextService:GetTextSize(label, scaledSize(textSize), Enum.Font.FredokaOne, Vector2.new(1000, 100)).X
 		if props.Icon then
 			w += scaledSize(textSize) + 10
 		end
 		if count and count ~= "" then
-			w += TextService:GetTextSize(count, scaledSize(countSize), Enum.Font.GothamBlack, Vector2.new(400, 100)).X + 8
+			w += TextService:GetTextSize(count, scaledSize(countSize), Enum.Font.FredokaOne, Vector2.new(400, 100)).X + 8
 		end
 		return math.ceil(w + 40)
 	end

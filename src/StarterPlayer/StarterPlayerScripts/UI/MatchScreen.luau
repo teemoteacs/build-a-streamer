@@ -13,6 +13,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -319,6 +320,7 @@ type SlotRow = {
 	Glow: UIStroke,
 	Label: TextLabel,
 	Portrait: CharacterArt.Portrait, -- mini bust of the streamer that fills this slot
+	PlusRing: Frame,
 }
 
 local function buildSlotRow(parent: Instance, stat: string, index: number, mirrored: boolean, z: number): SlotRow
@@ -398,7 +400,23 @@ local function buildSlotRow(parent: Instance, stat: string, index: number, mirro
 	UIKit.Corner(mini, 8)
 	local portrait = CharacterArt.new(mini, z + 3)
 	portrait.Root.Visible = false
-	local value = text(box, "+", 30, Color3.new(1, 1, 1), 3, nil, z + 6)
+	local value = text(box, "+", 26, Color3.new(1, 1, 1), 3, nil, z + 6)
+	-- reference look: the empty-slot "+" sits inside a white ring
+	local ring = Instance.new("Frame")
+	ring.Name = "PlusRing"
+	ring.AnchorPoint = Vector2.new(0.5, 0.5)
+	ring.Position = UDim2.fromScale(0.5, 0.5)
+	ring.Size = UDim2.fromOffset(30, 30)
+	ring.BackgroundTransparency = 1
+	ring.ZIndex = z + 5
+	ring.Parent = box
+	local rc = Instance.new("UICorner")
+	rc.CornerRadius = UDim.new(0.5, 0)
+	rc.Parent = ring
+	local rs = Instance.new("UIStroke")
+	rs.Color = Color3.new(1, 1, 1)
+	rs.Thickness = 2.5
+	rs.Parent = ring
 	value.Size = UDim2.fromScale(1, 1)
 	local glow = Instance.new("UIStroke")
 	glow.Name = "Glow"
@@ -406,7 +424,16 @@ local function buildSlotRow(parent: Instance, stat: string, index: number, mirro
 	glow.Thickness = 0
 	glow.Transparency = 0.1
 	glow.Parent = root
-	return { Root = root, Box = box, Value = value, Sub = sub, Glow = glow, Label = label, Portrait = portrait }
+	return {
+		Root = root,
+		Box = box,
+		Value = value,
+		Sub = sub,
+		Glow = glow,
+		Label = label,
+		Portrait = portrait,
+		PlusRing = ring,
+	}
 end
 
 ---------------------------------------------------------------------------------------------------- MAIN
@@ -533,9 +560,35 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 
 	local myCard = buildCard(draftView, MY_X, 10)
 	local oppCard = buildCard(draftView, OPP_X, 10)
-	local vs = text(draftView, "VS", 72, Color3.fromRGB(255, 210, 50), 5, nil, 20)
-	place(vs, 440, CARD_Y + 56, 120, 84)
+	-- VS: a white slanted slash between the cards with a gold-to-orange "VS" over it
+	local slash = Instance.new("Frame")
+	slash.Name = "VsSlash"
+	slash.AnchorPoint = Vector2.new(0.5, 0.5)
+	slash.Position = UDim2.fromOffset(500, CARD_Y + CARD_H / 2)
+	slash.Size = UDim2.fromOffset(26, CARD_H + 40)
+	slash.Rotation = 18
+	slash.BackgroundColor3 = Color3.new(1, 1, 1)
+	slash.BorderSizePixel = 0
+	slash.ZIndex = 18
+	slash.Parent = draftView
+	local sg = Instance.new("UIGradient")
+	sg.Rotation = 90
+	sg.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.9),
+		NumberSequenceKeypoint.new(0.5, 0.05),
+		NumberSequenceKeypoint.new(1, 0.9),
+	})
+	sg.Parent = slash
+	local vs = text(draftView, "VS", 78, Color3.new(1, 1, 1), 5, nil, 20)
+	place(vs, 436, CARD_Y + 54, 128, 90)
 	vs.Rotation = -8
+	local vsMain = vs:FindFirstChild("Main")
+	if vsMain then
+		local vg = Instance.new("UIGradient")
+		vg.Rotation = 90
+		vg.Color = ColorSequence.new(Color3.fromRGB(255, 240, 90), Color3.fromRGB(255, 140, 20))
+		vg.Parent = vsMain
+	end
 
 	-- FFA rival switcher (3+ player tables), either side of the rival's head
 	local prevOpp = UIKit.Button({
@@ -1058,7 +1111,9 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 				row.Box.BackgroundColor3 = Color3.fromRGB(82, 86, 100)
 			end
 
+			row.PlusRing.Visible = row.Value.Text == "+"
 			local orow = oppSlots[stat]
+			orow.PlusRing.Visible = false
 			local ofilled = opp and opp.Slots[stat]
 			orow.Label.Text = string.upper(stat)
 			orow.Glow.Thickness = 0
@@ -1074,8 +1129,8 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 				end
 			else
 				orow.Portrait.Root.Visible = false
-				orow.Value.Text = "?"
-				orow.Sub.Text = "Waiting…"
+				orow.Value.Text = ""
+				orow.Sub.Text = ""
 				orow.Box.BackgroundColor3 = Color3.fromRGB(82, 86, 100)
 			end
 		end
@@ -1152,21 +1207,65 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 		myCard.Portrait:SetSilhouette(true)
 		task.wait(0.2)
 		myCard.Portrait:SetSilhouette(false)
-		local t0 = os.clock()
-		local interval = 0.05
-		while os.clock() - t0 < duration do
+		-- Sliding reel (reference look): two portrait panels scroll sideways through the card, each wrapping to the
+		-- right with a new random streamer, fast at first and slowing down before the reveal.
+		local art = myCard.Portrait.Root.Parent :: Frame
+		local reel = Instance.new("Frame")
+		reel.Name = "Reel"
+		reel.BackgroundTransparency = 1
+		reel.ClipsDescendants = true
+		reel.Size = UDim2.fromScale(1, 1)
+		reel.ZIndex = art.ZIndex + 2
+		reel.Parent = art
+		local w = art.AbsoluteSize.X / math.max(scale.Scale, 0.01)
+		local items = {}
+		for i = 1, 2 do
+			local holder = Instance.new("Frame")
+			holder.BackgroundTransparency = 1
+			holder.ClipsDescendants = true
+			holder.Size = UDim2.fromScale(1, 1)
+			holder.Position = UDim2.fromOffset((i - 1) * w, 0)
+			holder.ZIndex = reel.ZIndex
+			holder.Parent = reel
+			local pr = CharacterArt.new(holder, reel.ZIndex)
 			local id = allIds[math.random(1, #allIds)]
-			setCardIdentity(myCard, id)
-			UIKit.Play("ReelTick")
-			task.wait(interval)
-			local k = (os.clock() - t0) / duration
-			interval = 0.05 + k * k * 0.18
+			pr:Set(id)
+			local nm = text(holder, nameOf(id), 22, Color3.new(1, 1, 1), 3, nil, reel.ZIndex + 4)
+			place(nm, 6, CARD_H - 48, CARD_W - 20, 32)
+			nm.TextScaled = true
+			table.insert(items, { Holder = holder, Portrait = pr, Name = nm, X = (i - 1) * w })
+		end
+		myCard.Portrait.Root.Visible = false
+		myCard.Name.Visible = false
+		local t0 = os.clock()
+		local last = os.clock()
+		while os.clock() - t0 < duration do
+			local now = os.clock()
+			local dt = now - last
+			last = now
+			local k = math.clamp((now - t0) / duration, 0, 1)
+			local speed = 160 + 2200 * (1 - k) * (1 - k) -- px per second, eases out
+			for _, it in ipairs(items) do
+				it.X -= speed * dt
+				if it.X <= -w then
+					it.X += 2 * w
+					local id = allIds[math.random(1, #allIds)]
+					it.Portrait:Set(id)
+					it.Name.Text = nameOf(id)
+					UIKit.Play("ReelTick")
+				end
+				it.Holder.Position = UDim2.fromOffset(it.X, 0)
+			end
 			if rank >= 4 and k > 0.7 then
 				-- anticipation: the frame starts glowing in the real rarity colour
 				myCard.Stroke.Color = (Theme.Rarity :: any)[rarity]
 				myCard.Stroke.Thickness = 5 + math.sin(os.clock() * 30) * 2
 			end
+			RunService.RenderStepped:Wait()
 		end
+		reel:Destroy()
+		myCard.Portrait.Root.Visible = true
+		myCard.Name.Visible = true
 		myCard.Stroke.Thickness = 5
 		if rank >= 4 then
 			myCard.Portrait:SetSilhouette(true)
@@ -1233,7 +1332,11 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 		)
 		local me = seatsById(state)[state.MySeatId]
 		myName.Text = (me and me.DisplayName or "YOU") .. " (YOU)"
-		trendSub.Text = trendLbl.Text
+		trendSub.Text = string.format(
+			"🔥 %s x2  ·  ROUND %d/6",
+			string.upper(state.TrendingCategory or "—"),
+			math.clamp(state.Round or 1, 1, 6)
+		)
 
 		if state.Phase == "Trending" then
 			timerLbl.Text = ""
@@ -1260,7 +1363,7 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 						paintSlots(current)
 						renderActions(current)
 						if not current.SelectedSlot then
-							status.Text = string.format("SPIN %d/6 · TAP A SLOT TO KEEP A STAT", current.Round or 1)
+							status.Text = "PICK A SLOT!"
 						end
 					end
 				end)
@@ -1268,7 +1371,7 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 				if state.SelectedSlot then
 					status.Text = "LOCKED IN! Waiting for rivals…"
 				elseif card then
-					status.Text = string.format("SPIN %d/6 · TAP A SLOT TO KEEP A STAT", state.Round or 1)
+					status.Text = "PICK A SLOT!"
 				else
 					status.Text = "Waiting…"
 				end

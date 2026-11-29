@@ -751,7 +751,7 @@ local function buildDesk(
 		false
 	local puck = part({
 		Name = "Puck",
-		Size = Vector3.new(0.3, 1.6, 1.6),
+		Size = Vector3.new(0.3, 1.0, 1.0),
 		CFrame = CFrame.new(center + Vector3.new(0, topY + 0.15, 0)) * CFrame.Angles(0, 0, math.rad(90)),
 		Color = accent,
 		Material = Enum.Material.Neon,
@@ -763,8 +763,10 @@ local function buildDesk(
 	-- Per-seat gear: keyboard (RGB strip), mouse, mic on a stand
 	for _, o in ipairs(seatOffsets) do
 		local dir = Vector3.new(o.X, 0, o.Z).Unit
+		local square = topSize.X <= topSize.Z + 2
+		local gearDist = if square then 2.8 else 1.6
 		local base =
-			CFrame.lookAt(center + Vector3.new(0, topY, 0) + dir * 1.6, center + Vector3.new(0, topY, 0) + dir * 5)
+			CFrame.lookAt(center + Vector3.new(0, topY, 0) + dir * gearDist, center + Vector3.new(0, topY, 0) + dir * 9)
 		local kb = part({
 			Name = "Keyboard",
 			Size = Vector3.new(2.4, 0.16, 0.8),
@@ -810,6 +812,145 @@ local function buildDesk(
 			Color = Color3.fromRGB(30, 30, 36),
 			Material = Enum.Material.Metal,
 			Shape = Enum.PartType.Ball,
+			Parent = model,
+			CanCollide = false,
+		}).CastShadow =
+			false
+
+		-- Streaming monitor facing the seat: stand, bezel, glowing screen with a LIVE overlay, webcam on top
+		local monZ = if square then 1.0 else 0.85
+		local dark = Color3.fromRGB(22, 22, 28)
+		part({
+			Name = "MonitorFoot",
+			Size = Vector3.new(0.9, 0.06, 0.5),
+			CFrame = base * CFrame.new(0, 0.03, monZ),
+			Color = dark,
+			Material = Enum.Material.Metal,
+			Parent = model,
+			CanCollide = false,
+		}).CastShadow =
+			false
+		part({
+			Name = "MonitorNeck",
+			Size = Vector3.new(0.16, 0.85, 0.12),
+			CFrame = base * CFrame.new(0, 0.45, monZ + 0.08),
+			Color = dark,
+			Material = Enum.Material.Metal,
+			Parent = model,
+			CanCollide = false,
+		}).CastShadow =
+			false
+		local bezel = part({
+			Name = "Monitor",
+			Size = Vector3.new(2.5, 1.5, 0.14),
+			CFrame = base * CFrame.new(0, 1.55, monZ) * CFrame.Angles(math.rad(-6), 0, 0),
+			Color = dark,
+			Parent = model,
+			CanCollide = false,
+		})
+		local screen = part({
+			Name = "Screen",
+			Size = Vector3.new(2.32, 1.32, 0.04),
+			CFrame = bezel.CFrame * CFrame.new(0, 0, -0.08),
+			Color = Color3.fromRGB(30, 30, 50),
+			Material = Enum.Material.Neon,
+			Parent = model,
+			CanCollide = false,
+		})
+		screen.CastShadow = false
+		local sg = Instance.new("SurfaceGui")
+		sg.Face = Enum.NormalId.Front
+		sg.CanvasSize = Vector2.new(320, 180)
+		sg.LightInfluence = 0
+		sg.Brightness = 1.4
+		sg.Parent = screen
+		local bg = Instance.new("Frame")
+		bg.Size = UDim2.fromScale(1, 1)
+		bg.BackgroundColor3 = Color3.new(1, 1, 1)
+		bg.Parent = sg
+		local bgg = Instance.new("UIGradient")
+		bgg.Rotation = 35
+		bgg.Color = ColorSequence.new(accent:Lerp(Color3.new(0, 0, 0), 0.35), Color3.fromRGB(20, 18, 40))
+		bgg.Parent = bg
+		local live = Instance.new("TextLabel")
+		live.BackgroundColor3 = Color3.fromRGB(230, 30, 50)
+		live.Position = UDim2.fromOffset(10, 10)
+		live.Size = UDim2.fromOffset(70, 26)
+		live.Font = Enum.Font.FredokaOne
+		live.Text = "● LIVE"
+		live.TextColor3 = Color3.new(1, 1, 1)
+		live.TextScaled = true
+		live.Parent = sg
+		Instance.new("UICorner").Parent = live
+		local viewers = Instance.new("TextLabel")
+		viewers.BackgroundTransparency = 1
+		viewers.Position = UDim2.fromOffset(88, 10)
+		viewers.Size = UDim2.fromOffset(120, 26)
+		viewers.Font = Enum.Font.FredokaOne
+		viewers.Text = "👁 " .. tostring(math.random(2, 98)) .. "." .. tostring(math.random(0, 9)) .. "K"
+		viewers.TextColor3 = Color3.new(1, 1, 1)
+		viewers.TextScaled = true
+		viewers.TextXAlignment = Enum.TextXAlignment.Left
+		viewers.Parent = sg
+		for i = 1, 3 do
+			local chat = Instance.new("Frame")
+			chat.BackgroundColor3 = Color3.new(1, 1, 1)
+			chat.BackgroundTransparency = 0.82
+			chat.Position = UDim2.fromOffset(210, 50 + (i - 1) * 40)
+			chat.Size = UDim2.fromOffset(100, 30)
+			chat.Parent = sg
+			Instance.new("UICorner").Parent = chat
+		end
+		local cam = part({
+			Name = "Webcam",
+			Size = Vector3.new(0.4, 0.2, 0.2),
+			CFrame = bezel.CFrame * CFrame.new(0, 0.85, 0),
+			Color = dark,
+			Parent = model,
+			CanCollide = false,
+		})
+		cam.CastShadow = false
+		part({
+			Name = "WebcamLed",
+			Size = Vector3.new(0.06, 0.06, 0.02),
+			CFrame = cam.CFrame * CFrame.new(0.12, 0, -0.11),
+			Color = Color3.fromRGB(255, 40, 40),
+			Material = Enum.Material.Neon,
+			Parent = model,
+			CanCollide = false,
+		}).CastShadow =
+			false
+
+		-- Ring light on a pole beside the seat (neon ring = a bright disc with a dark centre)
+		local ringBase = base * CFrame.new(2.3, 0, -0.2)
+		part({
+			Name = "RingPole",
+			Size = Vector3.new(0.1, 2.2, 0.1),
+			CFrame = ringBase * CFrame.new(0, 1.1, 0),
+			Color = dark,
+			Material = Enum.Material.Metal,
+			Parent = model,
+			CanCollide = false,
+		}).CastShadow =
+			false
+		local ringCf = ringBase * CFrame.new(0, 2.6, 0) * CFrame.Angles(0, math.rad(90), 0)
+		part({
+			Name = "RingLight",
+			Size = Vector3.new(0.1, 1.3, 1.3),
+			CFrame = ringCf,
+			Color = Color3.fromRGB(255, 250, 235),
+			Material = Enum.Material.Neon,
+			Shape = Enum.PartType.Cylinder,
+			Parent = model,
+			CanCollide = false,
+		}).CastShadow =
+			false
+		part({
+			Name = "RingCentre",
+			Size = Vector3.new(0.14, 0.85, 0.85),
+			CFrame = ringCf,
+			Color = dark,
+			Shape = Enum.PartType.Cylinder,
 			Parent = model,
 			CanCollide = false,
 		}).CastShadow =
