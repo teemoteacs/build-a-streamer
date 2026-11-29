@@ -13,6 +13,7 @@
 local CollectionService = game:GetService("CollectionService")
 local InsertService = game:GetService("InsertService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
 
 local GameConfig = require(ReplicatedStorage.Shared.GameConfig)
 
@@ -72,6 +73,22 @@ local function template(name: string): Model?
 	end
 	local id = tonumber((GameConfig.DECOR_ASSETS :: any)[name]) or 0
 	local model: Model? = nil
+	-- Models imported straight into the place (Studio's Import 3D → ServerStorage.IB_Decor.<Name>) win over asset ids.
+	local local_ = ServerStorage:FindFirstChild("IB_Decor")
+	local imported = local_ and local_:FindFirstChild(name)
+	if imported and imported:IsA("Model") then
+		local m = imported:Clone()
+		for _, d in ipairs(m:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.Anchored = true
+				d.CanCollide = false
+				d.CanTouch = false
+				d.CastShadow = false
+			end
+		end
+		templates[name] = m
+		return m
+	end
 	if id > 0 then
 		local ok, container = pcall(function()
 			return InsertService:LoadAsset(id)
@@ -441,6 +458,7 @@ local function buildSky(parent: Instance)
 		local m = placeMesh("Blimp", parent, Vector3.new(0, 0, 0), 26, 0)
 		if m then
 			orbit(m, 175 + i * 35, 85 + i * 18, (if i == 1 then 0.045 else -0.035), i * math.pi, 3)
+			m:SetAttribute("HeadingYaw", -90) -- the imported blimp's nose points along its -X
 		end
 	end
 	for i = 1, 7 do
