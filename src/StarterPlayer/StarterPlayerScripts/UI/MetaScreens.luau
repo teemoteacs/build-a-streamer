@@ -692,10 +692,25 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 			Color3.fromRGB(230, 70, 110),
 		}
 		local W, H, GAP = 180, 360, 12
+		-- centred row of cards (a list layout keeps it centred whatever the body width is)
+		local rowHolder = Instance.new("Frame")
+		rowHolder.Name = "Packs"
+		rowHolder.BackgroundTransparency = 1
+		rowHolder.Position = UDim2.fromOffset(0, 30)
+		rowHolder.Size = UDim2.new(1, 0, 0, H)
+		rowHolder.ZIndex = Z + 2
+		rowHolder.Parent = m.Body
+		local rl = Instance.new("UIListLayout")
+		rl.FillDirection = Enum.FillDirection.Horizontal
+		rl.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		rl.Padding = UDim.new(0, GAP)
+		rl.SortOrder = Enum.SortOrder.LayoutOrder
+		rl.Parent = rowHolder
 		for i, key in ipairs(GameConfig.CASH_PACK_ORDER) do
 			local info = (GameConfig.DEV_PRODUCTS :: any)[key]
-			local c = card(m.Body, TIER_COLORS[i])
-			place(c, (i - 1) * (W + GAP), 30, W, H)
+			local c = card(rowHolder, TIER_COLORS[i])
+			c.Size = UDim2.fromOffset(W, H)
+			c.LayoutOrder = i
 			local g = Instance.new("UIGradient")
 			g.Rotation = 90
 			g.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 170))
@@ -733,7 +748,9 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 					UIKit.Play("Click")
 				end,
 			})
-			b.Root.Position = UDim2.fromOffset(12, H - 66)
+			-- centre on the card (the kit draws buttons a little narrower than Width)
+			b.Root.AnchorPoint = Vector2.new(0.5, 0)
+			b.Root.Position = UDim2.new(0.5, 0, 0, H - 66)
 		end
 		refreshers.Cash = function()
 			cashLbl.Text = "YOU HAVE " .. fmtCash(profile.Cash or 0)
