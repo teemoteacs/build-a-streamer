@@ -2036,7 +2036,45 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 		end)
 	end
 
+	-- Reference-style "knock off": the losing streamer winds up, then spins off sideways and vanishes.
+	local function knockOff(g: GuiObject, dir: number)
+		if g:GetAttribute("HomeX") == nil then
+			g:SetAttribute("HomeX", g.Position.X.Offset)
+			g:SetAttribute("HomeY", g.Position.Y.Offset)
+			g:SetAttribute("HomeSX", g.Position.X.Scale)
+			g:SetAttribute("HomeSY", g.Position.Y.Scale)
+		end
+		UIKit.Play("KnockOff")
+		tween(g, 0.12, { Rotation = -dir * 10 })
+		task.delay(0.12, function()
+			tween(
+				g,
+				0.55,
+				{ Position = g.Position + UDim2.fromOffset(dir * 280, 90), Rotation = dir * 60 },
+				Enum.EasingStyle.Quad
+			)
+			task.delay(0.55, function()
+				g.Visible = false
+			end)
+		end)
+	end
+	local function restoreHome(g: GuiObject)
+		local hx = g:GetAttribute("HomeX")
+		if hx ~= nil then
+			g.Position = UDim2.new(
+				g:GetAttribute("HomeSX") or 0,
+				hx,
+				g:GetAttribute("HomeSY") or 0,
+				g:GetAttribute("HomeY") or 0
+			)
+		end
+		g.Rotation = 0
+		g.Visible = true
+	end
+
 	local function onReveal(s: any)
+		restoreHome(clashMyStreamer.Root)
+		restoreHome(clashOppStreamer.Root)
 		pickToken += 1
 		local r = s.Result
 		local stat = r.Stat
@@ -2125,6 +2163,12 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 				shake(clashOppStreamer.Root, 5, 0.25)
 				UIKit.Play("StatWin")
 				outcomes[stat] = "W"
+				if s.Mode == "Average" then
+					knockOff(clashOppStreamer.Root, 1)
+					for _, col in ipairs(sdOppCols) do
+						knockOff(col[stat].Root, 1)
+					end
+				end
 			else
 				local wName = "RIVAL"
 				if current then
@@ -2146,6 +2190,10 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 				shake(clashMyStreamer.Root, 5, 0.25)
 				UIKit.Play("StatLose")
 				outcomes[stat] = "L"
+				if s.Mode == "Average" then
+					knockOff(clashMyStreamer.Root, -1)
+					knockOff(sdMine[stat].Root, -1)
+				end
 			end
 			pop(clashResult, 1.4, 0.3)
 			sdState.Points = r.PointsAfter
@@ -2285,7 +2333,7 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 		else
 			resBanner.Text = winnerName
 			resBanner.TextColor3 = Color3.fromRGB(255, 110, 120)
-			UIKit.Play("Defeat")
+			UIKit.Play("Womp") -- womp womp womp
 		end
 		pop(resBanner, 1.6, 0.45)
 		if result.Mode == "AvgShowdown" then
@@ -2367,6 +2415,11 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 			setView("Showdown")
 			modeLbl.Text = "SHOWDOWN · FIRST TO " .. tostring(s.PointsToWin or 3)
 			sdOpps = rebuildOppGrid(s)
+			for _, row in pairs(sdMine) do -- bring back rows knocked off last match
+				restoreHome(row.Root)
+			end
+			restoreHome(clashMyStreamer.Root)
+			restoreHome(clashOppStreamer.Root)
 			myPips = buildPips(sdMyPips, s.PointsToWin or 3, false)
 			oppPips = buildPips(sdOppPips, s.PointsToWin or 3, true)
 			outcomes = {}

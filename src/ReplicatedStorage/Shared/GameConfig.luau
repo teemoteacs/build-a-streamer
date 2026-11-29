@@ -657,6 +657,22 @@ GameConfig.AUDIO = {
 		Pitch = 0.55,
 		Category = "SFX",
 	},
+	-- "womp womp womp" sad trombone on a loss (free Creator Store audio)
+	Womp = {
+		Id = "rbxassetid://75792831408247",
+		Fallback = "rbxassetid://190705984",
+		Volume = 0.7,
+		Pitch = 1,
+		Category = "SFX",
+	},
+	-- the losing streamer gets knocked off its row in the showdown
+	KnockOff = {
+		Id = "rbxasset://sounds/swoosh.wav",
+		Fallback = "rbxasset://sounds/swoosh.wav",
+		Volume = 0.5,
+		Pitch = 0.9,
+		Category = "SFX",
+	},
 	Cash = {
 		Id = "rbxassetid://7437419566",
 		Fallback = "rbxasset://sounds/electronicpingshort.wav",
