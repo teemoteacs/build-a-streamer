@@ -2119,9 +2119,14 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 			end)
 		end)
 	end
+	local lastPunch = 0
 	local function knockOff(g: GuiObject, dir: number)
 		remember(g)
-		UIKit.Play("KnockOff")
+		-- one punch per knock-out moment (a win can knock the clash card and a row out together)
+		if os.clock() - lastPunch > 0.15 then
+			lastPunch = os.clock()
+			UIKit.Play("KnockOff")
+		end
 		koStamp(g)
 		-- red hit flash
 		local flash = Instance.new("Frame")

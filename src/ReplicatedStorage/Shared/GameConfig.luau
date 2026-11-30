@@ -696,10 +696,10 @@ GameConfig.AUDIO = {
 	},
 	-- the losing streamer gets knocked off its row in the showdown
 	KnockOff = {
-		Id = "rbxasset://sounds/swoosh.wav",
+		Id = "rbxassetid://80701325114942", -- "Punch" (user-supplied clip, first hit, 0.5 s)
 		Fallback = "rbxasset://sounds/swoosh.wav",
-		Volume = 0.5,
-		Pitch = 0.9,
+		Volume = 0.7,
+		Pitch = 1,
 		Category = "SFX",
 	},
 	Cash = {
