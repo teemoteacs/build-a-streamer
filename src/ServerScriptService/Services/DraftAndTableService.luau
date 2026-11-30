@@ -283,7 +283,7 @@ local function standUp(player: Player)
 		end
 		hum.Sit = false
 		if char then
-			char:PivotTo(seatPart.CFrame * CFrame.new(0, 3, 4.5))
+			char:PivotTo(seatPart.CFrame * CFrame.new(0, 3, 7)) -- step well clear of the chair so you don't land back on it
 		end
 	end
 end
@@ -1184,7 +1184,7 @@ end
 -- True for a few seconds after the server stood this player up (chair bounce-back guard).
 function DraftAndTableService.RecentlyStood(player: Player): boolean
 	local t = recentlyStood[player.UserId]
-	return t ~= nil and os.clock() - t < 4
+	return t ~= nil and os.clock() - t < 10 -- long enough to read the results screen without re-sitting by accident
 end
 
 local function canUseTable(player: Player, session: TableSession): (boolean, string?)

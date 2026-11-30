@@ -264,28 +264,7 @@ function LobbyHud.new(playerGui: PlayerGui, callbacks: Callbacks): Hud
 	})
 	gear.Root.Position = UDim2.fromOffset(if compact then 172 else 200, if compact then 4 else 6)
 
-	-- Top-centre tab bar (Studs layout)
-	local tabs = row(gui, "TopTabs", 8)
-	tabs.AnchorPoint = Vector2.new(0.5, 0)
-	tabs.Position = UDim2.new(0.5, 0, 0, if compact then 4 else 6)
-	for i, t in ipairs({
-		{ "SHOP", "Red", "Shop" },
-		{ "PROFILE", "Blue", "Profile" },
-		{ "WIN ROAD", "Green", "WinRoad" },
-	}) do
-		UIKit.Button({
-			Color = t[2] :: any,
-			Label = t[1],
-			Width = if compact then 96 else 136,
-			Height = 44,
-			TextSize = if compact then 17 else 21,
-			LayoutOrder = i,
-			Parent = tabs,
-			OnActivated = function()
-				callbacks.OnOpen(t[3])
-			end,
-		})
-	end
+	-- (Top-centre SHOP / PROFILE / WIN ROAD tab bar removed 2026-11-30: each duplicated a side tile.)
 
 	-- Bottom-left currency.
 	local bottomLeft = column(gui, "Currency", Enum.HorizontalAlignment.Left, 2)

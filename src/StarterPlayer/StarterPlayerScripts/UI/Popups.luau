@@ -38,8 +38,8 @@ function Popups.new(playerGui: PlayerGui): Api
 	local holder = Instance.new("Frame")
 	holder.BackgroundTransparency = 1
 	holder.AnchorPoint = Vector2.new(0.5, 0.5)
-	holder.Position = UDim2.fromScale(0.5, 0.45)
-	holder.Size = UDim2.fromOffset(460, 250)
+	holder.Position = UDim2.fromScale(0.5, 0.32)
+	holder.Size = UDim2.fromOffset(320, 130) -- resized to fit its lines in pump() (no dead space)
 	holder.Visible = false
 	holder.ZIndex = 40
 	holder.Parent = gui
@@ -52,16 +52,16 @@ function Popups.new(playerGui: PlayerGui): Api
 	rays.ImageColor3 = Color3.fromRGB(255, 220, 80)
 	rays.AnchorPoint = Vector2.new(0.5, 0.5)
 	rays.Position = UDim2.fromScale(0.5, 0.5)
-	rays.Size = UDim2.fromScale(1.8, 2.4)
+	rays.Size = UDim2.fromScale(1.6, 2.2)
 	rays.ZIndex = 39
 	rays.Parent = holder
 	local title =
-		UIKit.Text(holder, { Text = "", Size = 44, Color = Color3.fromRGB(255, 225, 60), Outline = 5, ZIndex = 45 })
-	title.Position = UDim2.fromOffset(10, 18)
-	title.Size = UDim2.new(1, -20, 0, 56)
-	local body = UIKit.Text(holder, { Text = "", Size = 26, Outline = 3, ZIndex = 45 })
-	body.Position = UDim2.fromOffset(20, 84)
-	body.Size = UDim2.new(1, -40, 0, 140)
+		UIKit.Text(holder, { Text = "", Size = 34, Color = Color3.fromRGB(255, 225, 60), Outline = 4, ZIndex = 45 })
+	title.Position = UDim2.fromOffset(10, 10)
+	title.Size = UDim2.new(1, -20, 0, 42)
+	local body = UIKit.Text(holder, { Text = "", Size = 22, Outline = 3, ZIndex = 45 })
+	body.Position = UDim2.fromOffset(14, 54)
+	body.Size = UDim2.new(1, -28, 0, 60)
 	body.TextWrapped = true
 	body.TextYAlignment = Enum.TextYAlignment.Top
 
@@ -75,6 +75,10 @@ function Popups.new(playerGui: PlayerGui): Api
 		local item = table.remove(queue, 1) :: any
 		title.Text = item.Title
 		body.Text = table.concat(item.Lines, "\n")
+		-- size the card to its content: title + one row per line, no empty space underneath
+		local lineCount = math.max(1, #item.Lines)
+		body.Size = UDim2.new(1, -28, 0, lineCount * 27)
+		holder.Size = UDim2.fromOffset(320, 54 + lineCount * 27 + 18)
 		holder.Visible = true
 		scale.Scale = 0.4
 		TweenService:Create(scale, Theme.Tween(0.35, Enum.EasingStyle.Back), { Scale = 1 }):Play()

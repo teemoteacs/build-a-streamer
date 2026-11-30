@@ -271,17 +271,26 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 			return p
 		end
 		local daily = page("DAILY")
+		-- Every row in this page is centred on the body (list layout / anchor 0.5), whatever its exact width.
 		local strip = Instance.new("Frame")
 		strip.BackgroundTransparency = 1
-		place(strip, 0, 6, 948, 230)
+		strip.Position = UDim2.fromOffset(0, 6)
+		strip.Size = UDim2.new(1, 0, 0, 230)
 		strip.ZIndex = Z + 1
 		strip.Parent = daily
+		local sl = Instance.new("UIListLayout")
+		sl.FillDirection = Enum.FillDirection.Horizontal
+		sl.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		sl.Padding = UDim.new(0, 10)
+		sl.SortOrder = Enum.SortOrder.LayoutOrder
+		sl.Parent = strip
 		local tiles = {}
 		for i, reward in ipairs(GameConfig.DAILY_REWARDS) do
 			local t = card(strip, Theme.Color.Panel)
-			place(t, (i - 1) * 136, 0, 126, 220)
+			t.Size = UDim2.fromOffset(122, 220)
+			t.LayoutOrder = i
 			local d = txt(t, "DAY " .. i, 24, nil, 3)
-			place(d, 0, 8, 126, 30)
+			place(d, 0, 8, 122, 30)
 			local icon = Instance.new("ImageLabel")
 			icon.BackgroundTransparency = 1
 			icon.ScaleType = Enum.ScaleType.Fit
@@ -290,20 +299,23 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 				elseif reward.Crates then GameConfig.UI_ICONS.Crates
 				elseif reward.Rerolls then GameConfig.UI_ICONS.Luck
 				else GameConfig.UI_ICONS.StarterPack
-			place(icon, 18, 44, 90, 90)
+			place(icon, 16, 44, 90, 90)
 			icon.ZIndex = Z + 3
 			icon.Parent = t
 			local lbl = txt(t, reward.Label, 20, Theme.Color.TextGold, 3)
-			place(lbl, 4, 140, 118, 40)
+			place(lbl, 4, 140, 114, 40)
 			lbl.TextWrapped = true
 			local state = txt(t, "", 18, Color3.new(1, 1, 1), 2)
-			place(state, 4, 184, 118, 26)
+			place(state, 4, 184, 114, 26)
 			tiles[i] = { Frame = t, State = state }
 		end
 		local streakLbl = txt(daily, "", 20, Theme.Color.TextMuted, 2)
-		place(streakLbl, 0, 246, 948, 26)
+		streakLbl.Position = UDim2.fromOffset(0, 246)
+		streakLbl.Size = UDim2.new(1, 0, 0, 26)
 		local timer = card(daily, Color3.fromRGB(80, 80, 96))
-		place(timer, 324, 276, 300, 54)
+		timer.AnchorPoint = Vector2.new(0.5, 0)
+		timer.Position = UDim2.new(0.5, 0, 0, 276)
+		timer.Size = UDim2.fromOffset(300, 54)
 		local timerLbl = txt(timer, "00:00:00", 36, nil, 4)
 		timerLbl.Size = UDim2.fromScale(1, 1)
 		local claimBtn = UIKit.Button({
@@ -317,7 +329,8 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 				claim("ClaimDaily")
 			end,
 		})
-		claimBtn.Root.Position = UDim2.fromOffset(344, 338)
+		claimBtn.Root.AnchorPoint = Vector2.new(0.5, 0)
+		claimBtn.Root.Position = UDim2.new(0.5, 0, 0, 338)
 
 		local playtime = page("PLAYTIME")
 		local ptList = scroll(playtime, 0, 0, 948, 400)
