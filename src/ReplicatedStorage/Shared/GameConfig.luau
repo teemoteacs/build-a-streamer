@@ -91,7 +91,7 @@ GameConfig.RARITY_COLORS = {
 GameConfig.ROLL = { Variance = 6, Min = 1, Max = 100 }
 
 -- Timing (seconds).
--- Background props modelled in Blender (blender/build_decor.py -> assets/models/*.glb), uploaded as Model
+-- Background props modelled in Blender (tools/blender/build_decor.py → assets/models/*.glb), uploaded as Model
 -- assets. 0 = not uploaded yet (CityDecor skips it). DECOR_FIX turns a model upright / facing the right way if the
 -- importer rotated it (degrees).
 GameConfig.DECOR_ASSETS = {
@@ -314,8 +314,8 @@ GameConfig.GROUP_REWARD = {
 }
 GameConfig.DEV_PRODUCTS = DEV_PRODUCTS
 
--- In-match power-ups run on tokens, and tokens only come from Robux (ProductKey) -
--- (no starter tokens, no quest / Win Road / streak tokens). Each purchase is one use: 10 R$, Reroll and Steal 20 R$.
+-- In-match power-ups run on tokens. Tokens come from Robux packs (ProductKey), plus a few earned ones
+-- (new players start with 1 of each; Quests / Win Road / streaks give Reroll and Steal). Nothing is free per match.
 GameConfig.POWERUPS = {
 	Reroll = { FreePerMatch = 0, TokenKey = "Reroll", ProductKey = "Power_Reroll", Label = "REROLL" },
 	Swap = { FreePerMatch = 0, TokenKey = "Swap", ProductKey = "Power_Swap", Label = "SWAP" },

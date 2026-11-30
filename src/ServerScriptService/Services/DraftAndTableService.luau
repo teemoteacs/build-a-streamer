@@ -481,6 +481,7 @@ local function handlePowerup(player: Player, payload: any)
 		giveCard(seat, rollCardForSeat(seat, session.Round, seat.CurrentCard.Id))
 		broadcastTableState(session)
 	elseif key == "Swap" then
+		do return end -- 2026-11-30: SWAP feature removed (config, tokens and product kept so saves and purchases still load)
 		local a, b = payload.SlotA, payload.SlotB
 		if session.Phase ~= "LastChance" and session.Phase ~= "Drafting" then
 			return

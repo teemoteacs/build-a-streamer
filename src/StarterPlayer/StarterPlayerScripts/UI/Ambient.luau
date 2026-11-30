@@ -49,9 +49,7 @@ function Ambient.Start()
 				continue
 			end
 			if e.Kind == "IB_Spin" then
-				part.CFrame = e.Base
-					* CFrame.new(0, math.sin(t * 2 + e.Phase) * 0.6, 0)
-					* CFrame.Angles(0, t * 2.2 + e.Phase, 0)
+				part.CFrame = e.Base * CFrame.new(0, math.sin(t * 2 + e.Phase) * 0.6, 0) * CFrame.Angles(0, t * 2.2 + e.Phase, 0)
 			elseif e.Kind == "IB_Bob" then
 				part.CFrame = e.Base * CFrame.new(0, math.sin(t * 1.6 + e.Phase) * 0.5, 0)
 			elseif e.Kind == "IB_Turntable" then

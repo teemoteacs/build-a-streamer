@@ -1,4 +1,11 @@
 --!strict
+-- 2026-11-30: AFTERGLOW DISTRICT map swap. The gameplay layout below is unchanged (spawn, battle tables, leaderboards,
+-- stands, Pro Rooftop); the old rooftop slab, parapets, skyline, CityDecor and daytime lighting are replaced by the
+-- imported Afterglow District city (ServerStorage.AfterglowDistrictKit + ServerStorage.AfterglowDistrictSetup) and a
+-- muted cyberpunk night look. Battle-table desks use the kit's DuelTable / TrioTable / SquadTable meshes; the Seats,
+-- chairs (chair cosmetics), prompts and billboards are the same as before.
+-- Backup of the previous version: ServerStorage.Backups.WorldBuilderService_Backup_2026_11_30
+--
 -- INFLUENCER CITY: the procedural rooftop lobby (layout studied from the reference, all geometry original).
 --
 --   Spawn ring (south)  →  brick walkway north  →  three leaderboard towers + logo billboard (north end)
@@ -31,8 +38,26 @@ local WorldBuilderService = {}
 local FONT = Enum.Font.FredokaOne
 local INK = Color3.fromRGB(20, 15, 43)
 
-local ROOF_Y = 0 -- rooftop floor height
+local ROOF_Y = 0.2 -- gameplay floor reference: the Afterglow plaza paving top is at ROOF_Y + 0.4
 local VIP_Y = 22 -- pro rooftop deck height
+
+-- Afterglow District kit + setup (imported into ServerStorage)
+local ServerStorage = game:GetService("ServerStorage")
+local AFTERGLOW_KIT = "AfterglowDistrictKit"
+local AFTERGLOW_SETUP = "AfterglowDistrictSetup"
+local function afterglow(): (any, Instance?)
+	local kit = ServerStorage:FindFirstChild(AFTERGLOW_KIT)
+	local setupModule = ServerStorage:FindFirstChild(AFTERGLOW_SETUP)
+	if not (kit and setupModule and setupModule:IsA("ModuleScript")) then
+		warn("[WorldBuilderService] Afterglow District kit or setup missing in ServerStorage")
+		return nil, nil
+	end
+	return require(setupModule :: ModuleScript) :: any, kit
+end
+-- muted palette for the old bright accents (keeps each hue, drops saturation + brightness)
+local function mute(c: Color3): Color3
+	return c:Lerp(Color3.fromRGB(60, 70, 92), 0.55)
+end
 
 ---------------------------------------------------------------------------------------------------- primitives
 type PartProps = {
@@ -166,13 +191,69 @@ local function openModal(player: Player, modal: string)
 end
 
 ---------------------------------------------------------------------------------------------------- lighting
-local function setupLighting()
-	Lighting.ClockTime = 14.3
+-- Afterglow night: muted cyberpunk (low saturation, dim neon, blue haze). The old daytime values are in the backup.
+local LIGHTING_MODE = "Day" -- "Day" = bright sky-island afternoon (matched to the reference game), "Night" = Afterglow night
+
+local function setupDayLighting()
+	Lighting.ClockTime = 14.5
+	Lighting.GeographicLatitude = 30
 	Lighting.Brightness = 3
-	Lighting.EnvironmentDiffuseScale = 0.6
+	Lighting.ExposureCompensation = 0
+	Lighting.EnvironmentDiffuseScale = 1
 	Lighting.EnvironmentSpecularScale = 0.6
-	Lighting.Ambient = Color3.fromRGB(110, 115, 140)
-	Lighting.OutdoorAmbient = Color3.fromRGB(150, 155, 175)
+	Lighting.Ambient = Color3.fromRGB(120, 128, 150)
+	Lighting.OutdoorAmbient = Color3.fromRGB(150, 158, 180)
+	Lighting.ColorShift_Top = Color3.fromRGB(255, 248, 235)
+	Lighting.GlobalShadows = true
+	Lighting.ShadowSoftness = 0.3
+	for _, c in ipairs(Lighting:GetChildren()) do
+		if c:IsA("PostEffect") or c:IsA("Atmosphere") or c:IsA("Sky") then
+			c:Destroy()
+		end
+	end
+	local atm = Instance.new("Atmosphere")
+	atm.Density = 0.25
+	atm.Offset = 0.15
+	atm.Color = Color3.fromRGB(200, 225, 255)
+	atm.Decay = Color3.fromRGB(120, 170, 235)
+	atm.Glare = 0.3
+	atm.Haze = 1
+	atm.Parent = Lighting
+	local sky = Instance.new("Sky")
+	sky.SunAngularSize = 12
+	sky.Parent = Lighting
+	local bloom = Instance.new("BloomEffect")
+	bloom.Intensity = 0.3
+	bloom.Size = 20
+	bloom.Threshold = 1.5
+	bloom.Parent = Lighting
+	local rays = Instance.new("SunRaysEffect")
+	rays.Intensity = 0.04
+	rays.Spread = 0.6
+	rays.Parent = Lighting
+	local cc = Instance.new("ColorCorrectionEffect")
+	cc.Saturation = 0.2
+	cc.Contrast = 0.08
+	cc.Brightness = 0.03
+	cc.Parent = Lighting
+	local terrain = Workspace:FindFirstChildOfClass("Terrain")
+	if terrain then
+		local clouds = terrain:FindFirstChildOfClass("Clouds") or Instance.new("Clouds")
+		clouds.Cover = 0.55
+		clouds.Density = 0.7
+		clouds.Color = Color3.fromRGB(255, 255, 255)
+		clouds.Parent = terrain
+	end
+end
+
+local function setupNightLighting()
+	Lighting.ClockTime = 0.5
+	Lighting.Brightness = 2
+	Lighting.ExposureCompensation = 0.45
+	Lighting.EnvironmentDiffuseScale = 0.5
+	Lighting.EnvironmentSpecularScale = 0.5
+	Lighting.Ambient = Color3.fromRGB(78, 86, 112)
+	Lighting.OutdoorAmbient = Color3.fromRGB(120, 128, 158)
 	Lighting.GlobalShadows = true
 	for _, c in ipairs(Lighting:GetChildren()) do
 		if c:IsA("PostEffect") or c:IsA("Atmosphere") or c:IsA("Sky") then
@@ -180,26 +261,133 @@ local function setupLighting()
 		end
 	end
 	local atm = Instance.new("Atmosphere")
-	atm.Density = 0.28
+	atm.Density = 0.3
 	atm.Offset = 0.1
-	atm.Color = Color3.fromRGB(205, 230, 255)
-	atm.Decay = Color3.fromRGB(150, 190, 240)
-	atm.Glare = 0.2
+	atm.Color = Color3.fromRGB(100, 120, 145)
+	atm.Decay = Color3.fromRGB(70, 78, 110)
+	atm.Glare = 0
 	atm.Haze = 1.2
 	atm.Parent = Lighting
 	local sky = Instance.new("Sky")
-	sky.SunAngularSize = 14
+	sky.StarCount = 2500
+	sky.MoonAngularSize = 9
 	sky.Parent = Lighting
 	local bloom = Instance.new("BloomEffect")
-	bloom.Intensity = 0.35
-	bloom.Size = 22
-	bloom.Threshold = 1.4
+	bloom.Intensity = 0.25
+	bloom.Size = 18
+	bloom.Threshold = 1.35
 	bloom.Parent = Lighting
 	local cc = Instance.new("ColorCorrectionEffect")
-	cc.Saturation = 0.22
-	cc.Contrast = 0.06
-	cc.Brightness = 0.02
+	cc.Saturation = -0.25
+	cc.Contrast = 0.1
+	cc.Brightness = 0.03
+	cc.TintColor = Color3.fromRGB(225, 235, 255)
 	cc.Parent = Lighting
+end
+
+local function setupLighting()
+	if LIGHTING_MODE == "Night" then
+		setupNightLighting()
+	else
+		setupDayLighting()
+	end
+end
+
+---------------------------------------------------------------------------------------------------- map limit
+-- Invisible walls: a circle just outside the ring road (r 186 round the plaza centre (0, -5)), a corridor down the
+-- boulevard (x +-23) and a circle round the mic-statue hub (r 40 round (0, 285)). Camera passes through (CanQuery off).
+local function buildBoundary(world: Folder)
+	local bf = folder("MapLimit", world)
+	local H, T = 80, 2
+	local function wall(a: Vector3, b: Vector3)
+		local mid = (a + b) / 2
+		local len = (b - a).Magnitude + 1
+		local w = part({
+			Name = "Limit",
+			Size = Vector3.new(T, H, len),
+			CFrame = CFrame.lookAt(Vector3.new(mid.X, H / 2 - 2, mid.Z), Vector3.new(b.X, H / 2 - 2, b.Z)),
+			Color = Color3.new(1, 1, 1),
+			Transparency = 1,
+			Parent = bf,
+		})
+		w.CanQuery = false
+		w.CanTouch = false
+		w.CastShadow = false
+	end
+	local HW = 23
+	local function arc(cx: number, cz: number, r: number, skipSouth: boolean)
+		local gap = math.asin(HW / r)
+		local a0, a1
+		if skipSouth then -- leave the +Z side open where the corridor joins (angle measured from +Z)
+			a0, a1 = gap, 2 * math.pi - gap
+		else -- hub: leave the -Z side open
+			a0, a1 = math.pi + gap, 3 * math.pi - gap
+		end
+		local n = math.ceil((a1 - a0) / math.rad(5))
+		local prev = nil
+		for i = 0, n do
+			local a = a0 + (a1 - a0) * i / n
+			local p = Vector3.new(cx + math.sin(a) * r, 0, cz + math.cos(a) * r)
+			if prev then
+				wall(prev, p)
+			end
+			prev = p
+		end
+	end
+	local R, HUB_R = 186, 40
+	arc(0, -5, R, true)
+	arc(0, 285, HUB_R, false)
+	local z0 = -5 + math.sqrt(R * R - HW * HW)
+	local z1 = 285 - math.sqrt(HUB_R * HUB_R - HW * HW)
+	for _, sx in ipairs({ -1, 1 }) do
+		wall(Vector3.new(sx * HW, 0, z0), Vector3.new(sx * HW, 0, z1))
+	end
+end
+
+---------------------------------------------------------------------------------------------------- afterglow city
+-- The imported Afterglow District city around the gameplay plaza, plus signage on its blank screens and street lights.
+local function buildAfterglow(world: Folder)
+	local Setup, kit = afterglow()
+	if not (Setup and kit) then
+		return
+	end
+	local city = Setup.Build(kit, world)
+	-- warm spot lights under the street lamps, cyan glow on the spawn pad (all shadowless, cheap)
+	for _, p in ipairs(city:GetDescendants()) do
+		if p:IsA("BasePart") then
+			if string.find(p.Name, "_Glow_lamp", 1, true) and not p:FindFirstChild("AfterglowLight") then
+				local l = Instance.new("SpotLight")
+				l.Name = "AfterglowLight"
+				l.Face = Enum.NormalId.Bottom
+				l.Color = Color3.fromRGB(255, 190, 120)
+				l.Brightness = 2
+				l.Range = 26
+				l.Angle = 110
+				l.Shadows = false
+				l.Parent = p
+			elseif string.find(p.Name, "SpawnPad_Glow_cyan", 1, true) and not p:FindFirstChild("AfterglowLight") then
+				local l = Instance.new("PointLight")
+				l.Name = "AfterglowLight"
+				l.Color = Color3.fromRGB(90, 200, 200)
+				l.Brightness = 1
+				l.Range = 30
+				l.Shadows = false
+				l.Parent = p
+			end
+		end
+	end
+	-- game title on the Broadcast Spire's giant screen (spire at (0, -235), screen faces the spawn, +Z)
+	local spireBoard = part({
+		Name = "SpireTitleBoard",
+		Size = Vector3.new(40, 54, 0.2),
+		CFrame = CFrame.lookAt(Vector3.new(0, 58, -209.4), Vector3.new(0, 58, 0)),
+		Color = Color3.new(),
+		Transparency = 1,
+		CanCollide = false,
+		Parent = world,
+	})
+	spireBoard.CastShadow = false
+	surfaceText(spireBoard, Enum.NormalId.Front, GameConfig.GAME_TITLE, Color3.fromRGB(235, 200, 120), nil, 6)
 end
 
 ---------------------------------------------------------------------------------------------------- skyline
@@ -471,12 +659,15 @@ local function buildSpawn(world: Folder)
 	spawn.Name = "LobbySpawn"
 	spawn.Anchored = true
 	spawn.Size = Vector3.new(12, 0.4, 12)
-	spawn.CFrame = CFrame.new(0, ROOF_Y + 0.6, 80) -- faces -Z: straight down the walkway to the tables
+	spawn.CFrame = CFrame.new(0, 2.9, 80) -- on top of the Afterglow hex spawn pad (top 2.7); faces -Z down the walkway
 	spawn.Transparency = 1
 	spawn.CanCollide = true
 	spawn.Neutral = true
 	spawn.Duration = 0
 	spawn.Parent = sp
+	if true then
+		return -- the Afterglow SpawnPad (hex deck with glow bands) replaces the old yellow ring + lights below
+	end
 	-- Yellow spawn ring (reference: the big ring around spawn)
 	local ring = part({
 		Name = "SpawnRing",
@@ -969,6 +1160,39 @@ local function buildDesk(
 	return top
 end
 
+-- Afterglow desk: the kit's DuelTable (1v1, long axis turned to Z) / TrioTable (1v1v1) / SquadTable (4P) mesh, plus an
+-- invisible TableTop part that carries the join prompt + status billboard exactly like the old desk did.
+-- Falls back to the old part-built desk when the kit is missing.
+local function afterglowDesk(model: Model, center: Vector3, topSize: Vector3, maxSeats: number, index: number): BasePart
+	local Setup, kit = afterglow()
+	if not (Setup and kit) then
+		local offs = { Vector3.new(0, 0, -5.2), Vector3.new(0, 0, 5.2) }
+		return buildDesk(model, center, topSize, offs, Color3.fromRGB(63, 184, 184))
+	end
+	local variant = index % 3
+	local prop, yaw
+	if maxSeats >= 4 then
+		prop, yaw = if variant == 1 then "SquadTable0" else "SquadTable" .. tostring(variant), 0
+	elseif maxSeats == 3 then
+		prop, yaw = "TrioTable" .. tostring(variant), 180
+	else
+		prop, yaw = "DuelTable" .. tostring(variant), 90
+	end
+	local floorY = center.Y + 0.45 -- desk feet on the mat
+	Setup.Place(kit, prop, CFrame.new(center.X, floorY, center.Z) * CFrame.Angles(0, math.rad(yaw), 0), model)
+	local top = part({
+		Name = "TableTop",
+		Size = topSize,
+		CFrame = CFrame.new(center + Vector3.new(0, 3.1, 0)),
+		Color = Color3.fromRGB(34, 36, 46),
+		Transparency = 1,
+		CanCollide = false,
+		Parent = model,
+	})
+	top.CastShadow = false
+	return top
+end
+
 local tableBillboards: { [string]: { Mode: TextLabel, Count: TextLabel, Status: TextLabel, Frame: Frame } } = {}
 
 local function buildTable(
@@ -986,8 +1210,9 @@ local function buildTable(
 	model:SetAttribute("TableId", tableId)
 
 	local is4 = maxSeats >= 4
-	local isSquare = maxSeats >= 3 -- 1v1v1 and 4-player tables use the square desk
-	local topSize = if isSquare then Vector3.new(11, 0.7, 11) else Vector3.new(13, 0.7, 6)
+	local isSquare = maxSeats >= 3 -- 1v1v1 and 4-player tables use the round (6 / 8-sided) Afterglow desks
+	local topSize = if isSquare then Vector3.new(11, 0.7, 11) else Vector3.new(6, 0.7, 11)
+	outline = mute(outline)
 	-- Neon floor outline (reference look) + dark mat
 	local matSize = Vector3.new(topSize.X + 10, 0.1, topSize.Z + 10)
 	part({
@@ -1005,7 +1230,7 @@ local function buildTable(
 		{ Vector3.new(matSize.X + t, 0.12, t), Vector3.new(0, 0, -matSize.Z / 2) },
 		{ Vector3.new(t, 0.12, matSize.Z), Vector3.new(matSize.X / 2, 0, 0) },
 		{ Vector3.new(t, 0.12, matSize.Z), Vector3.new(-matSize.X / 2, 0, 0) },
-	}) do
+		}) do
 		part({
 			Name = "Outline",
 			Size = e[1],
@@ -1019,11 +1244,12 @@ local function buildTable(
 	end
 
 	local chairs = {}
+	-- seat spots match the Afterglow desks: 1v1 = both ends of the long desk (along Z), 1v1v1 = 120° apart, 4P = cross
 	local offsets = if is4
-		then { Vector3.new(-8, 0, 0), Vector3.new(8, 0, 0), Vector3.new(0, 0, -8), Vector3.new(0, 0, 8) }
-		elseif maxSeats == 3 then { Vector3.new(-8, 0, 0), Vector3.new(8, 0, 0), Vector3.new(0, 0, 8) }
-		else { Vector3.new(0, 0, -5.2), Vector3.new(0, 0, 5.2) }
-	local top = buildDesk(model, center, topSize, offsets, outline)
+		then { Vector3.new(-7.4, 0, 0), Vector3.new(7.4, 0, 0), Vector3.new(0, 0, -7.4), Vector3.new(0, 0, 7.4) }
+		elseif maxSeats == 3 then { Vector3.new(0, 0, 6.8), Vector3.new(-5.9, 0, -3.4), Vector3.new(5.9, 0, -3.4) }
+		else { Vector3.new(0, 0, -7.4), Vector3.new(0, 0, 7.4) }
+	local top = afterglowDesk(model, center, topSize, maxSeats, #parent:GetChildren())
 	for _, o in ipairs(offsets) do
 		local seat = buildChair(model, center + o, center, outline)
 		table.insert(chairs, seat)
@@ -1174,8 +1400,8 @@ local boardLabels: { [string]: { { Name: TextLabel, Value: TextLabel } } } = {}
 local function buildLeaderboards(world: Folder)
 	local lf = folder("Leaderboards", world)
 	local specs = {
-		-- Side by side in the back-left corner, beside the raised Pro Rooftop deck (x ±40, z -105..-75).
-		-- 13.2-stud pitch: x -80.4 .. -40.6, clear of the deck and the west wall.
+		-- Back corners, either side of the raised Pro Rooftop deck (x ±40, z -105..-75): never under or through it.
+		-- Side by side in the back-left corner beside the raised Pro Rooftop deck; 13.2-stud pitch.
 		{ Key = "TopCash", Title = "TOP CASH", Color = Color3.fromRGB(70, 210, 90), X = -73.8 },
 		{ Key = "TopWins", Title = "TOP WINS", Color = Color3.fromRGB(255, 200, 40), X = -60.6 },
 		{ Key = "TopStreaks", Title = "TOP STREAKS", Color = Color3.fromRGB(255, 130, 40), X = -47.4 },
@@ -1190,7 +1416,7 @@ local function buildLeaderboards(world: Folder)
 			Parent = lf,
 		})
 		local _ = base
-		local frameColor = s.Color
+		local frameColor = mute(s.Color)
 		local pillarH = 30
 		for _, side in ipairs({ -1, 1 }) do
 			part({
@@ -1286,7 +1512,10 @@ local function buildLeaderboards(world: Folder)
 		end)
 	end
 
-	-- Giant logo billboard high above the back wall, behind and above the Pro Rooftop deck and its sign
+	-- (Afterglow: the game title now sits on the Broadcast Spire's giant screen; the old logo billboard is skipped.)
+	if true then
+		return
+	end
 	local logo = part({
 		Name = "LogoBillboard",
 		Size = Vector3.new(70, 16, 1),
@@ -1850,39 +2079,22 @@ local function buildProps(world: Folder)
 		bbLabel(bb, meta.Glyph, Color3.new(1, 1, 1), UDim2.fromScale(1, 1), UDim2.new(), 3)
 		CollectionService:AddTag(orb, "IB_Bob")
 	end
-	-- Entrance arch with the logo
-	for _, side in ipairs({ -1, 1 }) do
-		part({
-			Name = "ArchPost",
-			Size = Vector3.new(2, 18, 2),
-			CFrame = CFrame.new(side * 12, ROOF_Y + 9, 58),
-			Color = Color3.fromRGB(110, 40, 220),
-			Parent = pf,
-		})
-	end
+	-- Entrance arch: the Afterglow welcome gate (z 58) carries the text on its blank screen (beam centre y 12.4)
 	local arch = part({
 		Name = "ArchSign",
-		Size = Vector3.new(27, 5, 1.2),
-		CFrame = CFrame.new(0, ROOF_Y + 19, 58),
+		Size = Vector3.new(19.4, 5, 2.7),
+		CFrame = CFrame.new(0, 12.4, 58),
 		Color = Color3.fromRGB(24, 20, 50),
+		Transparency = 1,
+		CanCollide = false,
 		Parent = pf,
 	})
-	surfaceText(
-		arch,
-		Enum.NormalId.Front,
-		GameConfig.GAME_TITLE,
-		Color3.fromRGB(255, 225, 60),
-		Color3.fromRGB(110, 40, 220),
-		20
-	)
-	surfaceText(
-		arch,
-		Enum.NormalId.Back,
-		"⚔️ BATTLE TABLES ⚔️",
-		Color3.fromRGB(255, 225, 60),
-		Color3.fromRGB(110, 40, 220),
-		20
-	)
+	arch.CastShadow = false
+	surfaceText(arch, Enum.NormalId.Front, GameConfig.GAME_TITLE, Color3.fromRGB(235, 200, 120), nil, 20)
+	surfaceText(arch, Enum.NormalId.Back, "⚔️ BATTLE TABLES ⚔️", Color3.fromRGB(235, 200, 120), nil, 20)
+	if true then
+		return -- planters + AC units belonged to the old rooftop; the Afterglow plaza has its own planters
+	end
 	-- Planters along the parapet
 	for _, pos in ipairs({
 		Vector3.new(-78, 0, 40),
@@ -1891,7 +2103,7 @@ local function buildProps(world: Folder)
 		Vector3.new(78, 0, -30),
 		Vector3.new(-78, 0, 90),
 		Vector3.new(78, 0, 90),
-	}) do
+		}) do
 		part({
 			Name = "Planter",
 			Size = Vector3.new(6, 2.4, 6),
@@ -1915,7 +2127,7 @@ local function buildProps(world: Folder)
 		Vector3.new(70, 0, -60),
 		Vector3.new(-70, 0, 0),
 		Vector3.new(70, 0, 10),
-	}) do
+		}) do
 		part({
 			Name = "ACUnit",
 			Size = Vector3.new(7, 4, 5),
@@ -1945,7 +2157,7 @@ function WorldBuilderService.Init()
 	if oldBase then
 		oldBase:Destroy()
 	end
-	for _, legacy in ipairs({ "CreatorPlazaWorld", "InfluencerCity", "InfluencerCity_Preview" }) do
+	for _, legacy in ipairs({ "CreatorPlazaWorld", "InfluencerCity", "InfluencerCity_Preview", "AfterglowDistrict" }) do
 		local old = Workspace:FindFirstChild(legacy)
 		if old then
 			old:Destroy()
@@ -1954,16 +2166,15 @@ function WorldBuilderService.Init()
 
 	local world = Instance.new("Folder")
 	world.Name = "InfluencerCity"
-	buildRooftop(world)
+	buildAfterglow(world) -- the city (replaces buildRooftop + buildSkyline + CityDecor.Build)
+	buildBoundary(world)
 	buildSpawn(world)
 	buildTables(world)
 	buildLeaderboards(world)
 	buildProRooftop(world)
 	buildProps(world)
 	world.Parent = Workspace -- parent once (one replication burst)
-	buildSkyline(world)
 	buildStands(world)
-	CityDecor.Build(world)
 
 	DraftAndTableService.OnTableChanged(refreshTableBillboard)
 	for _, id in ipairs(DraftAndTableService.GetTableIds()) do
@@ -1981,16 +2192,15 @@ function WorldBuilderService.BuildPreview(): Folder
 	setupLighting()
 	local world = Instance.new("Folder")
 	world.Name = "InfluencerCity_Preview"
-	buildRooftop(world)
+	buildAfterglow(world)
+	buildBoundary(world)
 	buildSpawn(world)
 	buildTables(world)
 	buildLeaderboards(world)
 	buildProRooftop(world)
 	buildProps(world)
 	world.Parent = Workspace
-	buildSkyline(world)
 	buildStands(world)
-	CityDecor.Build(world)
 	return world
 end
 
