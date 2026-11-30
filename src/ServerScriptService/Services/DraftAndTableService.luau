@@ -1469,7 +1469,31 @@ function DraftAndTableService.ChairVacated(player: Player)
 	local session = findSeatForPlayer(player)
 	if session and session.Phase == "Queueing" then
 		leaveTable(player)
+	elseif session and session.Phase ~= "Idle" and not DraftAndTableService.RecentlyStood(player) then
+		-- mid-match the chair is locked: put them straight back (the client also blocks the jump)
+		task.delay(0.1, function()
+			if player.Parent and findSeatForPlayer(player) == session and session.Phase ~= "Idle" then
+				sitInChair(session, player)
+			end
+		end)
 	end
 end
+
+-- Clients read this attribute to block jumping out of the chair while a match is running.
+local function isLocked(session: TableSession?): boolean
+	return session ~= nil and session.Phase ~= "Idle" and session.Phase ~= "Queueing"
+end
+task.spawn(function()
+	while true do
+		for _, player in ipairs(Players:GetPlayers()) do
+			local session, seat = findSeatForPlayer(player)
+			local locked = seat ~= nil and isLocked(session)
+			if player:GetAttribute("InMatch") ~= locked then
+				player:SetAttribute("InMatch", locked)
+			end
+		end
+		task.wait(0.2)
+	end
+end)
 
 return DraftAndTableService

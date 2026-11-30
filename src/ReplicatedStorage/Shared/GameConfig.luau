@@ -574,8 +574,10 @@ GameConfig.UI_ICONS = {
 -- Category drives the Settings volume sliders: "SFX" or "Music".
 GameConfig.AUDIO = {
 	Click = {
-		Id = "rbxassetid://137795940568151", -- SFXMint ready-click-05 (CC0); was 10128760939
-		Fallback = "rbxasset://sounds/button.wav",
+		-- 2026-11-30: click removed at the user's request (empty = silent, no UIKit_Click sound is created).
+		-- Was SFXMint ready-click-05, rbxassetid://137795940568151.
+		Id = "",
+		Fallback = "",
 		Volume = 0.22, -- new click is loud (-1 dBFS peak)
 		Pitch = 0.85,
 		Category = "SFX",
