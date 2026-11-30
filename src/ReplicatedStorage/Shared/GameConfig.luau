@@ -553,9 +553,9 @@ GameConfig.AUDIO = {
 	},
 	Hover = { Id = "rbxassetid://10066936758", Fallback = "", Volume = 0.12, Pitch = 1, Category = "SFX" },
 	Open = {
-		Id = "rbxassetid://10128766965",
+		Id = "rbxassetid://138245514089037", -- SFXMint page-turn-55: clean page flip, no whoosh (CC0)
 		Fallback = "rbxasset://sounds/swoosh.wav",
-		Volume = 0.25,
+		Volume = 0.45,
 		Pitch = 1.1,
 		Category = "SFX",
 	},
@@ -623,7 +623,7 @@ GameConfig.AUDIO = {
 		Category = "SFX",
 	},
 	Countdown = {
-		Id = "rbxassetid://9119144736",
+		Id = "rbxassetid://77680831499142", -- SFXMint wood-block-63: playful tock (CC0)
 		Fallback = "rbxasset://sounds/clickfast.wav",
 		Volume = 0.4,
 		Pitch = 0.9,
