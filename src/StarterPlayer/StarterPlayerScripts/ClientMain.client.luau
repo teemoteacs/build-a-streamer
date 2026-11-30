@@ -59,8 +59,7 @@ meta = MetaScreens.new(playerGui, {
 
 hud = LobbyHud.new(playerGui, {
 	OnOpen = function(name: string)
-		UIKit.Play("Click")
-		meta:Open(name)
+		meta:Open(name) -- the menu plays its page flip; no extra click here
 	end,
 	OnPlay1v1 = function()
 		tableAction("QuickJoin1v1")

@@ -377,6 +377,14 @@ function UIKit.Sound(key: string): Sound?
 	return s
 end
 function UIKit.Play(key: string)
+	-- Opening a menu: only the page flip is heard. The button's click (played a moment earlier in the same
+	-- press) is cut so the two don't stack into a messy "slush".
+	if key == "Open" then
+		local click = soundCache.Click
+		if click and click.IsPlaying then
+			click:Stop()
+		end
+	end
 	local s = UIKit.Sound(key)
 	if s then
 		s.TimePosition = 0
