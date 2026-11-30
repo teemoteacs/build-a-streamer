@@ -1448,7 +1448,7 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 
 	------------------------------------------------------------------------------------------ SETTINGS
 	do
-		local m = modal("Settings", "SETTINGS", 700, 520)
+		local m = modal("Settings", "SETTINGS", 700, 470)
 		local body = m.Body
 		local settings = { Music = 0.5, SFX = 0.8, ReduceMotion = false, TextScale = 1 }
 		local pushQueued = false
@@ -1462,14 +1462,23 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 				end)
 			end
 		end
+		-- each slider row is a fixed-width strip centred in the body (label · track · percent)
 		local function slider(y: number, label: string, key: string)
-			local l = txt(body, label, 24, nil, 3, Enum.TextXAlignment.Left)
-			place(l, 10, y, 220, 40)
+			local row = Instance.new("Frame")
+			row.Name = "SliderRow"
+			row.BackgroundTransparency = 1
+			row.AnchorPoint = Vector2.new(0.5, 0)
+			row.Position = UDim2.new(0.5, 0, 0, y)
+			row.Size = UDim2.fromOffset(600, 40)
+			row.ZIndex = Z + 2
+			row.Parent = body
+			local l = txt(row, label, 24, nil, 3, Enum.TextXAlignment.Left)
+			place(l, 0, 0, 190, 40)
 			local track = Instance.new("Frame")
 			track.BackgroundColor3 = Color3.fromRGB(26, 28, 34)
-			place(track, 240, y + 12, 330, 16)
+			place(track, 200, 12, 320, 16)
 			track.ZIndex = Z + 3
-			track.Parent = body
+			track.Parent = row
 			UIKit.Corner(track, 8)
 			local fill = Instance.new("Frame")
 			fill.BackgroundColor3 = Color3.fromRGB(255, 205, 50)
@@ -1491,8 +1500,8 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 			ks.Color = INK
 			ks.Thickness = 2
 			ks.Parent = knob
-			local pct = txt(body, "50%", 20, nil, 2)
-			place(pct, 586, y, 80, 40)
+			local pct = txt(row, "50%", 20, nil, 2)
+			place(pct, 530, 0, 70, 40)
 			local function set(v: number)
 				v = math.clamp(v, 0, 1);
 				(settings :: any)[key] = v
@@ -1561,7 +1570,8 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 				push()
 			end,
 		})
-		motionBtn.Root.Position = UDim2.fromOffset(134, 140)
+		motionBtn.Root.AnchorPoint = Vector2.new(0.5, 0)
+		motionBtn.Root.Position = UDim2.new(0.5, 0, 0, 140)
 		local textBtn: UIKit.Button
 		textBtn = UIKit.Button({
 			Color = "Blue",
@@ -1579,7 +1589,8 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 				push()
 			end,
 		})
-		textBtn.Root.Position = UDim2.fromOffset(134, 208)
+		textBtn.Root.AnchorPoint = Vector2.new(0.5, 0)
+		textBtn.Root.Position = UDim2.new(0.5, 0, 0, 208)
 		local tutBtn = UIKit.Button({
 			Color = "Purple",
 			Label = "REPLAY TUTORIAL",
@@ -1592,7 +1603,8 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 				deps.OnReplayTutorial()
 			end,
 		})
-		tutBtn.Root.Position = UDim2.fromOffset(134, 276)
+		tutBtn.Root.AnchorPoint = Vector2.new(0.5, 0)
+		tutBtn.Root.Position = UDim2.new(0.5, 0, 0, 276)
 		local ver = txt(
 			body,
 			GameConfig.GAME_TITLE .. " · data v" .. tostring(GameConfig.DATA_VERSION),
@@ -1600,7 +1612,9 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 			Theme.Color.TextMuted,
 			2
 		)
-		place(ver, 0, 350, 668, 20)
+		ver.AnchorPoint = Vector2.new(0.5, 0)
+		ver.Position = UDim2.new(0.5, 0, 0, 350)
+		ver.Size = UDim2.fromOffset(600, 20)
 		local loaded = false
 		refreshers.Settings = function()
 			if loaded or not profile.Settings then
