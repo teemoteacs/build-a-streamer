@@ -1341,32 +1341,186 @@ end
 local function buildStands(world: Folder)
 	local sf = folder("Stands", world)
 
-	-- SHOP kiosk (west)
-	local shopBase = part({
-		Name = "ShopKiosk",
-		Size = Vector3.new(16, 8, 10),
-		CFrame = CFrame.new(-66, ROOF_Y + 4, 66),
-		Color = Color3.fromRGB(255, 190, 40),
-		Parent = sf,
-	})
-	part({
-		Name = "Awning",
-		Size = Vector3.new(18, 1, 12),
-		CFrame = CFrame.new(-66, ROOF_Y + 8.6, 66) * CFrame.Angles(math.rad(-8), 0, 0),
-		Color = Color3.fromRGB(255, 70, 90),
-		Parent = sf,
-	})
-	local shopSign = part({
-		Name = "ShopSign",
-		Size = Vector3.new(16, 5, 0.6),
-		CFrame = CFrame.new(-66, ROOF_Y + 12, 66) * CFrame.Angles(0, math.rad(-90 + 45), 0),
-		Color = Color3.fromRGB(24, 20, 50),
-		Parent = sf,
-	})
-	surfaceText(shopSign, Enum.NormalId.Front, "SHOP", Color3.fromRGB(255, 225, 60), Color3.fromRGB(255, 70, 90), 24)
-	prompt(shopBase, "Open Shop", "Skins · Titles · Chairs", function(player)
-		openModal(player, "Shop")
-	end)
+	-- GROUP REWARDS stand (west, where the old shop shed was): a neon billboard listing the join-group rewards,
+	-- on a round glowing podium with a spinning gift above it. Claiming comes later (GameConfig.GROUP_REWARD.Live).
+	do
+		local GR = GameConfig.GROUP_REWARD
+		local PURPLE = Color3.fromRGB(150, 70, 255)
+		local CYAN = Color3.fromRGB(70, 220, 255)
+		local GOLD = Color3.fromRGB(255, 210, 60)
+		local root = CFrame.new(-66, ROOF_Y, 66) * CFrame.Angles(0, math.rad(-45), 0)
+		local gm = Instance.new("Model")
+		gm.Name = "GroupRewards"
+		gm.Parent = sf
+		-- podium: dark disc + neon rim + glowing top ring
+		local podium = part({
+			Name = "Podium",
+			Size = Vector3.new(1.6, 15, 15),
+			CFrame = root * CFrame.new(0, 0.8, 0) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = Color3.fromRGB(28, 22, 58),
+			Shape = Enum.PartType.Cylinder,
+			Parent = gm,
+		})
+		part({
+			Name = "Rim",
+			Size = Vector3.new(0.5, 15.6, 15.6),
+			CFrame = root * CFrame.new(0, 0.35, 0) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = PURPLE,
+			Material = Enum.Material.Neon,
+			Shape = Enum.PartType.Cylinder,
+			CanCollide = false,
+			Parent = gm,
+		})
+		part({
+			Name = "TopRing",
+			Size = Vector3.new(0.2, 11, 11),
+			CFrame = root * CFrame.new(0, 1.65, 0) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = CYAN,
+			Material = Enum.Material.Neon,
+			Shape = Enum.PartType.Cylinder,
+			CanCollide = false,
+			Parent = gm,
+		})
+		-- billboard: two posts + a framed screen at the back of the podium
+		local BOARD_W, BOARD_H = 15, 9.5
+		local boardCf = root * CFrame.new(0, 1.6 + 2.4 + BOARD_H / 2, 4.6)
+		for _, sx in ipairs({ -1, 1 }) do
+			part({
+				Name = "Post",
+				Size = Vector3.new(0.8, 2.4 + BOARD_H, 0.8),
+				CFrame = root * CFrame.new(sx * (BOARD_W / 2 - 1.2), 1.6 + (2.4 + BOARD_H) / 2, 5.2),
+				Color = Color3.fromRGB(40, 34, 80),
+				Parent = gm,
+			})
+		end
+		local board = part({
+			Name = "Board",
+			Size = Vector3.new(BOARD_W, BOARD_H, 0.6),
+			CFrame = boardCf,
+			Color = Color3.fromRGB(18, 14, 40),
+			Parent = gm,
+		})
+		-- neon frame
+		for _, e in ipairs({
+			{ Vector3.new(BOARD_W + 0.6, 0.35, 0.7), Vector3.new(0, BOARD_H / 2 + 0.15, 0), PURPLE },
+			{ Vector3.new(BOARD_W + 0.6, 0.35, 0.7), Vector3.new(0, -BOARD_H / 2 - 0.15, 0), PURPLE },
+			{ Vector3.new(0.35, BOARD_H + 0.6, 0.7), Vector3.new(BOARD_W / 2 + 0.15, 0, 0), CYAN },
+			{ Vector3.new(0.35, BOARD_H + 0.6, 0.7), Vector3.new(-BOARD_W / 2 - 0.15, 0, 0), CYAN },
+		}) do
+			part({
+				Name = "Frame",
+				Size = e[1],
+				CFrame = boardCf * CFrame.new(e[2]),
+				Color = e[3],
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				Parent = gm,
+			})
+		end
+		local sg = Instance.new("SurfaceGui")
+		sg.Name = "GroupBoard"
+		sg.Face = Enum.NormalId.Front
+		sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		sg.PixelsPerStud = 40
+		sg.LightInfluence = 0
+		sg.Brightness = 1.4
+		sg.Parent = board
+		local bg = Instance.new("Frame")
+		bg.Size = UDim2.fromScale(1, 1)
+		bg.BorderSizePixel = 0
+		bg.BackgroundColor3 = Color3.new(1, 1, 1)
+		bg.Parent = sg
+		local grad = Instance.new("UIGradient")
+		grad.Rotation = 90
+		grad.Color = ColorSequence.new(Color3.fromRGB(70, 30, 140), Color3.fromRGB(20, 14, 50))
+		grad.Parent = bg
+		local function label(text: string, color: Color3, x: number, y: number, w: number, h: number, st: number?)
+			local l = bbLabel(bg, text, color, UDim2.fromScale(w, h), UDim2.fromScale(x, y), st or 4)
+			l.TextXAlignment = Enum.TextXAlignment.Center
+			return l
+		end
+		label("JOIN THE GROUP", GOLD, 0.04, 0.04, 0.92, 0.2, 6)
+		label("& like the game for FREE rewards!", Color3.fromRGB(230, 230, 255), 0.08, 0.24, 0.84, 0.09, 3)
+		local items = {
+			{ Image = "rbxassetid://110219273582293", Big = "$" .. tostring(GR.Cash), Small = "CASH" },
+			{
+				Image = GameConfig.UI_ICONS.Luck,
+				Big = string.format("%dH", GR.LuckMinutes // 60),
+				Small = "2X LUCK",
+			},
+			{
+				Image = GameConfig.UI_ICONS.Skins,
+				Big = "FREE",
+				Small = string.upper(((GameConfig.COSMETIC_SHOP :: any)[GR.CosmeticId] or { Name = "CHAIR" }).Name),
+			},
+		}
+		local tileColors = { Color3.fromRGB(60, 170, 90), Color3.fromRGB(60, 140, 220), Color3.fromRGB(230, 140, 40) }
+		for i, it in ipairs(items) do
+			local tile = Instance.new("Frame")
+			tile.Size = UDim2.fromScale(0.28, 0.46)
+			tile.Position = UDim2.fromScale(0.04 + (i - 1) * 0.32, 0.36)
+			tile.BackgroundColor3 = tileColors[i]
+			tile.BorderSizePixel = 0
+			tile.Parent = bg
+			local c = Instance.new("UICorner")
+			c.CornerRadius = UDim.new(0.12, 0)
+			c.Parent = tile
+			local s = Instance.new("UIStroke")
+			s.Color = INK
+			s.Thickness = 5
+			s.Parent = tile
+			local img = Instance.new("ImageLabel")
+			img.BackgroundTransparency = 1
+			img.Image = it.Image
+			img.ScaleType = Enum.ScaleType.Fit
+			img.Size = UDim2.fromScale(0.9, 0.5)
+			img.Position = UDim2.fromScale(0.05, 0.04)
+			img.Parent = tile
+			bbLabel(tile, it.Big, Color3.new(1, 1, 1), UDim2.fromScale(0.9, 0.26), UDim2.fromScale(0.05, 0.52), 4)
+			bbLabel(tile, it.Small, GOLD, UDim2.fromScale(0.9, 0.16), UDim2.fromScale(0.05, 0.79), 3)
+		end
+		label(if GR.Live then "PRESS E TO CLAIM" else "COMING SOON", CYAN, 0.2, 0.85, 0.6, 0.12, 4)
+		-- spinning gift on top of the sign (the Blender gift if it's imported, else a neon block)
+		local giftPos = (boardCf * CFrame.new(0, BOARD_H / 2 + 2.6, 0)).Position
+		local spin = CityDecor.PlaceMesh("DailyGift", gm, giftPos, 3.6, 0)
+		if spin then
+			CollectionService:AddTag(spin, "IB_GiftFloat")
+		else
+			local cube = part({
+				Name = "GiftCube",
+				Size = Vector3.new(3, 3, 3),
+				CFrame = CFrame.new(giftPos) * CFrame.Angles(math.rad(45), 0, math.rad(35)),
+				Color = GOLD,
+				Material = Enum.Material.Neon,
+				CanCollide = false,
+				Parent = gm,
+			})
+			CollectionService:AddTag(cube, "IB_Turntable")
+		end
+		local glow = Instance.new("PointLight")
+		glow.Color = PURPLE
+		glow.Range = 22
+		glow.Brightness = 2
+		glow.Parent = podium
+		local sparkle = Instance.new("ParticleEmitter")
+		sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		sparkle.Color = ColorSequence.new(GOLD, CYAN)
+		sparkle.Size = NumberSequence.new(0.5, 0)
+		sparkle.Lifetime = NumberRange.new(1, 1.6)
+		sparkle.Rate = 8
+		sparkle.Speed = NumberRange.new(1.5, 3)
+		sparkle.SpreadAngle = Vector2.new(40, 40)
+		sparkle.LightEmission = 1
+		sparkle.EmissionDirection = Enum.NormalId.Right -- the cylinder's axis points up
+		sparkle.Parent = podium
+		prompt(podium, "Group Rewards", "Join the group · like the game", function(player)
+			if GR.Live then
+				openModal(player, "Group")
+			else
+				DataService.Toast(player, "Group rewards are coming soon! Join our group & like the game 💜", "Lock")
+			end
+		end)
+	end
 
 	-- DAILY gift (near spawn, west): the detailed Blender gift (or a part-built fallback) floats, bobs and spins
 	-- above a glowing pad, with sparkles and a soft light. An invisible box holds the prompt and the label.

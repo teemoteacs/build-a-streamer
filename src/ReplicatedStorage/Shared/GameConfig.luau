@@ -302,6 +302,16 @@ DEV_PRODUCTS.Luck_1 = luckPack("Lucky Break", 25, 15, nil)
 DEV_PRODUCTS.Luck_2 = luckPack("Lucky Hour", 69, 60, "SAVE 30%")
 DEV_PRODUCTS.Luck_3 = luckPack("Lucky Day", 159, 180, "BEST VALUE")
 GameConfig.LUCK_PACK_ORDER = { "Luck_1", "Luck_2", "Luck_3" }
+
+-- One-time reward for joining the Roblox group (and liking the game). The stand in the lobby shows these;
+-- claiming is not wired yet (Live = false shows "coming soon"). Set GroupId when the group exists.
+GameConfig.GROUP_REWARD = {
+	Live = false,
+	GroupId = 0,
+	Cash = 500,
+	LuckMinutes = 300, -- 5 hours of 2x Luck
+	CosmeticId = "Chair_Beanbag", -- a cheap chair (400 cash in the shop)
+}
 GameConfig.DEV_PRODUCTS = DEV_PRODUCTS
 
 -- In-match power-ups run on tokens, and tokens only come from Robux (ProductKey) -
