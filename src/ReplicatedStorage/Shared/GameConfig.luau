@@ -560,8 +560,8 @@ GameConfig.AUDIO = {
 		Category = "SFX",
 	},
 	Close = {
-		Id = "rbxassetid://6698737249",
-		Fallback = "rbxasset://sounds/swoosh.wav",
+		Id = "", -- removed: closing a menu is silent (user didn't like the swoosh)
+		Fallback = "",
 		Volume = 0.18,
 		Pitch = 0.8,
 		Category = "SFX",
