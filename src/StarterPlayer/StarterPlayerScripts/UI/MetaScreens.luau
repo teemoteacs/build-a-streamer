@@ -649,7 +649,7 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 			if category == "Passes" then
 				local i = 0
 				for key, info in pairs(GameConfig.DEV_PRODUCTS) do
-					if not (info :: any).Cash then -- cash packs live in GET CASH (the HUD "+")
+					if not (info :: any).Cash and not (info :: any).LuckMinutes then -- cash packs: GET CASH; luck: the dice
 						i += 1
 						passRow("Product", key, info, i)
 					end
@@ -768,6 +768,114 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 		refreshers.Cash = function()
 			cashLbl.Text = "YOU HAVE " .. fmtCash(profile.Cash or 0)
 		end
+	end
+
+	------------------------------------------------------------------------------------------ LUCK (timed 2x Luck boosts)
+	do
+		local m = modal("Luck", "LUCK BOOST", 820, 480)
+		local status = txt(m.Body, "", 24, Color3.fromRGB(110, 255, 120), 3)
+		place(status, 0, -6, 760, 30)
+		local note = txt(
+			m.Body,
+			"2x Luck doubles your Mythic and Secret odds on every draft spin and Fan Mail. Time stacks.",
+			15,
+			Theme.Color.TextMuted,
+			2
+		)
+		place(note, 0, 24, 760, 22)
+		local TIER_COLORS = {
+			Color3.fromRGB(60, 170, 90),
+			Color3.fromRGB(60, 140, 210),
+			Color3.fromRGB(220, 150, 40),
+		}
+		local W, H, GAP = 220, 330, 18
+		local rowHolder = Instance.new("Frame")
+		rowHolder.Name = "Boosts"
+		rowHolder.BackgroundTransparency = 1
+		rowHolder.Position = UDim2.fromOffset(0, 62)
+		rowHolder.Size = UDim2.new(1, 0, 0, H)
+		rowHolder.ZIndex = Z + 2
+		rowHolder.Parent = m.Body
+		local rl = Instance.new("UIListLayout")
+		rl.FillDirection = Enum.FillDirection.Horizontal
+		rl.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		rl.Padding = UDim.new(0, GAP)
+		rl.SortOrder = Enum.SortOrder.LayoutOrder
+		rl.Parent = rowHolder
+		for i, key in ipairs(GameConfig.LUCK_PACK_ORDER) do
+			local info = (GameConfig.DEV_PRODUCTS :: any)[key]
+			local c = card(rowHolder, TIER_COLORS[i])
+			c.Size = UDim2.fromOffset(W, H)
+			c.LayoutOrder = i
+			local g = Instance.new("UIGradient")
+			g.Rotation = 90
+			g.Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(150, 150, 170))
+			g.Parent = c
+			if info.Bonus then
+				local tag = txt(c, info.Bonus, 14, Color3.new(1, 1, 1), 2)
+				place(tag, 20, -12, W - 40, 26)
+				tag.BackgroundTransparency = 0
+				tag.BackgroundColor3 = Color3.fromRGB(235, 50, 70)
+				tag.ZIndex = Z + 6
+				local tc = Instance.new("UICorner")
+				tc.CornerRadius = UDim.new(0, 8)
+				tc.Parent = tag
+			end
+			local img = Instance.new("ImageLabel")
+			img.BackgroundTransparency = 1
+			img.Image = ICONS.Luck
+			img.ScaleType = Enum.ScaleType.Fit
+			img.ZIndex = Z + 4
+			img.Parent = c
+			place(img, (W - 110) / 2, 22, 110, 110)
+			local mult = txt(c, "2X LUCK", 20, Color3.fromRGB(255, 230, 90), 3)
+			place(mult, 4, 136, W - 8, 24)
+			local mins = info.LuckMinutes or 0
+			local dur = txt(
+				c,
+				if mins >= 60
+					then string.format("%d HOUR%s", mins // 60, if mins >= 120 then "S" else "")
+					else mins .. " MIN",
+				32,
+				Color3.new(1, 1, 1),
+				4
+			)
+			place(dur, 4, 162, W - 8, 40)
+			local nm = txt(c, info.Name, 17, Color3.fromRGB(220, 230, 255), 2)
+			place(nm, 4, 204, W - 8, 22)
+			local b = UIKit.Button({
+				Color = "Gold",
+				Label = "R$ " .. tostring(info.PriceRobux),
+				Width = W - 30,
+				Height = 54,
+				Parent = c,
+				ZIndex = Z + 5,
+				OnActivated = function()
+					Remotes.GetEvent("PromptPurchase"):FireServer({ Kind = "Product", Key = key })
+					UIKit.Play("Click")
+				end,
+			})
+			b.Root.AnchorPoint = Vector2.new(0.5, 0)
+			b.Root.Position = UDim2.new(0.5, 0, 0, H - 68)
+		end
+		refreshers.Luck = function()
+			local left = (profile.LuckBoostUntil or 0) - serverNow()
+			if left > 0 then
+				status.Text = "🍀 2X LUCK ACTIVE · " .. fmtTime(left) .. " LEFT"
+				status.TextColor3 = Color3.fromRGB(110, 255, 120)
+			else
+				status.Text = "YOUR LUCK: 1X · BOOST IT BELOW"
+				status.TextColor3 = Theme.Color.TextGold
+			end
+		end
+		task.spawn(function()
+			while gui.Parent do
+				if openName == "Luck" then
+					refreshers.Luck()
+				end
+				task.wait(1)
+			end
+		end)
 	end
 
 	------------------------------------------------------------------------------------------ INDEX (collection)
@@ -903,7 +1011,7 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 		oddsClose.Root.Position = UDim2.fromOffset(200, 318)
 		oddsBtn.Activated:Connect(function()
 			local ctx = {
-				Has2xLuckPass = false,
+				Has2xLuckPass = (profile.LuckBoostUntil or 0) > serverNow(),
 				HasCollectorBonus = profile.HasCollectorLuck == true,
 				ComebackPityActive = false,
 				FirstMatchPityActive = false,
@@ -927,6 +1035,9 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 			table.insert(lines, "Same odds for draft spins and Fan Mail. Rolls are free and can't be bought.")
 			if profile.HasCollectorLuck then
 				table.insert(lines, "Includes your earned Collector Luck (+0.25x Mythic/Secret).")
+			end
+			if (profile.LuckBoostUntil or 0) > serverNow() then
+				table.insert(lines, "Includes your 2x Luck boost (Mythic/Secret doubled).")
 			end
 			oddsText.Text = table.concat(lines, "\n")
 			odds.Visible = true
@@ -1632,7 +1743,6 @@ function MetaScreens.new(playerGui: PlayerGui, deps: Deps): Screens
 		Titles = "Shop",
 		Premium = "Shop",
 		StarterPack = "Offer",
-		Luck = "Index",
 		Odds = "Index",
 	}
 	local SHOP_TAB: { [string]: string } =

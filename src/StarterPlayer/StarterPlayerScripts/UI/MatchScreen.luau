@@ -1689,6 +1689,7 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 		local prof = deps.GetProfile() or {}
 		local luck = GameConfig.LUCK.BaseMultiplier
 			+ (if prof.HasCollectorLuck then GameConfig.LUCK.CollectorBonus else 0)
+			+ (if (prof.LuckBoostUntil or 0) > workspace:GetServerTimeNow() then GameConfig.LUCK.PassBonus else 0)
 		luckLbl.Text = string.format("🍀 LUCK: %sx", (string.format("%.2f", luck):gsub("%.?0+$", "")))
 
 		if state.Phase == "Trending" then

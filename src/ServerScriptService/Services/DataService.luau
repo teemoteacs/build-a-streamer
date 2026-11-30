@@ -48,6 +48,7 @@ export type PlayerProfileData = {
 	EquippedTitle: string,
 	EquippedFinisher: string,
 	HasCollectorLuck: boolean,
+	LuckBoostUntil: number, -- os.time() when the bought 2x Luck boost ends (0 = none)
 	FreeTokens: { Steal: number, Reroll: number, Reveal: number, SeeBest: number, Swap: number, Shuffle: number },
 	Daily: { Streak: number, LastClaimDay: number, TotalClaims: number },
 	Quests: { Day: number, Daily: { QuestProgress }, Long: { [string]: QuestProgress } },
@@ -84,6 +85,7 @@ local DEFAULT_PROFILE: PlayerProfileData = {
 	EquippedTitle = "",
 	EquippedFinisher = "",
 	HasCollectorLuck = false,
+	LuckBoostUntil = 0,
 	FreeTokens = { Steal = 0, Reroll = 0, Reveal = 0, SeeBest = 0, Swap = 0, Shuffle = 0 }, -- power-ups are bought with Robux only
 	Daily = { Streak = 0, LastClaimDay = -1, TotalClaims = 0 },
 	Quests = { Day = -1, Daily = {}, Long = {} },
@@ -340,6 +342,7 @@ function DataService.BuildSnapshot(player: Player): { [string]: any }?
 		EquippedTitle = data.EquippedTitle,
 		EquippedFinisher = data.EquippedFinisher,
 		HasCollectorLuck = data.HasCollectorLuck,
+		LuckBoostUntil = data.LuckBoostUntil or 0,
 		HasProRooftopPass = DataService.HasPass(player, "ProRooftopVIP"),
 		HasRooftopAccess = DataService.HasRooftopAccess(player, data),
 		ArenaUnlocked = data.Unlocks.Arena or data.Wins >= GameConfig.ARENA_UNLOCK_WINS,

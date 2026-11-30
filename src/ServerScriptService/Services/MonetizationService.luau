@@ -37,12 +37,17 @@ local function grantProduct(player: Player, productKey: string): boolean
 	if prod.Cash then
 		profile.Cash += prod.Cash
 	end
+	if prod.LuckMinutes then
+		local now = os.time()
+		profile.LuckBoostUntil = math.max(now, profile.LuckBoostUntil or 0) + prod.LuckMinutes * 60
+	end
 	Remotes.GetEvent("RewardPopup"):FireClient(player, {
 		Title = "THANK YOU!",
 		Lines = {
 			prod.Name,
 			if prod.Cash
 				then string.format("+$%d added!", prod.Cash)
+				elseif prod.LuckMinutes then string.format("2x Luck for %d more minutes!", prod.LuckMinutes)
 				elseif prod.Tokens then "Ready to use in your next spin!"
 				else "Equip it in SKINS / TITLES",
 		},

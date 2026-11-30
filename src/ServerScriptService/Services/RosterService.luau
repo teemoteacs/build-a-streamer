@@ -27,7 +27,7 @@ end
 function RosterService.LuckContext(player: Player?): OddsCalculator.PlayerLuckContext
 	local profile = if player then DataService.GetProfile(player) else nil
 	return {
-		Has2xLuckPass = false, -- paid luck removed
+		Has2xLuckPass = if profile then (profile.LuckBoostUntil or 0) > os.time() else false, -- bought 2x Luck boost
 		HasCollectorBonus = if profile then profile.HasCollectorLuck else false,
 		ComebackPityActive = if profile
 			then profile.LossStreak >= GameConfig.PITY.ConsecutiveLossesForComeback

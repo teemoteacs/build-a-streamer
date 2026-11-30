@@ -7,6 +7,7 @@
 --   Bottom-left: level + trophies, FRIENDS BOOST, big cash readout.  Bottom-centre: PLAY + VS AI.
 -- Phones get smaller tiles at 1:1 scale (touch targets >= 44px). Display only: buttons call back into the HUD.
 
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterGui = game:GetService("StarterGui")
@@ -262,7 +263,27 @@ function LobbyHud.new(playerGui: PlayerGui, callbacks: Callbacks): Hud
 			callbacks.OnOpen("Settings")
 		end,
 	})
-	gear.Root.Position = UDim2.fromOffset(if compact then 172 else 200, if compact then 4 else 6)
+	-- Sit right after Roblox's own top-left buttons, same height and bottom line (GuiService.TopbarInset is the free
+	-- topbar space to their right, in screen pixels; this gui uses DeviceSafeInsets so subtract its origin).
+	gear.Root.AnchorPoint = Vector2.new(0, 1)
+	local function alignGear()
+		local inset = GuiService.TopbarInset
+		-- AbsolutePosition is measured below the topbar, TopbarInset from the very top of the screen
+		local origin = gui.AbsolutePosition + GuiService:GetGuiInset()
+		if inset.Height <= 0 then
+			gear.Root.Position = UDim2.fromOffset(if compact then 172 else 200, if compact then 48 else 56)
+			return
+		end
+		-- Roblox draws 44px buttons 12px from the top: match that size and bottom edge. The HUD's UIScale shrinks
+		-- every offset, so divide by it to land on real screen pixels.
+		local s = if scale.Scale > 0 then scale.Scale else 1
+		gear.Root.Size = UDim2.fromOffset(44 / s, 44 / s)
+		gear.Root.Position = UDim2.fromOffset((inset.Min.X - origin.X + 4) / s, (inset.Max.Y - origin.Y - 2) / s)
+	end
+	alignGear()
+	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(alignGear)
+	gui:GetPropertyChangedSignal("AbsolutePosition"):Connect(alignGear)
+	scale:GetPropertyChangedSignal("Scale"):Connect(alignGear)
 
 	-- (Top-centre SHOP / PROFILE / WIN ROAD tab bar removed 2026-11-30: each duplicated a side tile.)
 
@@ -428,6 +449,8 @@ function LobbyHud.new(playerGui: PlayerGui, callbacks: Callbacks): Hud
 	end)
 	task.spawn(refreshFriends)
 
+	local luckBoostUntil = 0
+	local baseLuck = 1
 	local hud = {} :: Hud
 	hud.Gui = gui
 	hud.PlayButton = quick.Root
@@ -447,10 +470,29 @@ function LobbyHud.new(playerGui: PlayerGui, callbacks: Callbacks): Hud
 		hud:SetBadge("Quests", badges.Quests or 0)
 		hud:SetBadge("WinRoad", badges.WinRoad or 0)
 		hud:SetBadge("Crates", badges.Crates or 0)
+		luckBoostUntil = profile.LuckBoostUntil or 0
+		hud:SetLuck(
+			GameConfig.LUCK.BaseMultiplier + (if profile.HasCollectorLuck then GameConfig.LUCK.CollectorBonus else 0)
+		)
 	end
 	function hud.SetLuck(_self: Hud, multiplier: number)
-		luck:SetLabel(string.format("%sX LUCK", (string.format("%.2f", multiplier):gsub("%.?0+$", ""))))
+		baseLuck = multiplier
+		local secsLeft = luckBoostUntil - Workspace:GetServerTimeNow()
+		local m = multiplier + (if secsLeft > 0 then GameConfig.LUCK.PassBonus else 0)
+		local label = string.format("%sX LUCK", (string.format("%.2f", m):gsub("%.?0+$", "")))
+		if secsLeft > 0 then
+			label = string.format("%s %d:%02d", label, secsLeft // 60, math.floor(secsLeft % 60))
+		end
+		luck:SetLabel(label)
 	end
+	task.spawn(function()
+		while gui.Parent do
+			if luckBoostUntil > 0 then
+				hud:SetLuck(baseLuck)
+			end
+			task.wait(1)
+		end
+	end)
 	function hud.SetBadge(_self: Hud, name: string, count: number)
 		local t = tiles[name]
 		if t then

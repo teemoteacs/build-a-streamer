@@ -199,7 +199,8 @@ local INDEX_MILESTONES: { IndexMilestone } = {
 }
 GameConfig.INDEX_MILESTONES = INDEX_MILESTONES
 
--- MONETIZATION: optional, cosmetic or convenience only. No paid random rolls, no paid luck, no paid stat advantage.
+-- MONETIZATION: optional. No paid random rolls and no paid stat advantage. The one paid luck item is the timed
+-- 2x Luck boost (Luck_*): it only raises Mythic/Secret odds on free rolls, and the odds modal shows it.
 -- Replace 0 with real IDs from the Creator Dashboard. A 0 ID is never purchasable on a live server.
 export type GamepassInfo = { Id: number, PriceRobux: number, Name: string, Description: string }
 local GAMEPASSES: { [string]: GamepassInfo } = {
@@ -229,6 +230,7 @@ export type DevProductInfo = {
 	Cash: number?, -- cash added to the profile (cash packs)
 	Icon: string?, -- shop art
 	Bonus: string?, -- shop tag, e.g. "+12% BONUS"
+	LuckMinutes: number?, -- minutes of 2x Luck added (luck boosts)
 }
 -- Power-up packs. Set each Id to the developer product you create in Creator Hub (Monetization > Developer
 -- Products) with the same price. Id 0 = not on sale on a live server (Studio grants it free for testing).
@@ -283,6 +285,23 @@ DEV_PRODUCTS.Cash_3 = cashPack("Cash Pile", 119, 3200, "rbxassetid://12629981633
 DEV_PRODUCTS.Cash_4 = cashPack("Money Bag", 249, 7000, "rbxassetid://132036320392227", "+17% BONUS")
 DEV_PRODUCTS.Cash_5 = cashPack("Treasure Chest", 499, 15000, "rbxassetid://87992090111773", "+25% BEST VALUE")
 GameConfig.CASH_PACK_ORDER = { "Cash_1", "Cash_2", "Cash_3", "Cash_4", "Cash_5" }
+-- 2x Luck boosts (the bottom-right dice). Time stacks; only Mythic + Secret odds go up, Common pays for it.
+local function luckPack(name: string, price: number, minutes: number, bonus: string?): DevProductInfo
+	return {
+		Id = 0,
+		PriceRobux = price,
+		Name = name,
+		Description = string.format("2x Luck for %d minutes (doubles Mythic and Secret odds). Time stacks.", minutes),
+		IsRandom = false,
+		Grants = {},
+		LuckMinutes = minutes,
+		Bonus = bonus,
+	}
+end
+DEV_PRODUCTS.Luck_1 = luckPack("Lucky Break", 25, 15, nil)
+DEV_PRODUCTS.Luck_2 = luckPack("Lucky Hour", 69, 60, "SAVE 30%")
+DEV_PRODUCTS.Luck_3 = luckPack("Lucky Day", 159, 180, "BEST VALUE")
+GameConfig.LUCK_PACK_ORDER = { "Luck_1", "Luck_2", "Luck_3" }
 GameConfig.DEV_PRODUCTS = DEV_PRODUCTS
 
 -- In-match power-ups run on tokens, and tokens only come from Robux (ProductKey) -
@@ -480,7 +499,7 @@ GameConfig.GRADES = {
 GameConfig.LUCK = {
 	Model = "MythicSecretOnly",
 	BaseMultiplier = 1.0,
-	PassBonus = 0, -- no paid luck
+	PassBonus = 1.0, -- timed 2x Luck boost (Robux Luck_* products) while LuckBoostUntil is in the future
 	CollectorBonus = 0.25, -- Index 50 milestone (earned)
 	MaxMultiplier = 5.0,
 }
