@@ -2036,25 +2036,128 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 		end)
 	end
 
-	-- Reference-style "knock off": the losing streamer winds up, then spins off sideways and vanishes.
-	local function knockOff(g: GuiObject, dir: number)
-		if g:GetAttribute("HomeX") == nil then
-			g:SetAttribute("HomeX", g.Position.X.Offset)
-			g:SetAttribute("HomeY", g.Position.Y.Offset)
-			g:SetAttribute("HomeSX", g.Position.X.Scale)
-			g:SetAttribute("HomeSY", g.Position.Y.Scale)
+	-- 2D "knock out" for the loser of a stat row (cartoon style):
+	--   1. impact: comic "KO!"-style stamp pops at the loser, a red hit-flash, a quick shake
+	--   2. launch: the loser is punched up and out, then tumbles down off-screen, spinning and fading away
+	-- Everything is remembered and put back by restoreHome() for the next showdown.
+	local KO_WORDS = { "KO!", "POW!", "BONK!", "WHAM!", "BOOM!" }
+	local KO_COLORS = {
+		Color3.fromRGB(255, 225, 60),
+		Color3.fromRGB(255, 120, 60),
+		Color3.fromRGB(120, 230, 255),
+		Color3.fromRGB(255, 110, 200),
+	}
+	local FADE_PROPS = { "TextTransparency", "ImageTransparency", "BackgroundTransparency" }
+	local function remember(g: GuiObject)
+		if g:GetAttribute("HomeX") ~= nil then
+			return
 		end
+		g:SetAttribute("HomeX", g.Position.X.Offset)
+		g:SetAttribute("HomeY", g.Position.Y.Offset)
+		g:SetAttribute("HomeSX", g.Position.X.Scale)
+		g:SetAttribute("HomeSY", g.Position.Y.Scale)
+		for _, d in ipairs(g:GetDescendants()) do
+			if d:IsA("GuiObject") then
+				for _, prop in ipairs(FADE_PROPS) do
+					local ok, v = pcall(function()
+						return (d :: any)[prop]
+					end)
+					if ok and type(v) == "number" then
+						d:SetAttribute("KO_" .. prop, v)
+					end
+				end
+			elseif d:IsA("UIStroke") then
+				d:SetAttribute("KO_Transparency", d.Transparency)
+			end
+		end
+	end
+	local function fadeOut(g: GuiObject, seconds: number)
+		for _, d in ipairs(g:GetDescendants()) do
+			if d:IsA("GuiObject") then
+				local goal = {}
+				for _, prop in ipairs(FADE_PROPS) do
+					if d:GetAttribute("KO_" .. prop) ~= nil then
+						goal[prop] = 1
+					end
+				end
+				if next(goal) then
+					tween(d, seconds, goal)
+				end
+			elseif d:IsA("UIStroke") then
+				tween(d, seconds, { Transparency = 1 })
+			end
+		end
+	end
+	local function koStamp(at: GuiObject)
+		local scaleK = canvas.AbsoluteSize.X / 1000
+		if scaleK <= 0 then
+			return
+		end
+		local centre = (at.AbsolutePosition + at.AbsoluteSize / 2 - canvas.AbsolutePosition) / scaleK
+		local word = KO_WORDS[math.random(1, #KO_WORDS)]
+		local lbl = text(canvas, word, 46, KO_COLORS[math.random(1, #KO_COLORS)], 5, nil, 30)
+		lbl.AnchorPoint = Vector2.new(0.5, 0.5)
+		lbl.Size = UDim2.fromOffset(200, 60)
+		lbl.Position = UDim2.fromOffset(centre.X, centre.Y)
+		lbl.Rotation = math.random(-18, 18)
+		local sc = Instance.new("UIScale")
+		sc.Scale = 0.2
+		sc.Parent = lbl
+		tween(sc, 0.16, { Scale = 1.35 }, Enum.EasingStyle.Back)
+		task.delay(0.16, function()
+			tween(sc, 0.12, { Scale = 1 })
+		end)
+		task.delay(0.55, function()
+			tween(lbl, 0.3, { TextTransparency = 1, Position = lbl.Position + UDim2.fromOffset(0, -30) })
+			local st = lbl:FindFirstChildWhichIsA("UIStroke", true)
+			if st then
+				tween(st, 0.3, { Transparency = 1 })
+			end
+			task.delay(0.32, function()
+				lbl:Destroy()
+			end)
+		end)
+	end
+	local function knockOff(g: GuiObject, dir: number)
+		remember(g)
 		UIKit.Play("KnockOff")
-		tween(g, 0.12, { Rotation = -dir * 10 })
-		task.delay(0.12, function()
+		koStamp(g)
+		-- red hit flash
+		local flash = Instance.new("Frame")
+		flash.Name = "KO_Flash"
+		flash.Size = UDim2.fromScale(1, 1)
+		flash.BackgroundColor3 = Color3.fromRGB(255, 60, 60)
+		flash.BackgroundTransparency = 0.25
+		flash.BorderSizePixel = 0
+		flash.ZIndex = g.ZIndex + 8
+		flash.Parent = g
+		tween(flash, 0.3, { BackgroundTransparency = 1 })
+		task.delay(0.32, function()
+			flash:Destroy()
+		end)
+		shake(g, 7, 0.18)
+		-- launch up-and-out, then tumble down, spinning and fading
+		local home = g.Position
+		task.delay(0.28, function()
 			tween(
 				g,
-				0.55,
-				{ Position = g.Position + UDim2.fromOffset(dir * 280, 90), Rotation = dir * 60 },
-				Enum.EasingStyle.Quad
+				0.18,
+				{ Position = home + UDim2.fromOffset(dir * 120, -45), Rotation = dir * 25 },
+				Enum.EasingStyle.Quad,
+				Enum.EasingDirection.Out
 			)
-			task.delay(0.55, function()
-				g.Visible = false
+			task.delay(0.18, function()
+				tween(
+					g,
+					0.5,
+					{ Position = home + UDim2.fromOffset(dir * 330, 220), Rotation = dir * 160 },
+					Enum.EasingStyle.Quad,
+					Enum.EasingDirection.In
+				)
+				fadeOut(g, 0.45)
+				task.delay(0.5, function()
+					g.Visible = false
+				end)
 			end)
 		end)
 	end
@@ -2067,6 +2170,21 @@ function MatchScreen.new(playerGui: PlayerGui, deps: Deps): Screen
 				g:GetAttribute("HomeSY") or 0,
 				g:GetAttribute("HomeY") or 0
 			)
+			for _, d in ipairs(g:GetDescendants()) do
+				if d:IsA("GuiObject") then
+					for _, prop in ipairs(FADE_PROPS) do
+						local v = d:GetAttribute("KO_" .. prop)
+						if v ~= nil then
+							(d :: any)[prop] = v
+						end
+					end
+				elseif d:IsA("UIStroke") then
+					local v = d:GetAttribute("KO_Transparency")
+					if v ~= nil then
+						d.Transparency = v
+					end
+				end
+			end
 		end
 		g.Rotation = 0
 		g.Visible = true

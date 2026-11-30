@@ -36,17 +36,39 @@ function RosterService.LuckContext(player: Player?): OddsCalculator.PlayerLuckCo
 	}
 end
 
-function RosterService.RollCharacterId(r: Random, rarity: GameConfig.RarityKey, excludeId: string?): string
+-- `exclude` is one id or a set of ids (e.g. everyone already on this player's board) that must not come up again.
+function RosterService.RollCharacterId(
+	r: Random,
+	rarity: GameConfig.RarityKey,
+	exclude: (string | { [string]: boolean })?
+): string
 	local pool = StreamerPublicConfig.GetIdsByRarity(rarity)
 	if #pool == 0 then
 		pool = StreamerPublicConfig.GetIdsByRarity("Common")
 	end
-	local chosen = pool[r:NextInteger(1, #pool)]
-	if excludeId and #pool > 1 and chosen == excludeId then
-		local idx = table.find(pool, chosen) or 1
-		chosen = pool[(idx % #pool) + 1]
+	local banned: { [string]: boolean } = if type(exclude) == "table"
+		then exclude
+		elseif type(exclude) == "string" then { [exclude] = true }
+		else {}
+	local allowed = {}
+	for _, id in ipairs(pool) do
+		if not banned[id] then
+			table.insert(allowed, id)
+		end
 	end
-	return chosen
+	if #allowed == 0 then
+		-- every streamer of this rarity is already on the board: take any unused one from the whole roster
+		for id in pairs(StreamerPublicConfig.ROSTER) do
+			if not banned[id] then
+				table.insert(allowed, id)
+			end
+		end
+		table.sort(allowed)
+	end
+	if #allowed == 0 then
+		allowed = pool
+	end
+	return allowed[r:NextInteger(1, #allowed)]
 end
 
 -- Records a roll in the player's collection. Returns true when the character is new.

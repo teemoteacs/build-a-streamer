@@ -356,7 +356,15 @@ local function rollCardForSeat(seat: SeatState, roundNum: number, excludeId: str
 		and ctx.ComebackPityActive
 		and roundNum == GameConfig.PITY.ComebackGuaranteedRound
 	local rarity = OddsCalculator.RollRarity(rng, ctx, isComebackRound, isFirstMatchMythic)
-	local id = RosterService.RollCharacterId(rng, rarity, excludeId)
+	-- never the same streamer twice on one board (nor the card being rerolled)
+	local banned: { [string]: boolean } = {}
+	for _, card in pairs(seat.SlotCards) do
+		banned[card.Id] = true
+	end
+	if excludeId then
+		banned[excludeId] = true
+	end
+	local id = RosterService.RollCharacterId(rng, rarity, banned)
 	local stats = StreamerSecretStats.RollStats(id, rng)
 	return { Id = id, Stats = stats :: any }
 end
